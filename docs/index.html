@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dox #16 · Family home on Lake Union</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Walk the dock and explore our family’s floating home on Lake Union in Seattle.">
+<meta property="og:title" content="Dox #16 · Lake Union, Seattle">
+<meta property="og:description" content="Walk the dock, step inside and look out over Lake Union.">
+<meta property="og:image" content="https://dox16.hendrick.net/assets/views/lakefront.jpg">
+<meta property="og:url" content="https://dox16.hendrick.net/">
+<meta property="og:type" content="website">
+<link rel="preload" href="assets/dock.jpg" as="image">
+<link rel="preload" href="assets/home.bin" as="fetch" crossorigin>
+<link rel="preload" href="assets/light.png" as="image" crossorigin>
+<link rel="icon" href="data:,">
+<style>
+:root{font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;color:#17323e;background:#c4d7e1}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#c4d7e1}
+[hidden]{display:none!important}
+canvas,#photo{position:fixed;inset:0;width:100vw;height:100dvh;touch-action:none}
+canvas{cursor:grab}
+canvas:active{cursor:grabbing}
+#photo{display:none;object-fit:contain;background:#152731}
+.photos #photo{display:block}
+.photos #floors,.photos #reset,.photos #exterior{display:none}
+#navigation,#loading{position:fixed;inset:0;pointer-events:none}
+header,footer{position:absolute;display:flex;justify-content:space-between;align-items:center;gap:10px;left:24px;right:24px}
+header{top:24px}footer{bottom:24px}
+.panel,.pill,.actions{background:rgba(252,250,245,.95);box-shadow:0 3px 20px #10293418;backdrop-filter:blur(15px);border:1px solid #fff9;border-radius:13px;pointer-events:auto}
+.panel{padding:14px 21px}
+h1{font:normal 28px/1.1 Georgia,serif;margin:0;letter-spacing:-.6px}
+small{display:block;font-size:12px;letter-spacing:.035em;margin-top:4px;color:#526971}
+button,select{font:inherit;color:inherit;font-size:14px;cursor:pointer;appearance:none;outline-offset:3px}
+button{padding:11px 15px;background:transparent;border:none;border-radius:9px;white-space:nowrap}
+button:hover{background:#e6edee}
+button[aria-pressed=true],#mode{background:#143e4a;color:white}
+.actions{display:flex;padding:5px;gap:2px}
+.pill{display:flex;padding:5px;align-items:center}
+#view{border:none;background:transparent;margin:0 5px;padding:10px 18px 10px 10px;min-width:158px;text-align:center}
+#prior,#next{font-size:23px;line-height:1;padding:8px 13px}
+#hint{font-size:13px;color:white;background:#102d37b8;padding:10px 16px;border-radius:12px}
+#loading{display:grid;place-items:center;background:#17323e}
+#loading .panel{text-align:center;padding:22px 33px}
+#status{margin-top:10px;font-size:14px}
+#fallback{display:inline-block;margin-top:10px}
+#title{display:none}
+@media(max-width:760px){
+header,footer{left:12px;right:12px;gap:8px;flex-wrap:wrap}
+header{top:12px}footer{bottom:12px}
+.panel{padding:11px 14px}
+h1{font-size:24px}
+button{font-size:12px;padding:10px}
+#hint{font-size:12px;margin:auto}
+.pill{margin:auto}
+#floors{position:fixed;bottom:106px;left:50%;transform:translateX(-50%)}
+#view{font-size:13px;}
+}
+
+html,body{height:100%;background:#1f343e}
+#loading{background:linear-gradient(180deg,#03212b0a,#03212b38),url(assets/dock.jpg) center center/cover;z-index:3}
+#loading .panel{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);min-width:260px}
+#loading .panel:after{content:"";display:block;height:2px;border-radius:3px;background:linear-gradient(90deg,#143e4a15,#143e4a,#143e4a15);background-size:200%;animation:sweep 1.75s linear infinite;margin:16px 0 0}
+@keyframes sweep{to{background-position:200%}}
+button{font-weight:500}
+#family,#study{background:#774433;color:#fff}
+#family:hover,#study:hover{background:#603728}
+#navigation header button{padding:11px 12px}
+@media(max-width:1010px){#navigation header .panel{display:none} #navigation header{justify-content:center} #navigation header .actions{max-width:100%;flex-wrap:wrap;justify-content:center}}
+@media(max-width:510px){#navigation header .actions button{font-size:11.3px;padding:9px 5px}}
+#door{background:#855439;color:#fff}
+#door:hover{background:#653d26}
+@media(max-width:830px){
+#navigation .panel{display:none}
+#navigation header{justify-content:center}
+#navigation header .actions{max-width:100%;justify-content:center;flex-wrap:wrap}
+}
+@media(max-width:510px){
+#navigation header .actions{gap:2px}
+#navigation header button{flex:1 0 27%;white-space:nowrap}
+#navigation header button{padding:10px 7px;font-size:11.5px}
+}
+#view{cursor:pointer;background:linear-gradient(45deg,transparent 50%,#204651 50%) right 10px center/5px 5px no-repeat,linear-gradient(135deg,#204651 50%,transparent 50%) right 5px center/5px 5px no-repeat}
+#front,#walk,#exterior{background:#e3ece9}
+#error{position:fixed;top:120px;left:24px;background:#f5f5f0;pointer-events:auto;max-width:320px;padding:12px 14px;border-radius:12px;font-size:14px}
+#pad{display:none}
+@media(pointer:coarse){
+#pad{position:absolute;right:22px;bottom:94px;display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px);touch-action:none}
+#pad button{font-size:22px;padding:4px;user-select:none;touch-action:none}
+#pad button:first-child{grid-column:2}#pad button:nth-child(2){grid-column:1}
+#hint{display:none}
+}
+@media(max-width:950px){
+#hint{display:none}
+}
+@media(max-width:650px){
+#navigation header{justify-content:center}
+header .panel{display:none}
+button{padding:11px 8px}
+#floors{bottom:74px}
+#navigation footer{justify-content:center}
+#navigation header .actions{max-width:100%;flex-wrap:wrap;justify-content:center}
+}
+@media(max-height:485px){header .panel{display:none}#navigation header{justify-content:flex-end}#floors{position:static;transform:none}#pad{bottom:68px}}
+
+#dockWelcome{position:absolute;bottom:max(2.9vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;padding:9px 9px 9px 18px;gap:20px;box-shadow:0 5px 24px #071c2840}
+#invitation h1{font:normal 22px/1.1 Georgia,serif;letter-spacing:-.35px}
+#invitation small{margin:4px 0 0;letter-spacing:0;color:#425966}
+#dockActions{display:flex;gap:6px}
+#dockActions button{padding:14px 17px;font-size:14px;min-height:44px}
+#dockActions #walk{background:#143e4a;color:white}
+#dockActions #walk:hover{background:#215768}
+#dockActions #exterior,#pierWalk{background:#deeae7}
+#dockActions #exterior:hover,#pierWalk:hover{background:#c6dbd7}
+.moorage #navigation header,.moorage #navigation footer{display:none}
+#homePin{pointer-events:auto;position:absolute;transform:translate(-100%,-50%);margin-left:-20px;box-shadow:0 2px 10px #071c2840;background:#143e4a;color:white;padding:10px 14px;border-radius:99px;border:1px solid #fff9;font-size:14px}
+#homePin:hover,#homePin:focus-visible{background:#215768}
+#homePin:after,#homePin:before{content:"";position:absolute;background:white;top:50%;box-shadow:0 1px 4px #071c2855}
+#homePin:before{width:20px;height:2px;right:-21px;margin-top:-1px}
+#homePin:after{width:8px;height:8px;border-radius:50%;right:-25px;margin-top:-4px}
+#homePin.right{margin-left:20px;transform:translateY(-50%)}
+#homePin.right:before{left:-21px}#homePin.right:after{left:-25px}
+@media(max-width:570px){
+ #dockWelcome{padding:8px;gap:8px;flex-direction:column;bottom:max(12px,env(safe-area-inset-bottom))}
+ #invitation{text-align:center}
+ #invitation h1{font-size:19px}
+ #invitation small{font-size:11px;margin-top:2px}
+ #dockActions button{padding:12px 14px;font-size:13px;flex:1}
+ #dockActions{width:100%}
+ #homePin{font-size:12px;padding:9px 11px}
+}
+@media(max-height:500px){
+ #dockWelcome{bottom:6px;padding:6px 7px;flex-direction:row;gap:12px}
+ #invitation{padding-left:6px}
+ #invitation h1{font-size:17px}#invitation small{display:none}
+ #dockActions button{padding:9px 12px;font-size:13px;min-height:39px}
+}
+@media(max-height:500px) and (max-width:470px){#invitation{display:none}}
+#tour,#pause{background:#143e4a;color:#fff}
+#tour:hover,#pause:hover{background:#1e5667}
+#portrait{background:#315a46;color:white}
+.verticalPhoto #photo{inset:9vh 0 9vh;height:82dvh}
+@media(max-width:600px){.verticalPhoto #photo{inset:17vh 0 11vh;height:72dvh}}
+#tree{color:white;background:#315a46}
+#tree:hover{background:#254834}
+#kitchen,#upstairs,#hall{background:#e3ece9}
+#kitchen:hover,#hall:hover,#upstairs:hover,#front:hover,#exterior:hover{background:#c8dcd8}
+#navigation header button{padding:11px 10px;font-size:13px}
+#navigation header .actions{flex-wrap:wrap;justify-content:center;max-width:calc(100% - 196px)}
+#navigation header .panel{flex-shrink:0}
+#photoWrap{display:none;position:fixed;inset:0;background:#152731}
+.photos #photoWrap{display:block}
+.wide #photo{cursor:zoom-in}
+.wide.enlarged #photoWrap{overflow:auto;overscroll-behavior:contain}
+.wide.enlarged #photo{cursor:zoom-out;position:static;max-width:none;height:100dvh;width:auto;min-width:100%;display:block;touch-action:pan-x;object-fit:contain}
+#veil{position:fixed;inset:0;background:#172125;opacity:0;pointer-events:none}
+.touring #navigation header,.touring #navigation footer,.touring #pad{display:none}
+#guide{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:96%;overflow:hidden;padding:9px 10px 10px 18px;gap:26px;box-shadow:0 6px 28px #081a2345}
+#chapter{min-width:175px}
+#chapter small{font-size:11px;font-weight:500;margin:0 0 3px;letter-spacing:.08em;text-transform:uppercase}
+#stopName{font:normal 21px/1.12 Georgia,serif;letter-spacing:-.3px}
+#transport{display:flex;align-items:center;gap:3px}
+#transport button{padding:11px 13px}
+#transport #backStop,#transport #exitTour{font-size:24px;line-height:20px}
+#transport button:disabled{opacity:.3}
+#transport #pause{min-width:85px}
+/* Keep room-specific controls within reach and tuck the rest into More. */
+#tools:not(.expanded)>button:is(#tour,#tree,#kitchen,#upstairs,#family,#reset,#mode,#time){display:none}
+#navigation header #more{background:#143e4a;color:white;flex:0 0 auto}
+#navigation header #more:hover{background:#215768}
+.photos #tools:not(.expanded)>button#mode{display:block}
+@media(max-width:520px){
+ #navigation header #tools:not(.expanded)>button{flex:0 1 auto;padding:11px 9px}
+}
+#duration{position:absolute;bottom:0;left:0;height:3px;width:100%;background:#a26539;transform-origin:left}
+@media(max-width:1310px){#navigation header .panel{display:none}#navigation header{justify-content:center}#navigation header .actions{max-width:100%}}
+@media(max-width:1090px){#navigation header button{font-size:12px;padding:10px 8px}#navigation header .actions{max-width:780px}}
+@media(max-width:766px){#navigation header .actions{max-width:100%}#navigation header button{font-size:12px;padding:10px 7px}}
+@media(max-width:520px){
+ #navigation header button{font-size:11.7px;padding:9px 4px;flex:1 0 28%}
+ #guide{padding:8px 7px 10px 12px;gap:5px;width:94%}
+ #chapter{min-width:0;flex:1}
+ #chapter small{font-size:10px}
+ #stopName{font-size:17px}
+ #transport{gap:0}
+ #transport button{padding:10px 9px;font-size:13px}
+ #transport #pause{min-width:65px}
+}
+@media(max-height:475px){#guide{bottom:9px}#navigation header{top:6px}#navigation header button{padding:7px;font-size:11px}}
+</style>
+<style>#pickup{position:fixed;z-index:1;color:#fffaf1;border:1px solid #ffffff77;background:#123947ed;box-shadow:0 2px 14px #0f181e55;border-radius:30px;transform:translate(-50%,-100%);padding:9px 14px;font-size:13px;letter-spacing:.01em}
+#pickup:hover,#pickup:focus-visible{background:#1e5566}
+#pickup:after{content:"";position:absolute;width:1px;height:13px;background:#fff;left:50%;top:100%;box-shadow:0 1px 3px #24393b66}
+#pickup[data-place=side]{transform:translate(-50%,-50%)}
+#pickup[data-place=side]:after{top:50%;left:-14px;width:14px;height:1px}
+#pickup[data-place=below]{transform:translate(-50%,-31%)}
+#pickup[data-place=below]:after{top:-14px}
+.photos #pickup,.holding #navigation,.touring:not(.atDock) #pickup{display:none}
+#inspect{position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;border:none;padding:0;margin:0;color:#fffaf2;background:transparent;overflow:hidden;user-select:none}
+#inspect::backdrop{background:transparent}
+#caption,#objectActions{position:absolute;left:50%;transform:translateX(-50%);opacity:var(--held,0)}
+#caption{top:max(3vh,env(safe-area-inset-top));text-align:center;width:100%;pointer-events:none;text-shadow:0px 2px 12px #0b171baa}
+#statueName{font:normal clamp(21px,3.3vh,32px)/1.2 Georgia,serif;letter-spacing:-.02em;margin:0 0 6px}
+#objectHint{font:400 13px/1.3 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;letter-spacing:.025em;color:#f9f7f2}
+#objectActions{bottom:max(3vh,env(safe-area-inset-bottom));color:#17323e;gap:4px}
+#spin{min-width:101px}#spin[aria-pressed=true]{color:#143e4a;background:transparent}#spin[aria-pressed=true]:hover{background:#e6edee}
+#return{color:white;background:#143e4a}
+#return:hover{background:#245566}
+#turn{position:absolute;inset:0;cursor:grab;touch-action:none}
+#turn:active{cursor:grabbing}
+#inspect button:focus-visible,#pickup:focus-visible{outline:2px solid #b67d44}
+@media(max-height:510px){
+ #caption{top:8px}#objectHint{display:none}#statueName{font-size:19px}
+ #objectActions{bottom:7px;padding:3px}#objectActions button{padding:8px 12px;font-size:13px}
+}
+@media(max-width:540px){#pickup{font-size:12px;padding:9px 11px}}
+
+#forward{background:transparent;color:#143e4a}
+#forward:hover{background:#e6edee}
+@media(max-width:410px){#objectActions{padding:4px}#objectActions button{font-size:13px;padding:10px}#spin{min-width:90px}}
+@media(max-width:315px){#objectActions button{font-size:12px;padding:8px}#spin{min-width:75px}}
+</style></head>
+<body>
+<canvas id="scene" aria-label="Dox #16 3D houseboat"></canvas>
+<div id="photoWrap"><img id="photo" alt="Rendered view of Dox #16"></div><div id="veil"></div>
+<div id="loading"><div class="panel"><h1>Dox #16</h1><div id="status" role="status">Opening the houseboat…</div><a id="fallback" href="assets/views/lakefront.jpg" hidden>Open the lakefront view</a></div></div>
+<main id="navigation" hidden>
+<header>
+<div class="panel"><h1>Dox #16</h1><small>Family home · Lake Union</small></div>
+<div id="tools" class="actions"><button id="tour">▶ &nbsp;Home tour</button><button hidden id="portrait">Tree portrait</button><button id="tree">Christmas tree</button><button id="kitchen">Kitchen</button><button id="hall" hidden>Walk the hall</button><button id="upstairs">Upstairs</button><button id="family">Family room</button><button id="front">Front door</button><button id="door" hidden>Open door</button><button id="walk">Walk Inside</button><button id="exterior">Outside</button><button id="time">Night</button><button id="reset">Reset view</button><button id="study" hidden>AI-enhanced view</button><button id="mode" aria-pressed="false">Rendered views</button><button id="more" aria-controls="tools" aria-expanded="false">More</button></div>
+</header>
+<footer>
+<div class="pill"><button id="prior" aria-label="Previous view">‹</button><select aria-label="View" id="view"></select><button id="next" aria-label="Next view">›</button></div>
+<div id="title" aria-live="polite"></div>
+<div class="actions" id="floors"><button data-floor="full" aria-pressed="true">Whole house</button><button data-floor="main" aria-pressed="false">Main floor</button><button data-floor="upper" aria-pressed="false">Upper floor</button></div>
+<div id="hint"></div>
+</footer>
+<button id="homePin" hidden title="Return to the front door" aria-label="Dox #16, front door">Dox #16</button>
+<section id="dockWelcome" class="pill" aria-label="Explore Dox #16" hidden>
+  <div id="invitation"><h1 id="dockTitle">Dox #16</h1><small id="dockHint">Drag to pan · Tap the door to enter</small></div>
+  <div id="dockActions"><button id="pierWalk" hidden>Walk the dock</button></div>
+</section>
+<section id="guide" class="pill" hidden aria-label="Home tour controls">
+  <div id="chapter" aria-live="polite"><small>Home tour &nbsp; <span id="stopCount"></span></small><span id="stopName"></span></div>
+  <div id="transport">
+  <button id="backStop" aria-label="Previous stop">‹</button>
+  <button id="pause">Pause</button><button id="nextStop">Next</button>
+  <button id="exitTour" aria-label="Exit tour" title="Explore from here">×</button>
+  </div>
+  <div id="duration"></div>
+</section>
+<div id="pad" hidden class="actions"><button data-move="up" aria-label="Forward">↑</button><button data-move="left" aria-label="Left">←</button><button data-move="down" aria-label="Backward">↓</button><button data-move="right" aria-label="Right">→</button></div><div id="error" hidden>3D is unavailable in this browser. You can still browse the rendered views. Open the tour in a current version of Safari or Chrome with WebGL enabled for the walkthrough.</div></main><button id="pickup" data-place="above" hidden aria-haspopup="dialog">Pick up Buddha</button>
+<dialog id="inspect" aria-labelledby="statueName" aria-describedby="objectHint">
+  <div id="turn" aria-label="Rotate the Buddha" role="img"></div>
+  <div id="caption"><h2 id="statueName">Laughing Buddha</h2>
+    <div id="objectHint">Drag to turn &nbsp;·&nbsp; 10 in tall &nbsp;×&nbsp; 7 in wide</div>
+  </div>
+  <div class="pill" id="objectActions">
+    <button id="forward" aria-label="Face front">Front</button>
+    <button id="spin">Pause spin</button>
+    <button id="return">Put back</button>
+  </div>
+</dialog>
+
+<script src="scene.js"></script>
+<script src="tour.js"></script>
+</body>
+</html>
