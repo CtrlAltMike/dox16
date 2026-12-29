@@ -322,7 +322,9 @@ void main(){
     }else{
         col+=ambientSpec*specular*gloss*(1.+metal*.72);
     }
-    col+=vec3(1.,.925,.86)*specular*spec*(.56+gloss*1.1)*step(.01,direct)*ndl*(1.-isNight);
+    // Preserve the falloff of window light in the maple's satin finish.
+    float highlight=id==85.?smoothstep(0.,.18,direct):step(.01,direct);
+    col+=vec3(1.,.925,.86)*specular*spec*(.56+gloss*1.1)*highlight*ndl*(1.-isNight);
     col+=albedo*cloth*pow(1.-ndv,2.3)*lighting*.62+cloth*vec3(.007)*sqrt(visibility)*(1.-.85*isNight);
     if(id==47.||id==48.||id==57.){
         float weave=hash(floor(tex*412.));

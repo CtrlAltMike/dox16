@@ -65,55 +65,6 @@ void broadcast(vec base,float h){
     for(int j=0;j<6;j++)beam(cap+up*(32*j/6.f),cap+up*(32*(j+1)/6.f),.89f,j%2?trim:vec{160,74,51});
     if(afterDark)for(float z:{h*.46f,h*.75f,h})beam(base+up*z,base+up*(z+1.4f),.91f,vec{1350,69,30});
 }
-void bridges(){
-    // Follow SDOT's centerline. Two truss planes and paired concrete piers
-    // retain open views through the steelwork to the Fremont Cut.
-    rgb steel={75,95,91},rail={148,151,145};
-    auto br=[](float v,float z,float side){
-        float fall=14.7f*smooth(124,540,v)+6.f*smooth(-185,-325,v);
-        return vec{-1246.f+side,818+v,z-fall};
-    };
-    auto lower=[](float v){
-        float d=abs(v);
-        if(d>174)return 48.8f;
-        return 47.4f-29.f*sq(max(0.f,1.f-abs(d-72.f)/101.f));
-    };
-    for(int i=-27;i<45;i++){
-        float v=i*12.f;
-        for(float s:{-9.f,9.f}){
-            auto b=[&](float u,float z){return br(u,z,s);};
-            beam(b(v,52.4f),b(v+12,52.4f),1.11f,steel);
-            beam(b(v,54.3f),b(v+12,54.3f),.20f,rail);
-            if(i>=-14&&i<14){
-                beam(b(v,lower(v)),b(v+12,lower(v+12)),.57f,steel);
-                beam(b(v,lower(v)),b(v,52),.37f,steel);
-                beam(b(v,i%2?52:lower(v)),b(v+12,i%2?lower(v+12):52),.40f,steel);
-            }
-            if(abs(i)==6 || (abs(i)>=14&&abs(i)%4==2)){
-                float bearing=abs(i)==6?lower(v):51.7f;
-                beam(b(v,-1),b(v,bearing),abs(i)==6?2.79f:1.32f,rail);
-                beam(b(v,bearing),br(v,bearing,-s),1.08f,rail);
-            }
-            if(i%2==0){
-                beam(b(v,53),b(v,59),.15f,steel);
-                if(afterDark)beam(b(v,59),b(v+.93f,59),.49f,vec{1114,744,395});
-            }
-        }
-    }
-    // The blue bascule crossing behind Aurora, with its two control houses.
-    vec center={-1448,932,10},d={-.46f,.888f,0},blue={45,85,129};
-    beam(center-d*149,center+d*149,1.18f,blue);
-    for(int s:{-1,1}){
-        vec a=center+d*(s*38);
-        box(a-up*11,9,8,11,rail);
-        box(a,6,6,8,blue);box(a+up*7,7,7,1,vec{226,124,48});
-        for(int j=0;j<6;j++){
-            vec p=a-d*(s*6.f*j);
-            beam(p+up*3,p+up*3-d*(s*6),.38f,blue);beam(p,p+up*3,.34f,blue);
-            beam(p,p+up*3-d*(s*6),.27f,blue);
-        }
-    }
-}
 void gasWorks(){
     park::plant();park::shore();
     // Boulder edge below the lawn, following the surveyed shoreline.
@@ -154,7 +105,7 @@ void westlake(){
     }
 }
 void landmarks(){
-    downtown();bridges();gasWorks();westlake();
+    downtown();aurora::build();gasWorks();westlake();
     broadcast(vec{-1510,-831,125},174);
     broadcast(vec{-1739,-800,134},172);
     broadcast(vec{-1948,-679,118},185);

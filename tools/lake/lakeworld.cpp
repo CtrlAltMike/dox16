@@ -66,10 +66,12 @@ rgb atmosphere(float az,float el){
 #include "city.hpp"
 #include "architecture.hpp"
 #include "gasworks.hpp"
+#include "aurora.hpp"
 #include "landmarks.hpp"
 #include "marinas.hpp"
 #include "needle.hpp"
 #include "parkdetail.hpp"
+#include "auroradetail.hpp"
 // Night reflections sample neighboring columns. Finish every skyline
 // column before the water pass so each read sees this frame's sky.
 void meridian(void* water,size_t i){
@@ -85,6 +87,7 @@ void meridian(void* water,size_t i){
                 col=lerp(rgb{13,21,38},rgb{125,86,77},expf(-7.f*alt)*town*(.73f+.33f*bank));
                 if(alt>.19f&&worldHash(i,j)<.00032f)col+=54;
             }
+            col=aurora::mountains(col,i+.5f,alt);
             int bottom=(horizon-1-j)*SS;
             if(bottom+SS<=NY){
                 rgb total={0,0,0};
@@ -162,21 +165,25 @@ void renderWorld(){
     dispatch_apply_f(W,q,nullptr,meridian);
     needle::render();
     park::render();
+    aurora::render();
     dispatch_apply_f(W,q,&world,meridian);
 }
 int main(){
+    each<4>("geo/olympics.bin",[](auto row){aurora::ridges.push_back(row);});
+    assert(aurora::ridges.size()==8000);
     Raster shadowMap(0,0,1024,1024,SS);
     target=park::shadows=&shadowMap;
     park::plant();
     target=&panorama;
-    city();architecture();forest();landmarks();marinas();
+    city();architecture();forest();landmarks();marinas();canalMoorings();
     renderWorld();
     world.write("Daylight.jpg");
     afterDark=true;rng.seed(1616);
     fill(buf.begin(),buf.end(),Ray{});
-    city();architecture();forest();landmarks();marinas();
+    city();architecture();forest();landmarks();marinas();canalMoorings();
     renderWorld();
     world.write("Evening.jpg");
     needle::detail.write("Needle.png",true);
     park::atlas.write("GasWorks.jpg");
+    aurora::atlas.write("Aurora.jpg");
 }

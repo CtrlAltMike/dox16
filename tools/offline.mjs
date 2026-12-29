@@ -1,12 +1,14 @@
 // Bundle the same website renderer and tour into one locally openable file.
 // Resolve binary objects with Blob URLs so file: needs no cross-origin requests.
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {readdirSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const read=file=>readFileSync('docs/'+file,'utf8');
 const encoded=file=>readFileSync('docs/'+file).toString('base64');
 function embed(file){
    if(file.endsWith('.bin'))return 'binary("'+encoded(file)+'")';
    return JSON.stringify('data:image/'+(file.endsWith('.png')?'png':'jpeg')+';base64,'+encoded(file));
 }
+const stamps=Object.fromEntries(readdirSync('docs/assets/stamps').filter(name=>name.endsWith('.webp'))
+ .map(name=>[name.slice(0,-5),'data:image/webp;base64,'+encoded('assets/stamps/'+name)]));
 const scene=read('scene.js').replace(/"(assets\/[\w./-]+)"/g,(_,file)=>embed(file));
 const payload=`<script>{
  function binary(data){
@@ -14,9 +16,13 @@ const payload=`<script>{
    for(let i=0;i<bytes.length;i++)bytes[i]=text.charCodeAt(i);
    return URL.createObjectURL(new Blob([bytes]));
  }
+ window.stampScans=${JSON.stringify(stamps)};
+ window.albumView=${embed("assets/views/stamp-albums.jpg")};
  window.roomAtlas=${embed("assets/rooms.jpg")};
  window.needleDetail=${embed("assets/textures/needle.png")};
  window.needleView=${embed("assets/views/space-needle.jpg")};
+ window.auroraDetail=${embed("assets/textures/aurora.jpg")};
+ window.auroraView=${embed("assets/views/aurora-bridge.jpg")};
  window.parkDetail=${embed("assets/textures/gas-works.jpg")};
  window.parkView=${embed("assets/views/gas-works-park.jpg")};
  window.transferMap=${embed("assets/transfer.bin")};

@@ -1,6 +1,7 @@
 uniform sampler2D horizon;
 uniform sampler2D needleDetail;
 uniform sampler2D parkDetail;
+uniform sampler2D auroraDetail;
 uniform float isNight;
 uniform float blueHour;
 uniform float interior;
@@ -43,6 +44,15 @@ float skyGrain(vec2 p){
     vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
 }
+vec3 bankDetail(sampler2D atlas,vec3 base,vec2 pos,vec2 dx,vec2 dy,float halfCore,float extent,float height){
+    float middle=clamp(pos.x,-halfCore,halfCore);
+    vec2 uv=vec2(.5+(pos.x*2.+middle*6.)/4096.,(pos.y/height+isNight)*.5);
+    vec2 gain=vec2(abs(pos.x)<halfCore?32.:8.,480./height);
+    vec3 detail=textureGrad(atlas,uv,dx*gain,dy*gain).rgb;
+    float fade=smoothstep(0.,36.,extent-abs(pos.x))*smoothstep(0.,28.,pos.y)
+               *smoothstep(0.,23.,height-pos.y);
+    return mix(base,detail,fade);
+}
 // Use the short angular distance across the panorama wrap. An unwrapped
 // gradient at the seam would select the coarsest mip in a two-pixel strip.
 vec3 skylineSample(vec2 st,vec3 d,float elevation,vec2 horizontal,vec2 offset,float forward,vec2 across){
@@ -50,17 +60,17 @@ vec3 skylineSample(vec2 st,vec3 d,float elevation,vec2 horizontal,vec2 offset,fl
     dx.x-=floor(dx.x+.5);
     dy.x-=floor(dy.x+.5);
     vec3 base=textureGrad(horizon,st,dx,dy).rgb;
-    // The plant and its surroundings use one depth-tested render. Unpack
-    // the 8x central towers and 2x flanks with their own sampling gradients.
-    vec2 park=vec2(fract(st.x)*16384.-11200.,st.y*960.-448.);
+    // Keep the central machinery and trusses at 8x resolution, with the
+    // surrounding neighborhood at 2x horizontally. Both day/night pairs
+    // include the shore seen through the structures and the first ripples.
+    float column=fract(st.x)*16384.;
+    vec2 bridge=vec2(column-9688.,st.y*960.-480.);
+    if(abs(bridge.x)<448.&&bridge.y>0.&&bridge.y<240.){
+        return bankDetail(auroraDetail,base,bridge,dx,dy,192.,448.,240.);
+    }
+    vec2 park=vec2(column-11200.,st.y*960.-448.);
     if(abs(park.x)<544.&&park.y>0.&&park.y<224.){
-        float middle=clamp(park.x,-160.,160.);
-        vec2 uv=vec2(.5+(park.x*2.+middle*6.)/4096.,(park.y/224.+isNight)*.5);
-        vec2 gain=vec2(abs(park.x)<160.?32.:8.,960./448.);
-        vec3 detail=textureGrad(parkDetail,uv,dx*gain,dy*gain).rgb;
-        float fade=smoothstep(0.,36.,544.-abs(park.x))*smoothstep(0.,28.,park.y)
-                   *(1.-smoothstep(201.,224.,park.y));
-        return mix(base,detail,fade);
+        return bankDetail(parkDetail,base,park,dx,dy,160.,544.,224.);
     }
     // The Space Needle stands well behind Westlake. Project it at its
     // own range, and use the nearer city's depth mask in shoreline space.
@@ -112,6 +122,7 @@ float bankDistance(vec2 dir){
     r-=490.*smoothstep(214.,227.,az);
     r-=326.*smoothstep(227.,244.,az);
     r+=315.*smoothstep(250.,269.,az);
+    r=mix(r,1468.,smoothstep(198.,203.,az)*(1.-smoothstep(223.,229.,az)));
     r=mix(r,705.,smoothstep(230.,234.,az)*(1.-smoothstep(258.,264.,az)));
     return mix(r,550.,smoothstep(276.,311.,az));
 }

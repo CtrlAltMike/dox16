@@ -222,7 +222,131 @@ button{padding:11px 8px}
 #forward:hover{background:#e6edee}
 @media(max-width:410px){#objectActions{padding:4px}#objectActions button{font-size:13px;padding:10px}#spin{min-width:90px}}
 @media(max-width:315px){#objectActions button{font-size:12px;padding:8px}#spin{min-width:75px}}
-</style></head>
+#playPiano,#leavePiano{color:#fff;background:#143e4a}
+#playPiano:hover,#leavePiano:hover{background:#215768}
+.playing #navigation{display:none}
+#instrument{position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;padding:0;border:0;margin:0;color:#17323e;background:transparent;overflow:hidden;user-select:none;-webkit-user-select:none}
+#instrument::backdrop{background:transparent}
+#keybed{position:absolute;inset:0;touch-action:none;outline:none;-webkit-touch-callout:none}
+#keybed span{position:absolute;transform:translate(-50%,-50%);pointer-events:none;text-align:center;font-size:var(--key-size);font-weight:600;line-height:1.55;width:1.55em;border-radius:50%;color:#3e3228c9}
+#keybed .ebony{color:#fff9edda}
+#keybed span.pressed{background:#165769;color:#fff;box-shadow:0 0 0 1px #fff9ed99}
+#keybed span.pressed:empty:before{content:"";display:block;height:1.55em}
+#pianoCaption{position:absolute;left:0;right:0;top:0;padding:max(3.5vh,env(safe-area-inset-top)) 0 5vh;color:#fffaf1;text-align:center;text-shadow:0 1px 8px #150700;background:linear-gradient(#150c0799,transparent);pointer-events:none}
+#pianoCaption h2{font:normal clamp(22px,3.3vh,32px)/1.2 Georgia,serif;margin:0 0 6px}
+#playHint{font-size:13px;letter-spacing:.018em;padding:0 16px}
+#playHint .sliding{display:none}
+#pedals{position:absolute;left:50%;transform:translateX(-50%);bottom:max(3.5vh,env(safe-area-inset-bottom));gap:4px;white-space:nowrap;touch-action:manipulation}
+#pedals button{min-height:42px}
+#pedals button:disabled{opacity:.32;cursor:default}
+#pedals #lower,#pedals #higher{font-size:24px;line-height:1;padding:6px 13px}
+#octave{text-align:center;font-size:14px;min-width:62px}
+#sustain{background:#e3ece9}
+#sustain[aria-pressed=true]{background:#915433}
+#pedals button:focus-visible{outline:2px solid #bd844e;outline-offset:0}
+@media(pointer:coarse){
+ #playHint .typing{display:none}
+ #playHint .sliding{display:inline}
+ #keybed span{font-size:0}
+ #keybed span.pressed{font-size:var(--key-size);color:transparent}
+}
+@media(max-height:510px){
+ #pianoCaption{padding-top:9px}#pianoCaption h2{font-size:20px;margin-bottom:3px}
+ #pedals{bottom:6px;padding:3px}#pedals button{min-height:35px;padding:6px 11px}
+ #playHint{font-size:12px}
+}
+@media(max-width:440px){
+ #pedals{gap:2px}#pedals button{padding:9px 11px;font-size:13px}
+ #pedals #lower,#pedals #higher{padding:6px 10px}
+ #octave{min-width:50px;font-size:13px}
+}
+</style>
+<style>
+#browseStamps,#putBack,#closeAlbum{background:#143e4a;color:white}
+#browseStamps:hover,#putBack:hover,#closeAlbum:hover{background:#215768}
+.browsing #navigation,.browsing #pickup{display:none}
+#albumReader,#stampLoupe{
+ position:fixed;inset:0;margin:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100dvh;overflow:hidden;
+ background:transparent;color:#183743;user-select:none;-webkit-user-select:none;overscroll-behavior:none
+}
+#albumReader::backdrop{background:#160f0a85;backdrop-filter:blur(6px)}
+#stampLoupe::backdrop{background:#100f0dee;backdrop-filter:blur(10px)}
+#albumReader[open],#stampLoupe[open]{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:clamp(11px,2vh,22px)}
+#albumReader .pill,#stampLoupe .pill{margin:0;gap:4px;box-shadow:0 4px 22px #12080042}
+#albumReader button:focus-visible,#stampLoupe button:focus-visible,#volume:focus-visible{outline:3px solid #cb8c45;outline-offset:2px}
+#albumReader button:disabled,#stampLoupe button:disabled{opacity:.32;cursor:default}
+#volume{padding:7px 34px 7px 12px;font:17px Georgia,serif;border:none;background:linear-gradient(45deg,transparent 50%,#204651 50%) right 14px center/5px 5px no-repeat,linear-gradient(135deg,#204651 50%,transparent 50%) right 9px center/5px 5px no-repeat}
+#albumFoot{display:flex;align-items:center;gap:16px}
+#albumHelp,.stampCaption{color:#fffbef;text-shadow:0 1px 6px #120800,0 0 22px #120800}
+#albumHelp{font-size:14px}
+#leafCount,#actualSize{text-align:center;min-width:70px;font-size:14px;font-variant-numeric:tabular-nums}
+#pageBack,#pageAhead,#largerStamp,#smallerStamp{font-size:25px;line-height:1;padding:7px 14px;min-width:42px}
+#stampBook{
+ position:relative;width:min(94vw,calc((100dvh - 160px)*1.49),1320px);aspect-ratio:1.49;border-radius:1% 1.1% 1.1% 1%;
+ background:linear-gradient(95deg,#fff2,#0001 47%,#0007 50%,#fff1 52%,#0001),repeating-linear-gradient(45deg,#ffffff06 0 1px,#0001 1px 2px),var(--cover);
+ box-shadow:0 1px 1px #fffa inset,0 -3px 3px #0006 inset,0 3px 1px #29190d,0 9px 28px #1409007a,0 18px 40px #14090045;
+ touch-action:none;--sheet:#e7e7e5;--edge:#aca9a4;--line:#56515130;--gleam:#ffffff3b
+}
+#stampBook.blackStock{--sheet:#1c1d24;--edge:#38373a;--line:#0102094a;--gleam:#b9c9f72a}
+#stampBook.onePage{aspect-ratio:.745;width:min(94vw,calc((100dvh - 165px)*.745),670px)}
+#albumPages{position:absolute;inset:1.4% 1.5% 2.1%;perspective:1900px;background:var(--sheet);border-radius:2px;
+ box-shadow:0 1px var(--edge),0 2px var(--sheet),0 3px var(--edge),0 4px var(--sheet),0 5px var(--edge),0 6px 8px #120b07aa,0 0 4px #220d0a6b}
+.onePage #albumPages{left:3%;right:3%}
+.albumLeaf,.glassine{
+ position:absolute;inset:0 50% 0 0;transform-origin:right center;
+ --direction:to right;
+ background:linear-gradient(var(--direction),#0001,transparent 2.5%,#fff1 48%,transparent 85%,#19152b13 91%,#ffffff0e 93%,#100e1990),var(--sheet);
+ border-radius:2px;box-shadow:inset 0 0 8px #100f2214;backface-visibility:hidden
+}
+.albumLeaf.right,.glassine.right{inset:0 0 0 50%;--direction:to left;transform-origin:left center}
+.onePage .albumLeaf,.onePage .glassine{left:0}
+#stampBook .glassine{
+ z-index:3;pointer-events:none;backface-visibility:visible;background:linear-gradient(var(--direction),#fff8,#eff2f7bf 50%,#fff9 85%,#fff5 90%,#d8d7dc80 94%,#fffffff0);
+ box-shadow:0 0 16px #0004
+}
+.leafContents{position:absolute;inset:4.2% 7.5% 4.2% 4%;display:flex;flex-direction:column;align-items:stretch}
+.right .leafContents{left:7.5%;right:4%}
+.stockStrip{flex:1;display:flex;justify-content:space-evenly;align-items:flex-end;position:relative;min-height:0;padding-bottom:1.1%}
+.stockStrip::before,.stockStrip::after{content:'';position:absolute;pointer-events:none;left:-1%;right:-1%;bottom:0}
+.stockStrip::before{top:0;background:linear-gradient(transparent 86%,#00000007)}
+.stockStrip::after{height:43%;background:linear-gradient(178deg,#ffffff0d,#ffffff08 40%,#e0edff0d),linear-gradient(105deg,#ffffff0a,transparent 16%,#ffffff0c 56%,#bcd0ec04 74%,#ffffff15 94%,transparent);
+ border-top:1px solid var(--gleam);border-bottom:1px solid var(--line);box-shadow:0 -1px var(--line),0 1px var(--gleam);z-index:2}
+.albumLeaf::after{content:'';pointer-events:none;position:absolute;inset:0;z-index:3;
+ background:linear-gradient(var(--direction),#ffffff04 72%,#ffffff08 79%,#ffffff1f 94%,#d9d7e759 96.5%,#3733431a 98%,#0001);
+ box-shadow:inset 2px 0 #c3bfc31d,inset -2px 0 #c3bfc31d}
+.mounted{position:relative;flex:none;min-height:0;border-radius:0;padding:0;background:none;cursor:zoom-in;touch-action:none;
+ transform:translateY(var(--offset)) rotate(var(--tilt));transition:transform .18s}
+.mounted:hover{background:none}
+@media(hover:hover){.mounted:hover{transform:translateY(-5%) rotate(0deg)}}
+.stampImage{display:block;width:100%;height:auto;box-shadow:.5px 1px 2px #1113;pointer-events:none}
+.mounted.empty .stampImage{visibility:hidden}
+.albumTools::before{content:'';width:15px;height:22px;margin:0 0 0 8px;border-radius:2px;background:linear-gradient(to right,transparent 32%,#eabc58 32% 40%,transparent 40%),var(--cover);box-shadow:inset 1px 0 #0002,0 1px 1px #0004}
+#volume{max-width:calc(100vw - 122px)}
+
+.albumLeaf::before{content:"";position:absolute;inset:0;opacity:.18;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='178' height='178'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.74' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23664213' filter='url(%23f)' d='M0 0h178v178H0z'/%3E%3C/svg%3E")}
+.stampCaption{text-align:center;padding:0 14px}
+#specimenName{font:normal clamp(21px,3.8vh,36px)/1.2 Georgia,serif;letter-spacing:-.4px;margin:0 0 5px}
+#specimenInfo{font-size:14px;word-spacing:.2em;color:#f2e2c4}
+#stampGlass{display:grid;place-items:center;width:100%;height:calc(100dvh - 200px);overflow:hidden;touch-action:none}
+#specimen{display:block;width:min(86vw,calc((100dvh - 220px)*var(--ratio)),980px);box-shadow:0 10px 28px #0009;touch-action:none;-webkit-touch-callout:none}
+#stampLoupe .pill{z-index:1}
+@media(max-width:570px){
+ #albumFoot{gap:6px;flex-direction:column-reverse}#albumHelp{font-size:12px}
+ #volume{font-size:15px;padding-left:6px}
+}
+@media(max-height:570px){
+ #albumReader[open],#stampLoupe[open]{gap:8px}
+ #stampBook{width:min(93vw,calc((100dvh - 115px)*1.49))}
+ #stampBook.onePage{width:min(93vw,calc((100dvh - 120px)*.745))}
+ #albumReader .pill,#stampLoupe .pill{padding:3px}
+ #albumFoot{flex-direction:row;gap:10px}
+ #pageBack,#pageAhead,#largerStamp,#smallerStamp{font-size:21px;padding:5px 10px}
+ #specimenName{font-size:19px}#specimenInfo{font-size:12px}
+ #stampGlass{height:calc(100dvh - 128px)}#specimen{width:min(86vw,calc((100dvh - 135px)*var(--ratio)))}
+}
+@media(prefers-reduced-motion:reduce){.mounted{transition:none}}
+</style>
+</head>
 <body>
 <canvas id="scene" aria-label="Dox #16 3D houseboat"></canvas>
 <div id="photoWrap"><img id="photo" alt="Rendered view of Dox #16"></div><div id="veil"></div>
@@ -230,7 +354,7 @@ button{padding:11px 8px}
 <main id="navigation" hidden>
 <header>
 <div class="panel"><h1>Dox #16</h1><small>Family home · Lake Union</small></div>
-<div id="tools" class="actions"><button id="zoomOut" hidden>Zoom out</button><button id="tour">▶ &nbsp;Home tour</button><button hidden id="portrait">Tree portrait</button><button id="tree">Christmas tree</button><button id="kitchen">Kitchen</button><button id="hall" hidden>Walk the hall</button><button id="upstairs">Upstairs</button><button id="family">Family room</button><button id="front">Front door</button><button id="door" hidden>Open door</button><button id="walk">Walk Inside</button><button id="exterior">Outside</button><button id="time">Night</button><button id="reset">Reset view</button><button id="study" hidden>AI-enhanced view</button><button id="mode" aria-pressed="false">Rendered views</button><button id="more" aria-controls="tools" aria-expanded="false">More</button></div>
+<div id="tools" class="actions"><button id="browseStamps" hidden aria-haspopup="dialog">Stamp albums</button><button id="playPiano" hidden>Play piano</button><button id="zoomOut" hidden>Zoom out</button><button id="tour">▶ &nbsp;Home tour</button><button hidden id="portrait">Tree portrait</button><button id="tree">Christmas tree</button><button id="kitchen">Kitchen</button><button id="hall" hidden>Walk the hall</button><button id="upstairs">Upstairs</button><button id="family">Family room</button><button id="front">Front door</button><button id="door" hidden>Open door</button><button id="walk">Walk Inside</button><button id="exterior">Outside</button><button id="time">Night</button><button id="reset">Reset view</button><button id="study" hidden>AI-enhanced view</button><button id="mode" aria-pressed="false">Rendered views</button><button id="more" aria-controls="tools" aria-expanded="false">More</button></div>
 </header>
 <footer>
 <div class="pill"><button id="prior" aria-label="Previous view">‹</button><select aria-label="View" id="view"></select><button id="next" aria-label="Next view">›</button></div>
@@ -253,6 +377,47 @@ button{padding:11px 8px}
   <div id="duration"></div>
 </section>
 <div id="pad" hidden class="actions"><button data-move="up" aria-label="Forward">↑</button><button data-move="left" aria-label="Left">←</button><button data-move="down" aria-label="Backward">↓</button><button data-move="right" aria-label="Right">→</button></div><div id="error" hidden>3D is unavailable in this browser. You can still browse the rendered views. Open the tour in a current version of Safari or Chrome with WebGL enabled for the walkthrough.</div></main><button id="pickup" data-place="above" hidden aria-haspopup="dialog">Pick up Buddha</button>
+<dialog id="albumReader" aria-label="Stamp albums" aria-describedby="albumHelp">
+  <div class="albumTools pill">
+    <select id="volume" aria-label="Choose a stamp album"></select>
+    <button id="closeAlbum" title="Return to the room (Esc)">Done</button>
+  </div>
+  <div id="stampBook">
+    <div id="albumPages"></div>
+  </div>
+  <div id="albumFoot">
+    <span id="albumHelp">Tap a stamp to lift it out</span>
+    <div class="pill">
+      <button id="pageBack" aria-label="Previous page" title="Previous page (←)">‹</button>
+      <span id="leafCount" aria-live="polite"></span>
+      <button id="pageAhead" aria-label="Next page" title="Next page (→)">›</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="stampLoupe" aria-labelledby="specimenName" aria-describedby="specimenInfo">
+  <div class="stampCaption"><h2 id="specimenName"></h2><span id="specimenInfo"></span></div>
+  <div id="stampGlass"><img id="specimen" alt="" draggable="false"></div>
+  <div class="pill">
+    <button id="smallerStamp" aria-label="Zoom out">−</button>
+    <button id="actualSize" title="Reset zoom">100%</button>
+    <button id="largerStamp" aria-label="Zoom in">+</button>
+    <button id="putBack" title="Return stamp (Esc)">Put back</button>
+  </div>
+</dialog>
+<dialog id="instrument" aria-labelledby="pianoTitle" aria-describedby="playHint">
+  <div id="keybed" tabindex="0" role="application" aria-label="Piano keys. Play A W S E D F T G Y H U J K. Z and X change octave. Hold space to sustain."></div>
+  <div id="pianoCaption">
+    <h2 id="pianoTitle">Upright piano</h2>
+    <div id="playHint">Tap the keys<span class="typing"> or type the letters · Hold Space to sustain</span><span class="sliding"> or slide across them</span></div>
+  </div>
+  <div id="pedals" class="pill">
+    <button id="lower" aria-label="Lower octave" title="Lower octave (Z)">‹</button>
+    <span id="octave" aria-live="polite"></span>
+    <button id="higher" aria-label="Higher octave" title="Higher octave (X)">›</button>
+    <button id="sustain" aria-pressed="false">Sustain</button>
+    <button id="leavePiano" title="Leave the piano (Esc)">Done</button>
+  </div>
+</dialog>
 <dialog id="inspect" aria-labelledby="statueName" aria-describedby="objectHint">
   <div id="turn" aria-label="Rotate the Buddha" role="img"></div>
   <div id="caption"><h2 id="statueName">Laughing Buddha</h2>
@@ -266,6 +431,6 @@ button{padding:11px 8px}
 </dialog>
 
 <script src="scene.js"></script>
-<script src="tour.js?v=81a9029ac079"></script>
+<script src="tour.js?v=d71bf3edb562"></script>
 </body>
 </html>

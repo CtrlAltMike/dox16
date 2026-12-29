@@ -131,8 +131,7 @@ void post(float x,float y,float z,float top,float r,float rt,rgb col,int n=14){
     solid(low+l*r,low+m*r,high+m*rt,high+l*rt,col*(.58f+.46f*max(0.f,-.95f*l.x-.30f*l.y)));
  }
 }
-void forest(){
- each<6>("geo/trees.bin",[](auto t){
+void crown(array<float,6> t){
     float x=t[0],y=t[1],z=t[2],h=t[3]*.82f,r=t[4]*.85f,c=t[5];
     vec p=project(vec{x,y,z+h*.69f});
     if(p.y>NY+150)return;
@@ -180,8 +179,8 @@ void forest(){
             }
         }
     }
- });
 }
+void forest(){each<6>("geo/trees.bin",crown);}
 bool customFootprint(float x,float y);
 namespace park {rgb lawn(vec p);}
 void city(){

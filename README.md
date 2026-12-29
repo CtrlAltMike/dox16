@@ -4,6 +4,20 @@
 
 From the dock, drag to look around, pick up the Buddha or select **Walk Inside**. Use the arrow keys or WASD to walk. Hold Shift while moving to pan. **Moorage** looks back along the pier. Inside, **More** opens the guided tour and saved views.
 
+## Stamp albums
+
+Tap a book on the living room coffee table, or choose **Stamp albums** in the view menu (`#stamp-albums`). Use the volume menu to switch books. Swipe, tap a page edge or use the arrow keys to turn pages. Each book keeps its place until you reload the tour.
+
+Tap a stamp to lift it out. Pinch, scroll, tap the stamp or use **+** and **−** to zoom. Drag to see the details. **Put back** returns the stamp to its mount and **Done** returns you to the room. **Esc** backs out one step at a time.
+
+The five stockbooks contain 300 examples chosen for the tour. Three follow U.S. issues from an 1846 Providence provisional through 2026. The other two feature international stamps and former countries. [The catalog](STAMPS.md) lists 271 historical scans and 29 original illustrations of more recent U.S. themes. Illustrated entries are labeled when magnified. The reference photos guided the bindings and pockets only.
+
+## Upright piano
+
+Click the upright or its bench in the family room, or choose **Piano** in the view menu and select **Play piano**. Tap or drag over the keys, or play the white keys with **A S D F G H J K** and the black keys with **W E T Y U**. Hold **Shift** for a stronger strike. **Z** and **X** move the keyboard range down and up by an octave. Hold **Space** or toggle **Sustain** to let notes ring. **Done** or **Esc** returns you to the same spot in the house.
+
+The 88 keys use the original keyboard geometry. The browser synthesizes each strike locally with consistent pitch offsets for the individual keys and strings. No sound files or external services are required.
+
 ## Website
 
 GitHub Pages serves the docs directory on main. The site runs in the browser. WebGL 2 powers the interactive walk. Saved views remain available if the 3D renderer cannot start.
@@ -56,6 +70,14 @@ The city survey locates the towers. The [National Register nomination](https://w
 
 `tools/lake/gasworks.hpp` builds the structures. The extra render in `parkdetail.hpp` includes the distant buildings and canopy in the same depth pass. The 4,096 × 3,584 texture packs daytime above night, with eight samples per skyline texel around the plant and two horizontally at the edges. Keep the 705 m projection and angular bounds in `src/boat.glsl` and `src/landmarks.js` aligned. The fallback image is a daylight capture of the Gas Works Park preset with controls hidden.
 
+### Aurora Bridge
+
+Choose **Aurora Bridge** after **Gas Works Park** for the view from the upper deck. Click or tap the bridge from anywhere you can see it to frame the cantilevers over the Fremont Cut. Drag to inspect the steelwork. Click the bridge again, select **Zoom out** or press **Esc** to return to your previous view. The lighting stays as you set it.
+
+The [Historic American Engineering Record, WA-107](https://tile.loc.gov/storage-services/master/pnp/habshaer/wa/wa0400/wa0440/data/wa0440data.pdf#page=5) and [WSDOT elevation, slide 70](https://pavementvideo.s3.amazonaws.com/2016_WBPP/10_Domestic%20Scan_Advances%20in%20FRP%20Composites_Wilson.pdf#page=70) describe the graded deck, 25-foot panels, 40-foot truss spacing, unequal anchor arms and 150-foot suspended span between two 325-foot cantilevers. The [approach photographs](https://rosap.ntl.bts.gov/view/dot/18456/dot_18456_DS1.pdf#page=16) show how the piers taper. The [Fremont Bridge history](https://www.historylink.org/File/20374) and [view west through both crossings](https://commons.wikimedia.org/wiki/File:Seattle_-_Fremont_Cut_from_Eliza_Ferry_Leary_House_01.jpg) informed the drawbridge and canal. The model approximates individual steel sections, paint, road traffic, moorings and lights. The mountains follow Terrain Tiles elevation profiles from the lake.
+
+`tools/lake/aurora.hpp` builds both bridges. `auroradetail.hpp` renders them with the shoreline, in a 4,096 × 3,840 daylight and night image centered on column 9,688. The central 384 columns get eight times the horizontal resolution of the main skyline. Keep the 1,468 m reference range and hit zones aligned with `src/boat.glsl` and `src/landmarks.js`. The fallback is a daylight capture of the upper-deck preset.
+
 ### Rebuilding the waterfront
 
 The regular build uses the finished images in `docs/assets/textures` and the Eastlake footprints in `src/eastlake.json`. To regenerate them on macOS, install Clang and Python 3 with NumPy, Pillow, Requests, SciPy and Shapely 2. Run the following from the project root. The first run downloads public survey data and terrain tiles into `output/lake/geo`. Keep this cache for repeat runs.
@@ -67,6 +89,7 @@ The regular build uses the finished images in `docs/assets/textures` and the Eas
     python3 "$root/tools/lake/sources.py" bldg shore trees
     python3 "$root/tools/lake/district.py"
     python3 "$root/tools/lake/ridge.py"
+    python3 "$root/tools/lake/olympics.py"
     python3 "$root/tools/lake/hillside.py" > ../eastlake.json
     cd ..
     clang++ -std=c++17 -O3 -mcpu=native "$root/tools/lake/lakeworld.cpp" -framework CoreGraphics -framework ImageIO -framework CoreFoundation -o render
@@ -76,6 +99,7 @@ The regular build uses the finished images in `docs/assets/textures` and the Eas
     cp Evening.jpg "$root/docs/assets/textures/night.jpg"
     cp Needle.png "$root/docs/assets/textures/needle.png"
     cp GasWorks.jpg "$root/docs/assets/textures/gas-works.jpg"
+    cp Aurora.jpg "$root/docs/assets/textures/aurora.jpg"
     cd "$root"
     npm run build
     node tools/offline.mjs

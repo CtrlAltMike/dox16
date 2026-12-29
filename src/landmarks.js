@@ -42,10 +42,10 @@ function needleHit(e,camera){
    return true;
 }
 
-// Same range and angular coordinates as the Gas Works section of boat.glsl.
+// Match the range and angular coordinates of each reach in boat.glsl.
 // Match the low mound, tall pair, shorter train and the south lawn separately.
 const parkCenter=new T.Vector3(-652.3-4.17,15.5-.5212,288-4.46);
-const radius=705, texels=16384/(2*Math.PI);
+const texels=16384/(2*Math.PI);
 const ray=new T.Vector3();
 // Horizontal extents and height above the water in the 16K shoreline.
 const parkBands=[
@@ -53,21 +53,42 @@ const parkBands=[
    [11131,11196,109], [11158,11171,130], [11196,11284,75],
    [11228,11244,97], [11383,11438,53], [11533,11708,56]
 ];
-function parkHit(e,camera){
+// Project the deck, two cantilever arms and pier caps into shoreline
+// coordinates. Leave the sky below the middle of the bridge unclickable.
+const bridgeCenter=new T.Vector3(-803.3-4.17,29-.5212,1228.7-4.46);
+const bridgeBands=[];
+for(let i=-45;i<=65;i++){
+   const station=i*7.62,n=Math.abs(i);
+   const distance=Math.hypot(803.3+station,1228.7);
+   const u=8192+texels*Math.atan2(803.3+station,1228.7);
+   const road=52.1-.025*station;
+   const arm=i<0?12:14;
+   const curve=n<=16?(n-3)/13:1-(n-16)/arm;
+   const depth=i>39?2:i< -36?6:(n<=16?7:9)+(n<=16?27.5:25.5)*Math.max(0,curve)**2;
+   const v=z=>texels*Math.atan2(z,distance);
+   bridgeBands.push([u-12,u+12,v(road+3.2),v(road-depth-1.2)]);
+   if([-36,-28,-16,16,30,39].includes(i))
+      bridgeBands.push([u-11,u+11,v(road-depth+3),v(n===16?1:10)]);
+}
+function shoreHit(e,camera){
    const w=innerWidth,h=innerHeight;
    ray.set(2*e.clientX/w-1,1-2*e.clientY/h,.5).unproject(camera).sub(camera.position).normalize();
    if(ray.x>=0||ray.z<=0)return false;
    const x=camera.position.x+4.17,z=camera.position.z+4.46;
    const length=Math.hypot(ray.x,ray.z),dx=ray.x/length,dz=ray.z/length;
+   // The park and bridge occupy disjoint arcs, even with touch padding.
+   const bridge=dz> -dx*.92;
+   const radius=bridge?1468:705;
    const along=x*dx+z*dz,across=x*dz-z*dx;
    const run=Math.sqrt(radius*radius-across*across)-along;
    const column=16384+texels*Math.atan2(x+dx*run,-z-dz*run);
    const row=texels*Math.atan2(camera.position.y+.5212+run*ray.y/length,radius);
    const pad=(e.pointerType==='touch'?21:8)*2*texels/(h*camera.projectionMatrix.elements[5]);
-   if(column<10665-pad||column>11708+pad||row< -pad||row>132+pad)return false;
+   const bands=bridge?bridgeBands:parkBands;
+   if(column<bands[0][0]-pad||column>bands.at(-1)[1]+pad||row< -pad||row>132+pad)return false;
    let best=Infinity,u,v;
-   for(const [left,right,top] of parkBands){
-      const a=T.MathUtils.clamp(column,left,right),b=T.MathUtils.clamp(row,1,top);
+   for(const [left,right,top,bottom=1] of bands){
+      const a=T.MathUtils.clamp(column,left,right),b=T.MathUtils.clamp(row,bottom,top);
       const gap=(column-a)**2+(row-b)**2;
       if(gap<best){best=gap;u=a;v=b;}
    }
@@ -77,11 +98,12 @@ function parkHit(e,camera){
    const az=(u-16384)/texels;
    const y=radius*Math.tan(v/texels);
    ray.set(radius*Math.sin(az)-4.17,y-.5212,-radius*Math.cos(az)-4.46);
-   return project(camera,ray,nearest);
+   if(!project(camera,ray,nearest))return false;
+   return bridge?'Aurora Bridge':'Gas Works Park';
 }
 
 export function landmarkHit(e,camera,renderer,front){
-   const name=needleHit(e,camera)?'Space Needle':parkHit(e,camera)?'Gas Works Park':null;
+   const name=needleHit(e,camera)?'Space Needle':shoreHit(e,camera);
    if(!name)return null;
    // Read the foreground only for plausible hits. Sky and windows transmit
    // the skyline, but walls and roofs must block even the padded hit area.
@@ -94,19 +116,24 @@ export function landmarkHit(e,camera,renderer,front){
    return clear(point)&&(point.distanceToSquared(nearest)<.25||clear(nearest))?name:null;
 }
 
-export function parkView(position){
-   const rot=new T.Matrix4().lookAt(new T.Vector3().fromArray(position),parkCenter,new T.Vector3(0,1,0));
-   return [position,new T.Quaternion().setFromRotationMatrix(rot).toArray(),T.MathUtils.degToRad(12.8)];
+function deckView(position,target,fov){
+   const rot=new T.Matrix4().lookAt(new T.Vector3().fromArray(position),target,new T.Vector3(0,1,0));
+   return [position,new T.Quaternion().setFromRotationMatrix(rot).toArray(),T.MathUtils.degToRad(fov)];
 }
+
+export const parkView=position=>deckView(position,parkCenter,12.8);
+export const bridgeView=position=>deckView(position,bridgeCenter,12.4);
 
 // Turn towards the landmark before most of the magnification kicks in.
 // A click from the existing telephoto preset frames the observation deck.
 export function landmarkLens(camera,name){
    const start=camera.quaternion.clone(),initial=camera.getEffectiveFOV();
    const park=name==='Gas Works Park';
-   const fov=park?Math.min(Math.max(4.35,4.55/camera.aspect),initial*.64):Math.min(6.4,initial*.48);
+   const bridge=name==='Aurora Bridge';
+   const fov=bridge?Math.min(Math.max(4.55,9.85/camera.aspect),initial*.51):
+             park?Math.min(Math.max(4.35,4.55/camera.aspect),initial*.64):Math.min(6.4,initial*.48);
    const height=T.MathUtils.lerp(192,145,T.MathUtils.smoothstep(fov,2.8,6.4));
-   const look=new T.Matrix4().lookAt(camera.position,park?parkCenter:landmark(height),camera.up);
+   const look=new T.Matrix4().lookAt(camera.position,bridge?bridgeCenter:park?parkCenter:landmark(height),camera.up);
    const end=new T.Quaternion().setFromRotationMatrix(look);
    const initialZoom=Math.tan(T.MathUtils.degToRad(fov/2))/Math.tan(T.MathUtils.degToRad(initial/2));
    const began=performance.now();
