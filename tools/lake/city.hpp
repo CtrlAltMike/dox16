@@ -12,6 +12,7 @@ struct Ray{float range=1.e5f;rgb colour;};
 // conventions as the full panorama without allocating a larger city buffer.
 struct Raster {
  int x,y,w,h,scale;
+ bool atmosphere=true;
  vector<Ray> pixels;
  Raster(int x,int y,int w,int h,int s):x(x*SS),y(y*SS),w(w*s),h(h*s),scale(s/SS),pixels(this->w*this->h){}
 };
@@ -62,8 +63,26 @@ rgb haze(rgb c,float d){
  float a=1-expf(-d*.000143f);
  return lerp(c,rgb{171,197,222},a);
 }
+// The city shadow grid is too coarse for pipework. For the park use an
+// orthographic depth pass with the same sun direction at 6 cm resolution.
+namespace park{
+Raster* shadows=nullptr;
+bool casting(){return target==shadows;}
+vec solar(vec p){return {(p.x+346+1.32f*p.z)*16,(p.y-618+.412f*p.z)*16,-p.z};}
+float visibility(vec p){
+    if(!shadows||afterDark||p.x< -340||p.x> -215||p.y<620||p.y>760)return 1;
+    vec s=solar(p);
+    int x=int(s.x),y=int(s.y),w=shadows->w;
+    if(x<2||x>=w-2||y<2||y>=shadows->h-2)return 1;
+    float shade=0;
+    for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)
+        shade+=smooth(.065f,.22f,s.z-shadows->pixels[x+dx+(y+dy)*w].range);
+    return 1-.047f*shade;
+}
+}
 template<class F> inline void tri(vec a,vec b,vec c,F fragment){
- vec A=project(a),B=project(b),C=project(c);
+ auto projection=[](vec p){return park::casting()?park::solar(p):project(p);};
+ vec A=projection(a),B=projection(b),C=projection(c);
  if(fabs(A.x-B.x)>NX*.5f)B.x+=B.x<A.x?NX:-NX;
  if(fabs(A.x-C.x)>NX*.5f)C.x+=C.x<A.x?NX:-NX;
  auto& dst=*target;
@@ -88,8 +107,10 @@ template<class F> inline void tri(vec a,vec b,vec c,F fragment){
     auto& px=dst.pixels[y*dst.w+((x+dst.w)%dst.w)];
     float d=A.z+u*U.z+v*V.z;
     if(px.range<d)continue;
+    px.range=d;
+    if(park::casting())continue;
     vec p=a+(b-a)*u+(c-a)*v;
-    px.range=d;px.colour=target==&panorama?haze(fragment(p),d):fragment(p);
+    px.colour=dst.atmosphere?haze(fragment(p)*park::visibility(p),d):fragment(p);
  }
 }
 template<class F>inline void quad(vec a,vec b,vec c,vec d,F sh){
@@ -115,7 +136,10 @@ void forest(){
     float x=t[0],y=t[1],z=t[2],h=t[3]*.82f,r=t[4]*.85f,c=t[5];
     vec p=project(vec{x,y,z+h*.69f});
     if(p.y>NY+150)return;
-    float s=focal/p.z;
+    auto& dst=*target;
+    p.x=(p.x-dst.x)*dst.scale;
+    p.y=(p.y-dst.y)*dst.scale;
+    float s=focal*dst.scale/p.z;
     bool conifer=c<.095f;
     vec dark=conifer?rgb{14,31,29}:rgb{20,39,31};
     vec lit=conifer?rgb{62,93,81}:lerp(rgb{69,121,85},rgb{170,161,80},rnd());
@@ -131,27 +155,35 @@ void forest(){
         float rx=s*r*size,ry=conifer?s*h*.098f:rx*randf(.89,1.36);
         float rng0=p.z-(l==0?0:randf(-.7f,.7f)*r);
         float lift=illumination*(.86f+.14f*rnd());
-        for(int j=max(0,int(cy-1.2f*ry));j<min(NY,int(cy+1.2f*ry+1));++j){
+        if(target!=&panorama&&(cx+1.3f*rx<0||cx-1.3f*rx>=dst.w))continue;
+        for(int j=max(0,int(cy-1.2f*ry));j<min(dst.h,int(cy+1.2f*ry+1));++j){
             float dy=(j+.5f-cy)/ry;
             for(int i=int(cx-1.22f*rx);i<=cx+1.22f*rx;++i){
                 float dx=(i+.5f-cx)/rx;
                 float rr=1-dx*dx-dy*dy;
                 if(rr<-.32f)continue;
-                auto &px=buf[(i+NX)%NX+NX*j];
+                if(target!=&panorama&&(i<0||i>=dst.w))continue;
+                auto &px=dst.pixels[(i+dst.w)%dst.w+dst.w*j];
                 if(px.range<rng0-r*size)continue;
-                float n=.35f*noise(i*.127f,j*.112f)+.31f*noise(i*.37f,j*.37f)+.34f*worldHash(i,j+int(x+y));
+                float ix=float(i)/dst.scale+dst.x,iy=float(j)/dst.scale+dst.y;
+                float n=.35f*noise(ix*.127f,iy*.112f)+.31f*noise(ix*.37f,iy*.37f)+.34f*worldHash(i,j+int(x+y));
+                if(target!=&panorama){
+                    float clump=noise(i*.092f,j*.101f);
+                    n+=.22f*(clump-.5f)+.24f*(noise(i*.33f,j*.43f)-.5f);
+                }
                 if(rr+(n-.56f)*(conifer?2.3f:1.27f)<0)continue;
                 float dep=sqrtf(max(0.f,rr));
                 float d=rng0-dep*r*size;
                 if(px.range<d)continue;
                 float sun=clamp(.35f+.47f*dy-.29f*dx+.082f*dep+(n-.5f)*1.64f,0.f,1.f);
-                px={d,haze(lerp(dark,lit,sun)*lift*(.78f+.34f*noise(i*.061f,j*.061f)),d)};
+                px={d,haze(lerp(dark,lit,sun)*lift*(.78f+.34f*noise(ix*.061f,iy*.061f)),d)};
             }
         }
     }
  });
 }
 bool customFootprint(float x,float y);
+namespace park {rgb lawn(vec p);}
 void city(){
  auto castTree=[](auto t){shadeAt(vec{t[0],t[1],t[2]+t[3]*.67f},t[4]*.68f);};
  each<6>("geo/trees.bin",castTree);
@@ -163,12 +195,15 @@ void city(){
  });
  auto slab=[](auto q){
     vec a={q[0],q[1],q[2]},b={q[3],q[4],q[5]},c={q[6],q[7],q[8]},d={q[9],q[10],q[11]};
+    // The DEM smooths the vertical seawall and the Prow into a grassy ramp.
+    for(auto p:{&a,&b,&c,&d})if(p->x>=-384&&p->x<=-252&&p->y<624&&p->y>=588){
+        float apron=smooth(-306,-299,p->x)*(1-smooth(-264,-257,p->x));
+        p->z=min(p->z,lerp(.96f,5.32f,smooth(595+apron*9,619,p->y)));
+    }
     quad(a,b,c,d,[](vec p){
         float grass=noise(p.x*.16f,p.y*.16f);
         if(p.x<-210&&p.x>-550&&p.y>586&&p.y<835){
-            rgb turf=lerp(rgb{61,93,44},rgb{169,163,83},grass*.45f+.16f+.19f*noise(p.x*.55f,p.y*.55f));
-            float path=abs(p.y-627-.23f*(p.x+373)-4*sinf(p.x*.081f));
-            return lerp(turf,rgb{177,161,132},1-smooth(1.2f,2.1f,path))*light(p);
+            return park::lawn(p);
         }
         return lerp(rgb{60,81,58},rgb{107,119,84},grass)*light(p);
     });

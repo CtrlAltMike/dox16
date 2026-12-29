@@ -65,9 +65,11 @@ rgb atmosphere(float az,float el){
 }
 #include "city.hpp"
 #include "architecture.hpp"
+#include "gasworks.hpp"
 #include "landmarks.hpp"
 #include "marinas.hpp"
 #include "needle.hpp"
+#include "parkdetail.hpp"
 // Night reflections sample neighboring columns. Finish every skyline
 // column before the water pass so each read sees this frame's sky.
 void meridian(void* water,size_t i){
@@ -159,9 +161,14 @@ void renderWorld(){
     auto q=dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0);
     dispatch_apply_f(W,q,nullptr,meridian);
     needle::render();
+    park::render();
     dispatch_apply_f(W,q,&world,meridian);
 }
 int main(){
+    Raster shadowMap(0,0,1024,1024,SS);
+    target=park::shadows=&shadowMap;
+    park::plant();
+    target=&panorama;
     city();architecture();forest();landmarks();marinas();
     renderWorld();
     world.write("Daylight.jpg");
@@ -171,4 +178,5 @@ int main(){
     renderWorld();
     world.write("Evening.jpg");
     needle::detail.write("Needle.png",true);
+    park::atlas.write("GasWorks.jpg");
 }

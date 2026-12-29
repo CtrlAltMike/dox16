@@ -48,6 +48,14 @@ The tower uses the [city landmark designation](https://www.seattle.gov/Documents
 
 The renderer in `tools/lake/needle.hpp` projects the tower at six times the city resolution. Keep the tower separate from the city sky so that walking moves the two layers at different rates. The first two thirds of `needle.png` store premultiplied daylight and night colors, respectively. The last third stores tower coverage in red and foreground occlusion in green and blue. The latter channels span 192 and 768 skyline pixels around column 5616. Keep this layout and the 2,501 m radius in sync with `src/boat.glsl`. The fallback still at `docs/assets/views/space-needle.jpg` is a daylight capture of the interactive view with controls hidden.
 
+### Gas Works Park
+
+Choose **Gas Works Park** in the view menu to look northwest from the upper deck. Click or tap the park from any unobstructed view to zoom in on the generators. Click again, choose **Zoom out** or press **Esc** to restore the previous framing. The light stays the same throughout.
+
+The city survey locates the towers. The [National Register nomination](https://www.tclf.org/sites/default/files/2025-10/GAS%20WORKS%20PARK%20NATIONAL%20REGISTER%20NOMINATION.pdf#page=8) gives the generator heights and describes the Prow. The [Seattle Parks tower photographs, plan and elevations](https://www.seattle.gov/documents/Departments/Neighborhoods/HistoricPreservation/Landmarks/2025/LPB101525GasWorksParkPPrev.pdf#page=21) inform the domes, stairs, galleries and stacks. The model keeps the walkways shown before the proposed removals. Colors, corrosion patterns, small fittings, visitors, landscaping and night lighting are approximations.
+
+`tools/lake/gasworks.hpp` builds the structures. The extra render in `parkdetail.hpp` includes the distant buildings and canopy in the same depth pass. The 4,096 × 3,584 texture packs daytime above night, with eight samples per skyline texel around the plant and two horizontally at the edges. Keep the 705 m projection and angular bounds in `src/boat.glsl` and `src/landmarks.js` aligned. The fallback image is a daylight capture of the Gas Works Park preset with controls hidden.
+
 ### Rebuilding the waterfront
 
 The regular build uses the finished images in `docs/assets/textures` and the Eastlake footprints in `src/eastlake.json`. To regenerate them on macOS, install Clang and Python 3 with NumPy, Pillow, Requests, SciPy and Shapely 2. Run the following from the project root. The first run downloads public survey data and terrain tiles into `output/lake/geo`. Keep this cache for repeat runs.
@@ -67,6 +75,7 @@ The regular build uses the finished images in `docs/assets/textures` and the Eas
     cp Daylight.jpg "$root/docs/assets/textures/day.jpg"
     cp Evening.jpg "$root/docs/assets/textures/night.jpg"
     cp Needle.png "$root/docs/assets/textures/needle.png"
+    cp GasWorks.jpg "$root/docs/assets/textures/gas-works.jpg"
     cd "$root"
     npm run build
     node tools/offline.mjs

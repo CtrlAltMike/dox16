@@ -2,7 +2,7 @@ import {resource} from './resources.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {welcome} from './welcome.js';
-import {frameNeedle,needleHit,needleLens} from './needle.js';
+import {frameNeedle,landmarkHit,landmarkLens,parkView} from './landmarks.js';
 import common from './boat.glsl';
 import reflections from './reflection.glsl';
 import {rooms} from './rooms.js';
@@ -29,13 +29,16 @@ compact.cams['Space Needle']=[
  T.MathUtils.degToRad(8.5)
 ];
 frames['Space Needle']=window.needleView||'assets/views/space-needle.jpg';
+compact.cams['Gas Works Park']=parkView(compact.cams.Terrace[0]);
+frames['Gas Works Park']=window.parkView||'assets/views/gas-works-park.jpg';
+const isLandmark=()=>active==='Space Needle'||active==='Gas Works Park';
 studies['Kitchen passage']=studies.Kitchen;
 studies['Boat at the window']=studies.Kitchen;
 studies['Deck tree']=studies['Christmas tree'];
 studies.Upstairs=studies['Bedroom windows'];
 studies['Picture window']=studies.Kitchen;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.025,800),mirror=new T.PerspectiveCamera();
-const spots=['Family room','Piano','Window sofa','Living room','Lake windows','Entry hall','Front door','Buddha','Moorage','Dock connections','Fairview dock','Dock approach','Waterline','Lakefront','Dining room','Kitchen','Kitchen passage','Galley','Picture window','Boat at the window','Marina','Union Harbor','Christmas tree','Deck tree','Downstairs hall','Main bath','Office','Landing bookcase','Stair landing','Upstairs','Primary bedroom','Bedroom windows','Bedroom closet','Office bedroom','Living room overlook','iMac desk','Upper bath','Shower','Terrace','Deck to downtown','Space Needle','Tender','Tender bow','North elevation','West elevation','Bird’s-eye','Lake Union at night','Downtown at night'];
+const spots=['Family room','Piano','Window sofa','Living room','Lake windows','Entry hall','Front door','Buddha','Moorage','Dock connections','Fairview dock','Dock approach','Waterline','Lakefront','Dining room','Kitchen','Kitchen passage','Galley','Picture window','Boat at the window','Marina','Union Harbor','Christmas tree','Deck tree','Downstairs hall','Main bath','Office','Landing bookcase','Stair landing','Upstairs','Primary bedroom','Bedroom windows','Bedroom closet','Office bedroom','Living room overlook','iMac desk','Upper bath','Shower','Terrace','Deck to downtown','Space Needle','Gas Works Park','Tender','Tender bow','North elevation','West elevation','Bird’s-eye','Lake Union at night','Downtown at night'];
 const orbits=['Union Harbor','Tender','Tender bow','Moorage','Waterline','Lakefront','West elevation','North elevation','Bird’s-eye','Lake Union at night'];
 const mid=new T.Vector3(-4.2,2.11,-4.1),lakeY=-.5212;
 let bathRT,front,rt,renderer,orbitCtrl,ready=false,mode='3d',active='Family room',layer='full',orbit=true,night=false,study=false,sky,water,drag,needFrame=true,dragging=false,failed=false,lastInput=0,staticTime=0,nightOverride=null;
@@ -52,20 +55,22 @@ const initialView=()=>!location.hash||location.hash==='#home-tour'?'Dock approac
 let textures={},meshes=[],keys=new Set();
 const env={blueHour:{value:0},
  needleDetail:{value:null},
+ parkDetail:{value:null},
  sunDepth:{value:null},sunVP:{value:null},
  rooms:{value:null},bounds:{value:new Float32Array(rooms.flat(2))},
  hingeAngle,eyePos:{value:camera.position},bathTex:{value:null},bathPlane:{value:new T.Vector2()},bathVP:{value:new T.Matrix4()},horizon:{value:null},isNight:{value:0},cut:{value:0},secondary:{value:0},interior:{value:0},sun:{value:new T.Vector3(.26,.63,.84).normalize()},
  illumination:{value:null},ripples:{value:null},buildings:{value:null},reflections:{value:null},mirrorVP:{value:new T.Matrix4()},timer:{value:0}
 };
 const loadTexture=async (name,data)=>{
- if(['day','night','needle'].includes(name)&&data.startsWith('assets/'))data+='?v=needle2';
+ if(['day','night','park'].includes(name)&&data.startsWith('assets/'))data+='?v=gasworks';
+ if(name==='needle'&&data.startsWith('assets/'))data+='?v=needle2';
  const texture=await new T.TextureLoader().loadAsync(data);
  texture.flipY=false;
  texture.wrapS=texture.wrapT=T.RepeatWrapping;
- if(name==='needle'){
+ if(name==='needle'||name==='park'){
   texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;
   texture.anisotropy=4;
-  env.needleDetail.value=texture;
+  env[name+'Detail'].value=texture;
  }else if(name==='lights'||name==='rooms'){
   texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;
   texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
@@ -602,12 +607,13 @@ function labels(){
  $('reset').hidden=gallery;
  $('pad').hidden=gallery||orbit;
  $('hint').textContent=journey?'Drag to look around and take over':isEntrance()&&!gallery?'Click the door to open or close · WASD to walk · Hold Shift to pan':gallery?(study?(wide?'Tap the panorama to enlarge':active==='Family room'?'Family photograph':'Reference photograph'):'Blender render'):(layer!=='full'?'Double-click a room to enter':orbit?'Drag to orbit · Scroll to zoom':'Drag to look · WASD or arrows to walk · Hold Shift to pan');
- if(!gallery&&previousView)$('hint').textContent='Drag to pan · Click the Needle or press Esc to zoom out';
+ if(!gallery&&previousView)$('hint').textContent='Drag to pan · Click again or press Esc to zoom out';
+ else if(!gallery&&active==='Gas Works Park')$('hint').textContent='Click Gas Works Park to zoom in · Drag to look';
  else if(!gallery&&['Deck to downtown','Downtown at night','Space Needle'].includes(active))
     $('hint').textContent='Click the Space Needle to zoom in · Drag to look';
  if(gallery){
    $('photo').src=study?studies[active]:portrait?studies['Tree portrait']:frames[active];
-   $('photo').alt=(study?'Original photograph of ':active==='Space Needle'?'View from the deck of ':'Blender render of ')+active;
+   $('photo').alt=(study?'Original photograph of ':isLandmark()?'View from the deck of ':'Blender render of ')+active;
  }
 }
 function step(dir){focus(spots[(spots.indexOf(active)+dir+spots.length)%spots.length]);}
@@ -959,10 +965,10 @@ function doorHit(e){
  const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),4.4313348),new T.Vector3());
  return point&&point.x> -1.396&&point.x< -.573&&point.y>.018&&point.y<2.13;
 }
-function overNeedle(e){
- return ready&&mode==='3d'&&layer==='full'&&!atDock()&&needleHit(e,camera,renderer,front);
+function landmarkAt(e){
+ return ready&&mode==='3d'&&layer==='full'&&!atDock()&&landmarkHit(e,camera,renderer,front);
 }
-function toggleNeedle(){
+function toggleLandmark(name){
  // Keep the viewer at the same window or deck, including at night.
  keys.clear();canvas.style.cursor='';
  if(previousView){
@@ -973,8 +979,8 @@ function toggleNeedle(){
    previousView=zoomFrame=null;
  }else{
    previousView={name:active,rotation:camera.quaternion.clone(),fov:camera.fov,zoom:camera.zoom};
-   active='Space Needle';orbit=false;
-   zoomFrame=needleLens(camera);
+   active=name;orbit=false;
+   zoomFrame=landmarkLens(camera,name);
    if(reduce.matches)finishZoom();
  }
  select.value=active;orbitCtrl.enabled=orbit;
@@ -984,7 +990,7 @@ function finishZoom(){
  if(zoomFrame){zoomFrame(Infinity);zoomFrame=null;queue();}
 }
 function hook(){
- $('zoomOut').onclick=toggleNeedle;
+ $('zoomOut').onclick=()=>toggleLandmark();
  $('more').onclick=()=>expandTools(!$('tools').classList.contains('expanded'));
  canvas.addEventListener('pointerdown',()=>{if($('tools').classList.contains('expanded'))expandTools(false)});
  $('tree').onclick=()=>focus('Christmas tree');
@@ -1020,7 +1026,7 @@ function hook(){
  window.addEventListener('hashchange',()=>{if(mode==='gallery'&&!failed)$('mode').click();routeFromURL();});
  $('reset').onclick=()=>layer!=='full'?floor(layer):focus(active);
  $('mode').onclick=()=>{
-    if(previousView)toggleNeedle();
+    if(previousView)toggleLandmark();
     stopTour();portrait=false;mode=mode==='3d'?'gallery':'3d';study=false;
     if(orbitCtrl)orbitCtrl.enabled=orbit&&mode==='3d';
     journey=null;keys.clear();labels();queue();
@@ -1055,7 +1061,7 @@ function hook(){
     if(!e.isPrimary)return;
     if(!drag&&!pressedAt){
        canvas.style.cursor=carving?.hit(e)||(atDock()&&doorHit(e))?'pointer':
-          !e.buttons&&overNeedle(e)?(previousView?'zoom-out':'zoom-in'):'';
+          !e.buttons&&landmarkAt(e)?(previousView?'zoom-out':'zoom-in'):'';
        return;
     }
     if(pressedAt){
@@ -1071,9 +1077,10 @@ function hook(){
  canvas.onpointerup=e=>{
    if(!e.isPrimary)return;
    if(pressedAt&&Math.hypot(pressedAt[0]-e.clientX,pressedAt[1]-e.clientY)<(e.pointerType==='touch'?10:5)){
+      const landmark=landmarkAt(e);
       if(carving?.hit(e))carving.open();
       else if(atDock()){if(doorHit(e))enterHome();}
-      else if(overNeedle(e))toggleNeedle();
+      else if(landmark)toggleLandmark(landmark);
       else if((isEntrance()||active==='Dock approach'||active==='Entry hall'||active==='Buddha')&&doorHit(e))doorToggle();
    }
    drag=pressedAt=null;
@@ -1092,7 +1099,7 @@ function hook(){
     shiftHeld=e.shiftKey;
     if(carving?.held||e.target===select||e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.key==='Escape'&&$('tools').classList.contains('expanded')){expandTools(false);$('more').focus();return}
-    if(e.key==='Escape'&&previousView)return toggleNeedle();
+    if(e.key==='Escape'&&previousView)return toggleLandmark();
     if(tour){
       if(e.key==='Escape'){stopTour();return}
       if(atDock()){
@@ -1201,7 +1208,7 @@ const stairHeight=(x,z)=>{
 let level=0;
 let shiftHeld=false;
 function lookBy(yaw,pitch){
- if(active==='Space Needle'){
+ if(isLandmark()){
     const gain=.174*(camera.fov/8.5)/camera.zoom;
     yaw*=gain;pitch*=gain;
  }
@@ -1217,7 +1224,7 @@ function walk(dt,panOnly=false){
  if(!x&&!y)return;
  // Read Shift every frame so a held direction switches without a new keypress.
  if(shiftHeld||panOnly){
-   const angle=1.25*dt/(Math.hypot(x,y)*(active==='Space Needle'?1:Math.max(1,camera.zoom)));
+   const angle=1.25*dt/(Math.hypot(x,y)*(isLandmark()?1:Math.max(1,camera.zoom)));
    return lookBy(-x*angle,y*angle);
  }
  const forward=camera.getWorldDirection(new T.Vector3());forward.y=0;forward.normalize();
@@ -1280,7 +1287,8 @@ async function init(){
  renderer.debug.onShaderError=(gl,p,v,f)=>{throw new Error('GL shader: '+gl.getShaderInfoLog(v)+' '+gl.getShaderInfoLog(f))};
  canvas.addEventListener('webglcontextlost',()=>fallback(Error('WebGL context lost')));
  status.textContent='Loading wood, glass and water…';
- const tasks=Object.entries({...images,lights:compact.lights,needle:window.needleDetail||'assets/textures/needle.png'}).map(([i,url])=>loadTexture(i,url));
+ const tasks=Object.entries({...images,lights:compact.lights,needle:window.needleDetail||'assets/textures/needle.png',
+    park:window.parkDetail||'assets/textures/gas-works.jpg'}).map(([i,url])=>loadTexture(i,url));
  if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms',window.roomAtlas||'assets/rooms.jpg?v=daylight'));
  const [data,swell,transfer,daylight]=await Promise.all([decode(),resource(window.swell),resource(window.transferMap||'assets/transfer.bin',true),
     resource(window.daylightMap||'assets/daylight.bin',true),...tasks,loadTexture('panorama',studies.Kitchen)]);

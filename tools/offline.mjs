@@ -17,6 +17,8 @@ const payload=`<script>{
  window.roomAtlas=${embed("assets/rooms.jpg")};
  window.needleDetail=${embed("assets/textures/needle.png")};
  window.needleView=${embed("assets/views/space-needle.jpg")};
+ window.parkDetail=${embed("assets/textures/gas-works.jpg")};
+ window.parkView=${embed("assets/views/gas-works-park.jpg")};
  window.transferMap=${embed("assets/transfer.bin")};
  window.daylightMap=${embed("assets/daylight.bin")};
  ${scene}

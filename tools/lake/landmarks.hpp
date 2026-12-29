@@ -115,44 +115,7 @@ void bridges(){
     }
 }
 void gasWorks(){
-    // The six generator vessels and narrow processing towers have individual
-    // apex elevations and diameters. The gaps between them are mostly pipework.
-    vec rust={122,55,35},steel={54,39,36};
-    for(vec f:{vec{-308,635,25.9f},vec{-308,643,24.1f},vec{-303.6f,667,19.2f},
-               vec{-303.5f,677,19.2f},vec{-304,691,18.9f},vec{-303,700,19.2f},
-               vec{-317,644,24},vec{-318,635,16},vec{-315,639,16},vec{-327,684,24.4f},
-               vec{-313,673,18.6f},vec{-313,696,18.6f}}){
-        float r=f.x>-310?2.94f:1.32f;
-        post(f.x,f.y,4,f.z-1.3f,r,r,rust*(.86f+worldHash(f.x,f.y)*.43f));
-        post(f.x,f.y,f.z-1.3f,f.z,r,r*.55f,steel);
-        for(float z=8;z<f.z;z+=4.2f){
-            post(f.x,f.y,z,z+.32f,r+.63f,r+.63f,steel);
-            post(f.x,f.y,z+.9f,z+1,r+.59f,r+.59f,rust);
-        }
-        vec a=f+up*1.7f,b=a-east*(r+2.2f);
-        beam(f,a,.61f,rust);beam(a,b,.53f,steel);beam(b,vec{b.x,b.y,6},.47f,rust);
-        beam(f+east*(r+.26f),vec{f.x+r+.26f,f.y,4},.25f,steel);
-        for(float j:{-.9f,.6f,1.7f}){
-            vec edge=f+vec{cosf(j),-sinf(j),0}*(r+.72f);
-            beam(edge,vec{edge.x,edge.y,5},.12f,steel);
-            for(float z=7;z<f.z-1;z+=2.f)
-                beam(vec{edge.x,edge.y,z},vec{edge.x+.68f,edge.y-.15f,z},.09f,rust);
-        }
-    }
-    for(int i=0;i<2;i++){
-        vec a=i?vec{-315,665,5}:vec{-319,633,5};
-        int n=i?8:3;
-        for(int j=0;j<n;j++){
-            vec p=a+north*(j*4.6f);
-            beam(p,p+up*14,.32f,rust);
-            for(float z:{3,8,13}){
-                vec t=p+up*z;beam(t,t+north*4.6f,.48f,steel);
-                beam(t,t+north*4.6f-up*4,.19f,rust);
-            }
-        }
-    }
-    // Old pipe supports along the park seawall.
-    for(int j=0;j<5;j++)post(-310.f+3.3f*j,596,0,2.8f,.56f,.54f,steel);
+    park::plant();park::shore();
     // Boulder edge below the lawn, following the surveyed shoreline.
     each<4>("geo/edge.bin",[](auto f){
         if(f[0]<-491||f[0]>-148||f[1]>779||f[1]<565)return;

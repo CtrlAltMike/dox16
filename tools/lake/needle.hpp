@@ -165,6 +165,7 @@ void frame(){
 // skyline (local detail and a wider angle for the aerial orbit).
 void render(){
     Raster raster(left,low,width,height,samples);
+    raster.atmosphere=false;
     target=&raster;
     frame();topHouse();
     target=&panorama;

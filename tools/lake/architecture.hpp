@@ -13,7 +13,8 @@ bool customFootprint(float x,float y){
            (abs(x+741)<17 && abs(y-6)<13) ||
            (abs(x+761)<16 && abs(y-97)<13) ||
            (abs(x+690)<12 && abs(y+199)<14) ||
-           (abs(x+303)<43 && y>600 && y<718);
+           (abs(x+303)<43 && y>600 && y<718) ||
+           (abs(x+202)<30 && y>741 && y<782);
 }
 float fract(float x){return x-floorf(x);}
 float sq(float x){return x*x;}
