@@ -63,6 +63,31 @@ vec3 lake(vec3 dir, vec3 backdrop){
     float sunlit=smoothstep(-3.,18.,shade);
     dock=min(dock,shade*.115);
     float occl=smoothstep(-.67,1.2,min(dock,max(df.x,df.y)));
+    float light=1.;
+    if(isNight<.5 && depth<48.){
+        vec3 ripple=spot+vec3(slope.x,0.,slope.y)*.35;
+        vec3 up=vec3(0.,1.,0.);
+        float direct=sunlightAt(ripple,up);
+        // Transmission into the water scatters the shadow of an overhang.
+        vec3 delta=vec3(.046,0.,.084);
+        for(int i=0;i<4;i++){
+            direct+=sunlightAt(ripple+delta,up);
+            delta.xz=vec2(-delta.z,delta.x);
+        }
+        light=mix(direct*.2,1.,smoothstep(36.,48.,depth));
+    }
+    occl*=.47+.53*light;
+    // Model the sheltered water around the tender using its straight
+    // sides, tapered stern and rounded bow. Distances are in metres.
+    vec2 hull=vec2(spot.x+10.016,spot.z);
+    float along=clamp(hull.y,-2.38,-.17);
+    float radius=.854-.077*smoothstep(1.97,2.51,-along);
+    float margin=length(hull-vec2(0.,along))-radius+.083*slope.x;
+    float stern=abs(abs(hull.x)-.663)-.135;
+    margin=max(margin,min(-2.54-hull.y,stern));
+    float shelter=1.-smoothstep(-.23,.59,margin);
+    float edgeLight=exp(-max(0.,margin)*6.2);
+    occl*=1.-.89*shelter;
     float alignment=sat(dot(r,sun));
     float glitter=sat(dot(r.xz/max(.0001,length(r.xz)),normalize(sun.xz)));
     float glint=pow(alignment,1750.)*3.6+.36*pow(alignment,210.);
@@ -82,6 +107,12 @@ vec3 lake(vec3 dir, vec3 backdrop){
     float wave=dot(slope,dir.xz)+.21*slope.y;
     float sheen=clamp(.051+1.01*fres+.73*wave,.02,.91);
     vec3 surface=sqrt(mix(deep,refl*refl*gather,sheen));
+    float bank=smoothstep(-.12,.53,min(dock,max(df.x,df.y)));
+    surface*=mix(vec3(.59,.72,.76),vec3(1.),bank);
+    surface*=1.-.35*shelter;
+    surface*=mix(vec3(.863,.89,.935),vec3(1.),light);
+    // Diffuse return from the white tubes broken up by the short chop.
+    surface+=edgeLight*vec3(.068,.094,.099)*(.45+smoothstep(-.05,.09,slope.y));
     surface+=vec3(.032,.058,.069)*wave*3.;
     // At altitude the individual short waves cover less than a pixel.
     // The changes in wind speed over the different reaches are still visible.
@@ -114,8 +145,16 @@ void main(){
    vec3 backdrop=environment(dir,cameraPosition.y-lakeY);
    if(fg.a<.999){
       vec3 bg=dir.y<0.?lake(dir,backdrop):backdrop;
-      color+=bg*(1.-fg.a)*(1.+mix(.16,.049,isNight)*interior);
+      // Expose for the room when looking out. Keep the bright shore and
+      // cloud tones in range with a photographic highlight shoulder.
+      vec3 windowLight=bg*(1.42-.42*smoothstep(.45,1.,bg));
+      bg=mix(bg,windowLight,interior*(1.-isNight)*.82);
+      color+=bg*(1.-fg.a)*(1.+.049*isNight*interior);
    }
-   float vignette=1.-.095*pow(length(coords-.5)*1.414,2.);
+    // Small print contrast adjustment after compositing the glazing
+    // with the lake, maintaining the colour of the midtones.
+    color=clamp(color,0.,1.);
+    color+=.128*(1.-isNight)*color*(color-.48)*(1.-color)*2.;
+    float vignette=1.-.129*pow(length(coords-.5)*1.414,2.);
    gl_FragColor=vec4(color*vignette,1.);
 }

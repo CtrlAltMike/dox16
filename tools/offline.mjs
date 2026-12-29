@@ -16,6 +16,7 @@ const payload=`<script>{
  }
  window.roomAtlas=${embed("assets/rooms.jpg")};
  window.transferMap=${embed("assets/transfer.bin")};
+ window.daylightMap=${embed("assets/daylight.bin")};
  ${scene}
 }</script>`;
 const html=read('index.html')

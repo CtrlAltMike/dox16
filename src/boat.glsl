@@ -5,10 +5,25 @@ uniform float interior;
 uniform float cut;
 uniform float secondary;
 uniform vec3 sun;
+uniform highp sampler2DShadow sunDepth;
+uniform mat4 sunVP;
 varying vec3 wp;
 const float PI=3.14159265;
 const float lakeY=-.5212;
 float sat(float v){return clamp(v,0.,1.);}
+float sunlightAt(vec3 p,vec3 normal){
+    vec3 q=(sunVP*vec4(p+normal*.009,1.)).xyz*.5+.5;
+    float edge=max(abs(q.x-.5),abs(q.y-.5));
+    if(edge>.499)return 1.;
+    float sum=0.;
+    q.z-=.00026;
+    vec2 tap=vec2(.00032,.00019);
+    for(int k=0;k<4;k++){
+        sum+=texture(sunDepth,q+vec3(tap,0.));
+        tap=vec2(-tap.y,tap.x);
+    }
+    return mix(.25*sum,1.,smoothstep(.405,.496,edge));
+}
 float hash(vec2 p){
     vec3 p3=fract(vec3(p.xyx)*.1031);
     p3+=dot(p3,p3.yzx+33.33);

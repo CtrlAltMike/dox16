@@ -7,7 +7,11 @@ import reflections from './reflection.glsl';
 import {rooms} from './rooms.js';
 import {contacts} from './contacts.js';
 import {canopy} from './canopy.js';
+import {plantings,oldPlant} from './plantings.js';
+import {galley} from './galley.js';
+import {sunMap} from './sun.js';
 import surface from './material.glsl';
+import finishes from './finishes.glsl';
 import lake from './water.glsl';
 
 const $=id=>document.getElementById(id), canvas=$('scene'), select=$('view');
@@ -35,6 +39,7 @@ const viewLabel=name=>name==='Office'?'Downstairs bedroom':name==='Main bath'?'D
 const initialView=()=>!location.hash||location.hash==='#home-tour'?'Dock approach':['#small-bedroom','#downstairs-bedroom'].includes(location.hash)?'Office':location.hash==='#hall-walk'?'Kitchen passage':location.hash==='#dressing-room'?'Office bedroom':location.hash==='#upper-deck'?'Terrace':spots.find(name=>location.hash==='#'+name.toLowerCase().replaceAll(' ','-').replace('’',''))||'Family room';
 let textures={},meshes=[],keys=new Set();
 const env={blueHour:{value:0},
+ sunDepth:{value:null},sunVP:{value:null},
  rooms:{value:null},bounds:{value:new Float32Array(rooms.flat(2))},
  hingeAngle,eyePos:{value:camera.position},bathTex:{value:null},bathPlane:{value:new T.Vector2()},bathVP:{value:new T.Matrix4()},horizon:{value:null},isNight:{value:0},cut:{value:0},secondary:{value:0},interior:{value:0},sun:{value:new T.Vector3(.26,.63,.84).normalize()},
  illumination:{value:null},ripples:{value:null},buildings:{value:null},reflections:{value:null},mirrorVP:{value:new T.Matrix4()},timer:{value:0}
@@ -176,14 +181,27 @@ function lightGlints(bulbs){
  scene.add(glints);meshes.push(glints);
 }
 
-function build({ps,normals,uv,st,colors,ids},swell,transfer){
+function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
+ // Six directional volumes in a 2 x 3 grid, within the 256 texel minimum
+ // supported by WebGL2 even on phones.
+ const width=56,height=36,depth=60;
+ if(daylight.length!==width*height*depth*6*4)throw Error('Incomplete daylight map');
+ const data=new Uint8Array(daylight.length);
+ for(let i=0;i<6;i++)for(let z=0;z<depth;z++)for(let y=0;y<height;y++){
+   const from=width*4*(y+height*(z+depth*i));
+   const to=width*4*((i%2)+2*(y+height*(Math.floor(i/2)+3*z)));
+   data.set(daylight.subarray(from,from+width*4),to);
+ }
+ const day=new T.Data3DTexture(data,width*2,height*3,depth);
+ day.minFilter=day.magFilter=T.LinearFilter;day.needsUpdate=true;
+ env.daylight={value:day};
  const field=new T.DataTexture(transfer,1024,2048,T.RGFormat);
  field.minFilter=field.magFilter=T.LinearFilter;field.needsUpdate=true;
  env.transfer={value:field};
  const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true;
  env.illumination.value=textures.lights;
  env.rooms.value=textures.rooms||white;
- const materialShader=common+reflections+surface;
+ const materialShader=common+reflections+surface.replace('// FINISHES',finishes);
  const mats=compact.mats.map((mat,i)=>{
   const p=mat.pbrMetallicRoughness,c=p.baseColorFactor||[1,1,1,1];
   const transparent=i===5||c[3]<1;
@@ -197,10 +215,30 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer){
  const crowns=canopy(env);
  let begin=0,first=0;
  for(const [group,name,mat,n,m] of compact.lists){
+   if(oldPlant(name,mat)||mat===60&&(name==='Kitchen | Sink & taps'||name.startsWith('Vanity | Basin and fittings'))){
+     begin+=n;first+=m;continue;
+   }
+   if(group===20){
+     // Seat the tender in the lake. Leave the cleats on the deck, lowering
+     // the lines gradually from there to the eyes on the inflatable tubes.
+     const line=name==='Tender | Painter and spring line';
+     for(let i=3*begin;i<3*(begin+n);i+=3){
+       ps[i+1]-=.056*(line?T.MathUtils.smoothstep(-ps[i],8.81,9.13):1);
+     }
+   }
    const g=new T.BufferGeometry();
    function attr(key,data,d,normalized=false){g.setAttribute(key,new T.BufferAttribute(data.subarray(d*begin,d*(begin+n)),d,normalized));}
    attr('position',ps,3);attr('normal',normals,3,true);attr('uv',uv,2);attr('lightuv',st,2,true);attr('incident',colors,3,true);
    g.setIndex(new T.BufferAttribute(ids.subarray(first,first+m),1));g.computeBoundingSphere();
+   if(name==='Kitchen | Sink & taps' && mat===29){
+     // Retain only the drain. The new tap is a separate curved assembly.
+     const drain=[];
+     for(let i=0;i<m;i+=3){
+       if(g.attributes.position.getY(g.index.getX(i))<.8)
+         drain.push(g.index.getX(i),g.index.getX(i+1),g.index.getX(i+2));
+     }
+     g.setIndex(drain);
+   }
    if(group===19)crowns.gather(name,mat,g);
    let material=mats[mat];
    let kind=0;
@@ -225,6 +263,8 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer){
 
  const trees=crowns.finish();
  if(trees){scene.add(trees);meshes.push(trees);}
+ for(const plant of plantings(env)){scene.add(plant);meshes.push(plant);}
+ for(const fitting of galley(mats)){scene.add(fitting);meshes.push(fitting);}
  // Insets at the cut wall edges and a plank under the exposed deck corner.
  const trimBox=(a,b,c,d,e,f,mat,group,sky,sun)=>{
    const g=new T.BoxGeometry((b-a)*.3048,(f-e)*.3048,(d-c)*.3048);
@@ -243,6 +283,16 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer){
    const m=new T.Mesh(g,mats[mat]);m.userData.group=group;m.name='Joinery';meshes.push(m);scene.add(m);
  };
  trimBox(27.09,27.34,4.625,4.87,-.07,10.62,26,4,.31,.76);
+ // The wall steps forward behind the chopping board, hiding the original
+ // run of tiles. Return the border around that projection.
+ for(let i=0;i<18;i++){
+   const t=13.76+i*.164;
+   trimBox(25.001,25.043,t,t+.157,3.025,3.175,39,8,.115,.0);
+ }
+ for(let i=0;i<3;i++){
+   const t=25.011+i*.17;
+   trimBox(t,t+.162,16.693,16.727,3.025,3.175,39,8,.115,.0);
+ }
  sky=new T.Mesh(new T.SphereGeometry(580,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:env,vertexShader:waterVert,fragmentShader:common+`
  void main(){
     vec3 dir=normalize(wp-cameraPosition);
@@ -1160,11 +1210,14 @@ async function init(){
  canvas.addEventListener('webglcontextlost',()=>fallback(Error('WebGL context lost')));
  status.textContent='Loading wood, glass and water…';
  const tasks=Object.entries({...images,lights:compact.lights}).map(([i,url])=>loadTexture(i,url));
- if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms',window.roomAtlas||'assets/rooms.jpg'));
- const [data,swell,transfer]=await Promise.all([decode(),resource(window.swell),resource(window.transferMap||'assets/transfer.bin',true),...tasks,loadTexture('panorama',studies.Kitchen)]);
+ if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms',window.roomAtlas||'assets/rooms.jpg?v=daylight'));
+ const [data,swell,transfer,daylight]=await Promise.all([decode(),resource(window.swell),resource(window.transferMap||'assets/transfer.bin',true),
+    resource(window.daylightMap||'assets/daylight.bin',true),...tasks,loadTexture('panorama',studies.Kitchen)]);
  compact.mats.forEach((mat,i)=>{if(mat.name.startsWith('zz ')&&mat.extras?.art_gain)textures[i]=textures.panorama});
  status.textContent='Applying light and reflections…';
- build(data,swell,transfer);
+ build(data,swell,transfer,daylight);
+ const shadow=sunMap(renderer,scene,meshes,env.sun.value);
+ env.sunDepth.value=shadow.depth;env.sunVP.value=shadow.matrix;
  carving=await welcome({scene,camera,renderer,night:env.isNight,reduce,data:compact.carving,canvas,
     repaint:queue,
     stopMoving(){

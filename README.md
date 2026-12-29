@@ -23,11 +23,12 @@ For a standalone tour, run `node tools/offline.mjs` after the build. Open `outpu
 
 ## Lighting
 
-The regular build uses two precomputed assets. To rebake after changes to the model or window positions, run these steps in order.
+The regular build uses three precomputed lighting assets. To rebake after changes to the model or window positions, run these steps in order.
 
 1. Run `node tools/bounce.mjs` on macOS with Clang. It traces 128 sky directions per point against the published geometry and writes `docs/assets/transfer.bin`. The two channels store nearby visibility and diffuse daylight. Keep the surface bounds in `tools/bounce.cpp` and `src/material.glsl` aligned.
-2. Run `node bake.mjs` and open `/bake.html` on the local server. The temporary viewer renders each room into six faces in both lighting modes and filters the results for different surface finishes. Select **Save room atlas** and save the result as `docs/assets/rooms.jpg`. The coordinates in `src/rooms.js` are in world metres.
-3. Rebuild with `npm run build` and reload the viewer. Check the galley, piano, front step and waterline in both lighting modes.
+2. Run `node tools/bounce.mjs --daylight` to calculate light returning from the walls, floors and furniture. It traces 768 directions at each of 120,960 points, with up to three diffuse bounces, and saves six directional samples per point in `docs/assets/daylight.bin`. Keep the grid in `tools/daylight.cpp`, `src/real.js` and `src/material.glsl` aligned.
+3. Run `node bake.mjs` and open `/bake.html` on the local server. The temporary viewer renders each room into six faces in both lighting modes and filters the results for different surface finishes. Select **Save room atlas** and save the result as `docs/assets/rooms.jpg`. The coordinates in `src/rooms.js` are in world metres.
+4. Rebuild with `npm run build` and reload the viewer. Check the galley, piano, front step and waterline in both lighting modes.
 
 The room maps approximate reflected light from a fixed layout. The vanity mirrors and lake use separate reflected cameras. Screen-space shading is recomputed with the geometry when the view changes, then reused for the animated water.
 
