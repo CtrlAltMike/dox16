@@ -4,6 +4,48 @@
 
 From the dock, drag to look around, pick up the Buddha or select **Walk Inside**. Use the arrow keys or WASD to walk. Hold Shift while moving to pan. **Moorage** looks back along the pier. Inside, **More** opens the guided tour and saved views.
 
+## New Year’s Eve
+
+Choose **New Year’s Eve** at the dock, from the Space Needle view or under **More**. The shortcut `#new-years-eve` opens the show directly. You start on the lower deck beside the swim ladder, looking across Lake Union. Use **Close-up** and **Deck view** to switch perspectives without interrupting the show.
+
+The simulated clock starts on December 31 at 11:59:45 PM. At midnight the Space Needle launches a display lasting about 43 seconds. If your browser waits for a tap, choose **Enable sound**. The first boom reaches the deck about 7½ seconds after midnight. The last echoes continue as the sky clears. **Mute** quiets the show. **Replay** restarts the countdown. **Done** or **Esc** stops the sound and returns to the previous view.
+
+The Space Needle is about 2,500 metres from the deck in the model. `src/firework-audio.js` uses the position and time of each launch, aerial burst and gold curtain from `src/fireworks.js`. It calculates the travel time through still air at 5 °C, then mixes the stereo effects in `docs/assets/fireworks.wav` for playback. Both views share the same listening position.
+
+The original sequence draws on [FOX 13 Seattle’s 2025 fireworks video](https://www.fox13seattle.com/video/1570011) and waterfront photographs from [SeattlePI](https://www.seattlepi.com/local/seattleentertainment/article/no-events-at-the-space-needle-this-year-years-eve-16703572.php) and [West Seattle Blog](https://westseattleblog.com/2022/12/new-years-eve-space-needles-plan-for-welcoming-2023-fireworks-lights-and-drones/). The deck view uses the tour’s houseboat, night skyline and moving water. In `src/fireworks.js`, heights are metres above the lake and times are seconds from midnight. The clock and particles share one timeline, which pauses while the tab is hidden.
+
+## Ship’s bell
+
+Tap the brass bell or its clapper above the green notes by the kitchen. Choose **Ship’s bell** (`#ships-bell`) for a close look. The **Ring bell** button also works with the keyboard. Each tap produces one strike, synthesized locally so the bell works offline. The sound still plays in saved views and with reduced motion enabled.
+
+## Refrigerator magnets
+
+Choose **Refrigerator magnets** (`#refrigerator-magnets`) for a close look at the five souvenirs on the lower door. The two signs, reef photo, pink owl and spotted turtle use the original photograph for their faces. Their sizes and the curve of the turtle's shell are estimates.
+
+## Hawaii candy dish
+
+The carved candy dish sits in the middle of the white dining table by the round window. From **Dining room** or **Candy dish** (`#candy-dish`), tap it or choose **Pick up dish**. Drag or use the arrow keys to turn it all the way over. **Top** shows the well, **Base** shows the underside, and **Front** restores the starting angle. **Put back** or **Esc** returns it to the centre of the table.
+
+The model spans 12 by 8 inches including the sharks. The [reconstruction notes](tools/hawaii/README.md) describe the seven photos and how the unseen underside was estimated.
+
+## Belize keepsake
+
+The carved bird from Belize stands at the right end of the upright piano. Choose **Belize keepsake** (`#belize-keepsake`) for a closer look. Tap the bird or choose **Pick up bird**. Drag or use the arrow keys to turn it. **Inscription** brings the hand-carved lettering into view. **Whole bird** returns to your previous angle, and **Put back** places the bird on the piano.
+
+The bird measures 8 inches including its base. See the [reconstruction notes](tools/belize/README.md) for the five photographic views and the estimated dimensions.
+
+## School project
+
+The painted sculpture sits between the lamp and the iMac on the upstairs desk. Choose **School project** (`#school-project`) for a close look, or **iMac desk** to see it in the room. Tap the sculpture or choose **Pick up sculpture**. Drag or use the arrow keys to turn and tilt it. **Front** restores the angle of the first family photograph. **Put back** or **Esc** returns it to the desk.
+
+The sculpture is 8 inches tall including the base. Four photographs supply the profiles and painted surfaces. The underside and hidden creases are approximations. See [the reconstruction notes](tools/school-project/README.md) to regenerate the model.
+
+## The Grinch
+
+Look for the green plush doll on the dark leather couch in the living room, or choose **Grinch** in the view menu (`#grinch`). Tap the doll or choose **Pick up the Grinch**. His legs unfold as you lift him. Drag or use the arrow keys to turn him. **Put back** or **Esc** returns him to his spot between the pillows.
+
+The 3D model uses the family photos as references and measures about 21 inches from the crown tuft to the tips of the feet. Its fabric, fur and little lock are built locally. The lock has decorative dial markings.
+
 ## Stamp albums
 
 Tap a book on the living room coffee table, or choose **Stamp albums** in the view menu (`#stamp-albums`). Use the volume menu to switch books. Swipe, tap a page edge or use the arrow keys to turn pages. Each book keeps its place until you reload the tour.
@@ -11,6 +53,10 @@ Tap a book on the living room coffee table, or choose **Stamp albums** in the vi
 Tap a stamp to lift it out. Pinch, scroll, tap the stamp or use **+** and **−** to zoom. Drag to see the details. **Put back** returns the stamp to its mount and **Done** returns you to the room. **Esc** backs out one step at a time.
 
 The five stockbooks contain 300 examples chosen for the tour. Three follow U.S. issues from an 1846 Providence provisional through 2026. The other two feature international stamps and former countries. [The catalog](STAMPS.md) lists 271 historical scans and 29 original illustrations of more recent U.S. themes. Illustrated entries are labeled when magnified. The reference photos guided the bindings and pockets only.
+
+## A note from Dad
+
+In the 3D **Stamp albums** view, tap either pen or the green notepad on the coffee table. The black and burgundy pens write in matching ink. The notepad and **Pick up pen** button use the black pen. Choose **Finish now** to see the message immediately or **Write again** to replay it. After the signature, the sheet slides off the pad and stays on the table. Tap the sheet to read it again and choose **Put back** when you're done. The browser remembers the last completed note's ink color when local storage is available. With reduced motion enabled, the note opens already written.
 
 ## Upright piano
 
@@ -54,13 +100,21 @@ The scene aims for the mid-2010s. The outlines give the elevation of the highest
 
 The [USDA aerial imagery](https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP_plus/ImageServer) informed the Westlake piers and slip layouts. The landmark models use the [AGC Building survey](https://web.seattle.gov/DPD/HistoricalSite/QueryResult.aspx?ID=2147012448), [Lake Union Building photographs](https://cairnwest.com/The-Lake-Union-Building), [Space Needle dimensions](https://www.spaceneedle.com/about/), [Queen Anne tower locations](https://www.rabbitears.info/map.php?location=Queen+Anne+Hill+%28WA%29&request=location&type=location), [Aurora Bridge history](https://www.historylink.org/File/5418) and [Seattle Parks drawings of Gas Works Park](https://www.seattle.gov/Documents/Departments/ParksAndRecreation/Projects/Gas%20Works/Presentation-Landmarks_June2017.pdf). The family photograph through the round window and an overhead view guided the west wing of Union Harbor. Boats, facade finishes and the pattern of lit rooms are estimates. The historical data and visual references come from different years.
 
+### Union Harbor and the southwest breeze
+
+Choose **Union Harbor close-up** (`#union-harbor-close-up`) for the view across the water, **Marina** for the wider view, or **Union Harbor** to orbit from above. The three wings follow the existing pile deck. The family photo through the round window guided the stepped corners, windows, ladder and balcony arrangement. Details outside the photo, furnishings and apartment lighting are estimates. A separate shadow map covers the building, walkways and water below.
+
+In the interactive tour, occasional light breezes move from southwest to northeast at about 2.8 m/s. Watch the boat reflections in **Marina** break up and settle while the longer wakes continue. This is simulated weather. The waves and reflected sunlight share the same timing in `src/swell.glsl`. Reduced motion holds the water still.
+
 ### Space Needle
 
 Click or tap the Space Needle on the skyline to zoom in from your current vantage point. Click it again, choose **Zoom out**, or press **Esc** to return to the previous framing. You can also choose **Space Needle** directly after **Deck to downtown** in the view menu, then click the tower for a closer look at the observation deck. Switch to night to see the restaurant and tower lights.
 
 The tower uses the [city landmark designation](https://www.seattle.gov/Documents/Departments/Neighborhoods/HistoricPreservation/Landmarks/RelatedDocuments/space-needle-designation.pdf) for the stance and steel supports and [Olson Kundig's section and north elevation, sheet A3.01](https://www.seattle.gov/documents/Departments/Neighborhoods/HistoricPreservation/Landmarks/LandmarksPreservationBoard/MeetingDocuments/2023/LPB101823SpaceNeedlePP.pdf#page=4) for the levels. The 2017 deck photograph establishes its position beside the AGC Building. The roof, railings, lighting and details of the glazing approximate its appearance before the renovation.
 
-The renderer in `tools/lake/needle.hpp` projects the tower at six times the city resolution. Keep the tower separate from the city sky so that walking moves the two layers at different rates. The first two thirds of `needle.png` store premultiplied daylight and night colors, respectively. The last third stores tower coverage in red and foreground occlusion in green and blue. The latter channels span 192 and 768 skyline pixels around column 5616. Keep this layout and the 2,501 m radius in sync with `src/boat.glsl`. The fallback still at `docs/assets/views/space-needle.jpg` is a daylight capture of the interactive view with controls hidden.
+The gold elevator facing the lake runs automatically, with lit windows at night. Its timing follows the Space Needle's [41-second ride to 520 feet](https://www.spaceneedle.com/faq/). The four-second stops are an estimate. The car disappears inside the observation deck and behind the waterfront buildings. Reduced motion keeps it parked in view.
+
+The renderer in `tools/lake/needle.hpp` projects the tower at six times the city resolution. Keep the tower separate from the city sky so that walking moves the two layers at different rates. The first two quarters of `needle.png` store premultiplied daylight and night colors, respectively. The third stores tower coverage in red and foreground occlusion in green and blue. The latter channels span 192 and 768 skyline pixels around column 5616. The fourth stores the visible front, side and trim of the elevator along the guides. Keep this layout and the 2,501 m radius in sync with `src/boat.glsl`. The fallback still at `docs/assets/views/space-needle.jpg` is a daylight capture of the interactive view with controls hidden.
 
 ### Gas Works Park
 

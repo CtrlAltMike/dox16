@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {volumes} from './stamps.js';
+import {padCenter,pens,nibAt} from './stationery.js';
 
 // The exported stack shares meshes with stationery on both shelves of
 // the table. Centers, top heights, angle in plan and binding material IDs.
@@ -67,8 +68,8 @@ export function albumsView(){
  const eye=new T.Vector3(-2.465,.922,-2.18);
  const camera=new T.PerspectiveCamera();
  camera.position.copy(eye);
- camera.lookAt(-1.995,.506,-1.615);
- return [eye.toArray(),camera.quaternion.toArray(),T.MathUtils.degToRad(41)];
+ camera.lookAt(-2.058,.469,-1.628);
+ return [eye.toArray(),camera.quaternion.toArray(),T.MathUtils.degToRad(43)];
 }
 
 function emblem(c,x,y,size){
@@ -137,12 +138,38 @@ export function bindAlbums({scene,meshes,night,camera}){
    }
  });
  const ray=new T.Raycaster();
+ const tableBox=albumBox.clone().expandByPoint(new T.Vector3(-2.46,.42,-1.84));
+ const center=new T.Vector2(),q=new T.Vector3();
+ const targets=Object.entries(pens).map(([name,pen])=>({
+    name,a:nibAt(pen),b:nibAt(pen).add(new T.Vector3(Math.sin(pen.angle),0,Math.cos(pen.angle)).multiplyScalar(.144))
+ }));
+ targets.push({name:'pad',a:padCenter,b:padCenter});
+ function screen(p){
+    q.copy(p).project(camera);
+    return new T.Vector2((q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2);
+ }
  // Test the nearest opaque hit so taps cannot go through other objects.
  const interior=meshes.filter(m=>m.isMesh&&m.userData.group<=10&&!m.material.transparent);
- return e=>{
-   if(camera.position.y>3.4||albumBox.distanceToPoint(camera.position)>5.5)return -1;
+ return (e,sheet)=>{
+   if(camera.position.y>3.4||tableBox.distanceToPoint(camera.position)>5.5)return null;
    ray.setFromCamera({x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight},camera);
-   if(!ray.ray.intersectsBox(albumBox))return -1;
-   return ray.intersectObjects(interior,false)[0]?.object.userData.volume??-1;
+   if(!ray.ray.intersectsBox(tableBox))return null;
+   const first=ray.intersectObjects(interior,false)[0],hit=first?.object;
+   if(!hit)return null;
+   if(hit.userData.stationery)return hit.userData.stationery;
+   if(hit.userData.volume!=null)return hit.userData.volume;
+   // Expand the very narrow pens on bare wood only. A finger near both
+   // barrels selects the closer one. Never reach through a book or wall.
+   if(hit.name!=='Family | Coffee table')return null;
+   if(sheet.visible&&ray.intersectObject(sheet,false)[0]?.distance<first.distance)return 'sheet';
+   const tap=center.set(e.clientX,e.clientY);
+   let best=e.pointerType==='touch'?19:7,pick=null;
+   for(const {a,b,name} of targets){
+     const start=screen(a),line=screen(b).sub(start);
+     const t=T.MathUtils.clamp(tap.clone().sub(start).dot(line)/(line.lengthSq()||1),0,1);
+     const dist=tap.distanceTo(start.addScaledVector(line,t));
+     if(dist<best){best=dist;pick=name}
+   }
+   return pick;
  };
 }

@@ -4,7 +4,7 @@ import {readdirSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const read=file=>readFileSync('docs/'+file,'utf8');
 const encoded=file=>readFileSync('docs/'+file).toString('base64');
 function embed(file){
-   if(file.endsWith('.bin'))return 'binary("'+encoded(file)+'")';
+ if(file.endsWith('.bin')||file.endsWith('.wav'))return 'binary("'+encoded(file)+'")';
    return JSON.stringify('data:image/'+(file.endsWith('.png')?'png':'jpeg')+';base64,'+encoded(file));
 }
 const stamps=Object.fromEntries(readdirSync('docs/assets/stamps').filter(name=>name.endsWith('.webp'))
@@ -17,7 +17,23 @@ const payload=`<script>{
    return URL.createObjectURL(new Blob([bytes]));
  }
  window.stampScans=${JSON.stringify(stamps)};
+ window.fireworkSamples=${embed("assets/fireworks.wav")};
  window.albumView=${embed("assets/views/stamp-albums.jpg")};
+ window.harborView=${embed("assets/views/union-harbor-close-up.jpg")};
+ window.fridgeView=${embed("assets/views/refrigerator-magnets.jpg")};
+ window.magnetFaces=${embed("assets/textures/magnets.jpg")};
+ window.bellView=${embed("assets/views/ships-bell.jpg")};
+ window.homeworkView=${embed("assets/views/homework-note.jpg")};
+ window.dishView=${embed("assets/views/candy-dish.jpg")};
+ window.dishMesh=${embed("assets/hawaii.bin")};
+ window.dishWood=${embed("assets/hawaii.jpg")};
+ window.belizeView=${embed("assets/views/belize-keepsake.jpg")};
+ window.belizeMesh=${embed("assets/belize.bin")};
+ window.belizeWood=${embed("assets/belize.jpg")};
+ window.schoolView=${embed("assets/views/school-project.jpg")};
+ window.schoolMesh=${embed("assets/school-project.bin")};
+ window.schoolPaint=${embed("assets/school-project.jpg")};
+ window.grinchView=${embed("assets/views/grinch.jpg")};
  window.roomAtlas=${embed("assets/rooms.jpg")};
  window.needleDetail=${embed("assets/textures/needle.png")};
  window.needleView=${embed("assets/views/space-needle.jpg")};

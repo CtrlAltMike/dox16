@@ -5,21 +5,37 @@ import * as T from 'three';
 // Keep any non-foliage triangles batched into the same mesh.
 export function canopy(env){
   const clusters=[];
-  let seed=53209;
+  let seed=53209,harborSeed=16712;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   function gather(name,mat,geometry){
-    if(!/^Eastlake \| (Trees and parking|Hillside block|Back gardens)/.test(name)||
+    const bank=name==='Shore | Fairview bank and pavement';
+    if((!bank&&!/^Eastlake \| (Trees and parking|Hillside block|Back gardens)/.test(name))||
        ![22,44,45,46,57].includes(mat))return;
     const original=geometry.index.array;
     const kept=[];
+    const count=bank?72:60,verts=bank?36:32;
     for(let k=0;k<original.length;){
       const first=original[k+1];
-      if(original[k]!==first+13||original[k+2]!==first+2||original[k+59]!==first+14){
+      const regular=!bank&&original[k]===first+13&&original[k+2]===first+2&&original[k+59]===first+14;
+      // The crowns on the bank behind Union Harbor use a different fan
+      // order. Match their closed rings, including the seven-sided trees.
+      const x=geometry.attributes.position.getX(first);
+      let ring=false;
+      if(!regular&&x< -39&&x> -138&&original[k]>=first+12&&original[k]<=first+16&&k+count<=original.length){
+        const indices=original.subarray(k,k+count);
+        ring=Math.min(...indices)===first&&Math.max(...indices)===first+verts-1
+            &&new Set(indices).size===verts;
+      }
+      if(!regular&&!ring){
         kept.push(original[k++],original[k++],original[k++]);
         continue;
       }
+      // Use a separate sequence for the added crowns so the trees on
+      // the rest of Fairview keep their original shape and colour.
+      const savedSeed=seed;
+      if(!regular)seed=harborSeed;
       const box=new T.Box3(),v=new T.Vector3();
-      for(let j=0;j<32;j++)box.expandByPoint(v.fromBufferAttribute(geometry.attributes.position,first+j));
+      for(let j=0;j<verts;j++)box.expandByPoint(v.fromBufferAttribute(geometry.attributes.position,first+j));
       const center=box.getCenter(new T.Vector3()),size=box.getSize(v).multiplyScalar(.54);
       const tint=random();
       for(let j=0;j<6;j++){
@@ -34,7 +50,8 @@ export function canopy(env){
             .multiplyScalar(.82+random()*.37);
          clusters.push([matrix,color]);
       }
-      k+=60;
+      if(!regular){harborSeed=seed;seed=savedSeed;}
+      k+=count;
     }
     if(kept.length!==original.length)geometry.setIndex(kept);
   }

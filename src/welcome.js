@@ -1,4 +1,8 @@
 import {resource} from './resources.js';
+import {belize} from './belize.js';
+import {hawaii} from './hawaii.js';
+import {schoolProject} from './school-project.js';
+import {grinch} from './grinch.js';
 import * as T from 'three';
 const $=id=>document.getElementById(id);
 const clamp=T.MathUtils.clamp, mix=T.MathUtils.lerp;
@@ -43,43 +47,86 @@ const backdrop=`
     vec3 bg=col*.215+shade*.804;
     gl_FragColor=vec4(mix(col,bg,lift),1.);
  }`;
-// Local inch coordinates and the UV charts match the packed Blender sculpture.
+// The sculptures use quantized local inches and the same UV and index packing.
 async function sculpture(data) {
  const raw=await resource(data.mesh,true);
  let ptr=0;
+ // Each newer sculpture carries its counts in the file header.
+ const counts=data.count?[data.count,data.indices]:new Uint32Array(raw.buffer,raw.byteOffset,2);
+ if(!data.count)ptr=8;
  const field=(T,n,d,delta=true)=>{
    const a=new T(n*d),u=new Uint8Array(a.buffer),width=u.length/n;
    for(let j=0;j<width;j++)for(let k=j;k<u.length;k+=width)u[k]=raw[ptr++];
    if(delta)for(let j=d;j<a.length;j++)a[j]+=a[j-d];
    return a;
  };
- const g=new T.BufferGeometry(),N=data.count;
- const pos=Float32Array.from(field(Int16Array,N,3),k=>k*.0254/6200);
+ const g=new T.BufferGeometry(),N=counts[0];
+ const pos=Float32Array.from(field(Int16Array,N,3),k=>k*.0254/(data.units??6200));
  g.setAttribute('position',new T.BufferAttribute(pos,3));
  g.setAttribute('normal',new T.BufferAttribute(field(Int8Array,N,3,false),3,true));
  g.setAttribute('uv',new T.BufferAttribute(field(Uint16Array,N,2),2,true));
- const indices=field(Int32Array,data.indices,1);
+ const indices=field(Int32Array,counts[1],1);
  g.setIndex(new T.BufferAttribute(new Uint32Array(indices.buffer),1));
  if(ptr!==raw.length)throw Error('Figure data length mismatch');
  return g;
 }
-export async function welcome({scene,camera,renderer,night,reduce,data,canvas,repaint,freeze,stopMoving}){
- const [g,grain]=await Promise.all([sculpture(data),new T.TextureLoader().loadAsync(data.map)]);
+// Sample the unfolded doll in metres, including the ends of the long tufts.
+function outline(doll){
+ const points=[],v=new T.Vector3();
+ doll.pose(1);
+ doll.figure.updateMatrixWorld(true);
+ const root=new T.Matrix4().makeRotationFromQuaternion(doll.figure.quaternion.clone().invert());
+ doll.figure.traverse(m=>{
+   if(!m.isMesh)return;
+   const pos=m.geometry.attributes.position;
+   for(let i=0;i<pos.count;i+=m.userData.pile?137:17){
+     v.fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld).sub(doll.figure.position).applyMatrix4(root);
+     points.push(...v);
+   }
+ });
+ doll.pose(0);
+ return new T.Float32BufferAttribute(points,3);
+}
+
+export async function welcome({scene,camera,renderer,night,reduce,data,canvas,repaint,freeze,stopMoving,meshes}){
+ const loader=new T.TextureLoader();
+ const [g,grain,form,artPaint,birdShape,birdWood,dishShape,dishWood]=await Promise.all([sculpture(data),loader.loadAsync(data.map),
+   sculpture({mesh:window.schoolMesh||'assets/school-project.bin'}),
+   loader.loadAsync(window.schoolPaint||'assets/school-project.jpg'),
+   sculpture({mesh:window.belizeMesh||'assets/belize.bin'}),
+   loader.loadAsync(window.belizeWood||'assets/belize.jpg'),
+   sculpture({mesh:window.dishMesh||'assets/hawaii.bin',units:5000}),
+   loader.loadAsync(window.dishWood||'assets/hawaii.jpg')]);
  grain.anisotropy=4;grain.flipY=false;
  const picked={value:0};
- const figure=new T.Mesh(g,new T.ShaderMaterial({vertexShader:vertex,fragmentShader:wood,
+ const buddha=new T.Mesh(g,new T.ShaderMaterial({vertexShader:vertex,fragmentShader:wood,
    uniforms:{picked,grain:{value:grain},isNight:night}}));
- figure.name='Welcome | Laughing Buddha';
- const anchor=new T.Vector3().fromArray(data.anchor);
- figure.position.copy(anchor);figure.rotation.y=Math.PI;
- const contact=new T.Mesh(new T.PlaneGeometry(.283,.212),new T.ShaderMaterial({
+ buddha.name='Welcome | Laughing Buddha';
+ buddha.position.fromArray(data.anchor);buddha.rotation.y=Math.PI;
+ const shadow=new T.Mesh(new T.PlaneGeometry(.283,.212),new T.ShaderMaterial({
     vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`varying vec2 st;void main(){vec2 r=abs((st-vec2(.45,.51))*2.);
       float d=pow(pow(r.x,2.45)+pow(r.y,2.45),1./2.45);
       gl_FragColor=vec4(.052,.032,.021,(1.-smoothstep(.38,.96,d))*.67);}`,
     transparent:true,depthWrite:false}));
- contact.rotation.x=-Math.PI/2;contact.position.copy(anchor);contact.position.y-=.1261;contact.renderOrder=1;
- scene.add(figure,contact);
+ shadow.rotation.x=-Math.PI/2;shadow.position.copy(buddha.position);shadow.position.y-=.1261;shadow.renderOrder=1;
+ const carving={figure:buddha,contact:shadow,title:'Laughing Buddha',label:'Buddha',pickup:'Pick up Buddha',
+    size:'10 in tall  ×  7 in wide',inspection:data.inspection,points:g.attributes.position,stride:17};
+ const doll={...grinch(night,picked),title:'The Grinch',label:'Grinch',pickup:'Pick up the Grinch',size:'21 in tall',
+    inspection:[1.3,0,0,2.5,2.5],stride:1};
+ doll.points=outline(doll);
+ const art=schoolProject(form,artPaint,vertex,picked,night);
+ const bird=belize(birdShape,birdWood,vertex,picked,night);
+ const dish=hawaii(dishShape,dishWood,vertex,picked,night);
+ const inscription=$('inscription');
+ let birdNearby=false,dishNearby=false,reading=false,detail=0,preset=null;
+ for(const item of [carving,doll,art,bird,dish]){
+   item.anchor=item.figure.position.clone();
+   item.homeRotation=item.figure.quaternion.clone();
+   scene.add(item.figure,item.contact);
+ }
+ const office=meshes.filter(m=>m.name.startsWith('Office bedroom |')&&!m.material.transparent);
+ const furniture=meshes.filter(m=>m.name.startsWith('Family |')&&!m.material.transparent);
  const stage=new T.Scene(),lens=new T.PerspectiveCamera(32,1,.005,20);
  const back=new T.WebGLRenderTarget(4,4,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,depthBuffer:false});
  const wash=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -87,37 +134,69 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
  wash.frustumCulled=false;wash.renderOrder=-10;
  stage.add(wash);
  const ray=new T.Raycaster(),projected=new T.Vector3(),onScreen=new T.Vector3();
- const heldRotation=new T.Quaternion(),homeRotation=figure.quaternion.clone();
+ const heldRotation=new T.Quaternion();
+ let current;
  let held=false,closing=false,spin=false,drag=null,progress=0,age=0,turnAngle=0,tilt=0;
  let visible=false,dirty=false,capture=false,allowed=true;
- function placement(full){
-    allowed=full;
-    figure.visible=contact.visible=full&&!held;
+ function placement(layer){
+    allowed=layer==='full';
+    carving.figure.visible=carving.contact.visible=allowed&&!(held&&current===carving);
+    art.figure.visible=art.contact.visible=layer!=='main'&&!(held&&current===art);
+    bird.figure.visible=bird.contact.visible=layer!=='upper'&&!(held&&current===bird);
+    dish.figure.visible=dish.contact.visible=layer!=='upper'&&!(held&&current===dish);
+    doll.figure.visible=doll.contact.visible=layer!=='upper'&&!(held&&current===doll);
     pickup.hidden=true;
  }
  function locate(enabled,name,dock=false){
-    visible=false;pickup.hidden=true;
+    visible=birdNearby=dishNearby=false;pickup.hidden=true;
     if(!enabled||!allowed||held)return;
     const eye=camera.position;
-    if(eye.z>anchor.z+.003||eye.x< -1.449||eye.y>2.7||eye.distanceTo(anchor)>(dock?4.1:2.57))return;
+    birdNearby=!dock&&eye.y<2.7&&eye.z> -4.08&&eye.z<0&&eye.x<0&&eye.distanceTo(bird.anchor)<5.4;
+    dishNearby=!dock&&eye.y<2.7&&eye.z< -1.48&&eye.z> -4.02&&eye.x> -8.3&&eye.distanceTo(dish.anchor)<4.55;
+    if(eye.y>2.7){
+       if(eye.x< -2.67||eye.x>0||eye.z< -8.72||eye.z> -4.45||eye.distanceTo(art.anchor)>4.4)return;
+       current=art;
+    }else if(eye.z<=carving.anchor.z+.003&&eye.x>=-1.449&&eye.distanceTo(carving.anchor)<=(dock?4.1:2.57)){
+       current=carving;
+    }else if(dishNearby&&(name==='Candy dish'||name==='Dining room'||eye.distanceTo(dish.anchor)<1.12)){
+       current=dish;
+    }else if(birdNearby&&(name==='Piano'||name===bird.title||eye.distanceTo(bird.anchor)<1.28)){
+       current=bird;
+    }else if(!dock&&eye.x>doll.anchor.x&&eye.z> -3.98&&eye.distanceTo(doll.anchor)<4.6){
+       current=doll;
+    }else return;
+    const {anchor}=current;
+    // A close-up can show just the face, with the hip pivot out of frame.
+    // The ray still tests the actual visible surface in that case.
+    visible=current===doll||current===art||current===bird;
     onScreen.copy(anchor).project(camera);
     const {x,y,z}=onScreen;
     if(z<0||z>1||Math.abs(x)>.998||Math.abs(y)>.995)return;
     visible=true;
-    if(name!=='Front door'&&name!=='Buddha'&&eye.distanceTo(anchor)>1.82)return;
+    const nearby=current===bird||current===dish ? true : current===art ? name==='iMac desk'||name==='School project'||eye.distanceTo(anchor)<1.56 :
+      current===doll ? name==='Grinch' :
+      name==='Front door'||name==='Buddha'||eye.distanceTo(anchor)<=1.82;
+    if(!nearby)return;
+    pickup.textContent=current.pickup;
     const cx=(x+1)*innerWidth*.5, cy=(1-y)*innerHeight*.5;
-    projected.copy(anchor);projected.y+=.144;projected.project(camera);
-    const crown=(1-projected.y)*innerHeight*.5;
+    projected.copy(anchor);projected.y+=current===doll ? .254 : current===carving ? .144 : .106;projected.project(camera);
+    let crown=(1-projected.y)*innerHeight*.5;
+    if(current===dish){
+       // Leave space for the high nose on the far side of the bowl.
+       const radius=.153*innerHeight*.5/(eye.distanceTo(anchor)*Math.tan(camera.getEffectiveFOV()*Math.PI/360));
+       crown=cy-radius*.68;
+    }
     pickup.hidden=false;
     const w=pickup.offsetWidth/2;
     const top=$('navigation').querySelector('header').getBoundingClientRect().bottom;
-    // Keep the label off the carving even at the low, close viewpoint.
+    // Keep the label off the object even at the low, close viewpoint.
     let place='above',px=cx,py=crown-18;
     if(py<top+41){
        place='side';
-       px=clamp(cx+Math.abs(cy-crown)*.84+w+17,w+8,innerWidth-w-10);
-       py=cy;
-       if(px-w<cx+Math.abs(cy-crown)*.57){
+       const offset=current===dish ? 1.65 : current===doll ? .59 : .84;
+       px=clamp(cx+Math.abs(cy-crown)*offset+w+17,w+8,innerWidth-w-10);
+       py=current===doll ? mix(cy,crown,.3) : cy;
+       if(px-w<cx+Math.abs(cy-crown)*(current===dish ? 1.48 : .57)){
           place='below';px=cx;py=Math.min(innerHeight-84,cy+Math.abs(cy-crown)+39);
        }
     }
@@ -126,24 +205,81 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     pickup.style.left=clamp(px,w+8,innerWidth-w-8)+'px';
     pickup.style.top=py+'px';
  }
- function hit(e){
-    if(!visible||held)return false;
+ function hit(e,select=false){
+    if(held||(!visible&&!birdNearby&&!dishNearby))return false;
     ray.setFromCamera({x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight},camera);
+    // Test the tabletop carvings independently of the nearest pickup prompt. Only a
+    // deliberate selection can change the object a button will pick up.
+    for(const item of [dish,bird]){
+       if(item===dish ? !dishNearby : !birdNearby)continue;
+       const gap=ray.ray.distanceToPoint(item.anchor);
+       if(gap<(item===dish ? .196 : .139)){
+          const hit=ray.intersectObject(item.figure,false)[0];
+          const distance=camera.position.distanceTo(item.anchor);
+          if(hit||(e.pointerType==='touch'&&gap<.056&&distance>1)){
+             const blocker=ray.intersectObjects(furniture,false)[0];
+             if(!blocker||blocker.distance>=(hit?.distance??distance)){
+                if(select){current=item;visible=true;}
+                return true;
+             }
+          }
+       }
+    }
+    if(!visible||current===bird||current===dish)return false;
+    const {figure,anchor}=current;
     const gap=ray.ray.distanceToPoint(anchor);
+    if(current===art){
+       if(gap>.135)return false;
+       const hit=ray.intersectObject(figure,false)[0];
+       const touch=e.pointerType==='touch'&&gap<.066&&camera.position.distanceTo(anchor)>1;
+       if(!hit&&!touch)return false;
+       const blocker=ray.intersectObjects(office,false)[0];
+       return !blocker||blocker.distance>=(hit?.distance??camera.position.distanceTo(anchor));
+    }
+    if(current===doll){
+       if(gap>.33)return false;
+       const hit=ray.intersectObject(figure,true)[0];
+       let depth=hit?.distance;
+       if(!hit&&e.pointerType==='touch'){
+          // A little latitude between the arms and legs in the wider views.
+          projected.copy(anchor);projected.y+=.099;
+          if(ray.ray.distanceToPoint(projected)<.144)depth=camera.position.distanceTo(projected);
+       }
+       if(!depth)return false;
+       const blocker=ray.intersectObjects(furniture,false)[0];
+       return !blocker||blocker.distance>=depth;
+    }
     // Give the small carving a finger-sized target in the wider dock view.
     if(e.pointerType==='touch'&&gap<.145)return true;
     if(gap>.166)return false;
     return !!ray.intersectObject(figure,false).length;
  }
+ function readBase(value){
+    reading=value;
+    inscription.textContent=value?'Whole bird':'Inscription';
+    inscription.setAttribute('aria-pressed',String(value));
+    panel.classList.toggle('reading',value);
+    dirty=true;
+ }
  function startSpin(start){
+    preset=null;
+    if(reading){turnAngle=0;tilt=.105;readBase(false);}
     spin=start;dirty=true;
     spinButton.textContent=spin?'Pause spin':'Spin';
     spinButton.setAttribute('aria-pressed',String(spin));
  }
  function open(){
-    if(held||!allowed)return;
+    if(held||!allowed||!visible)return;
+    const {figure,contact,title,label,size}=current;
+    $('statueName').textContent=title;
+    $('objectHint').textContent='Drag to turn  ·  '+size;
+    turn.setAttribute('aria-label','Rotate the '+label);
     stopMoving();
-    held=true;closing=false;age=0;turnAngle=0;tilt=0;
+    panel.classList.toggle('wide',current===bird||current===dish);
+    $('overhead').hidden=$('underside').hidden=current!==dish;
+    inscription.hidden=current!==bird;
+    detail=0;readBase(false);
+    held=true;closing=false;age=0;turnAngle=current.initialTurn??0;tilt=current.frontTilt??0;
     capture=dirty=true;progress=reduce.matches?1:0;
     startSpin(!reduce.matches);
     contact.visible=false;pickup.hidden=true;canvas.style.cursor='';
@@ -155,6 +291,8 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
  }
  function restore(){
     if(!held)return;
+    const {figure,contact,anchor,homeRotation}=current;
+    current.pose?.(0);
     held=false;closing=false;drag=null;
     picked.value=0;figure.position.copy(anchor);figure.quaternion.copy(homeRotation);
     scene.add(figure);figure.visible=contact.visible=allowed;
@@ -166,15 +304,16 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     closing=true;drag=null;dirty=true;
     if(reduce.matches)restore();
  }
- // Meter the same 3D surface at each angle. Keep the base, staff and
- // raised hand inside the available space, including on narrow screens.
- const [distance,eyeX,eyeY,fx,fy]=data.inspection;
+ // Fit the silhouette at each angle between the caption and controls.
  const rotation=new T.Matrix4(),sample=new T.Vector3();
- function frame(){
+ function frame(base=false){
+    const {points,stride,inspection:[distance,eyeX,eyeY,fx,fy]}=current;
     let top=-Infinity,bottom=Infinity,left=Infinity,right=-Infinity;
     rotation.makeRotationFromQuaternion(heldRotation);
-    for(let j=0;j<g.attributes.position.count;j+=17){
-       sample.fromBufferAttribute(g.attributes.position,j).applyMatrix4(rotation);
+    for(let j=0;j<points.count;j+=stride){
+       sample.fromBufferAttribute(points,j);
+       if(base&&sample.y>-.039)continue;
+       sample.applyMatrix4(rotation);
        const inv=1/(distance-sample.z);
        const x=(sample.x-eyeX)*fx*inv,y=(sample.y-eyeY)*fy*inv;
        top=Math.max(top,y);bottom=Math.min(bottom,y);
@@ -185,11 +324,16 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     const bottomLimit=$('objectActions').getBoundingClientRect().top;
     const pad=clamp(H*.026,12,38);
     const room=Math.max(.14,(bottomLimit-topLimit-2*pad)/H);
-    const fit=Math.min(.798,room/Math.max(1,top-bottom),.91*W/(H*Math.max(.90,right-left)));
+    const width=current===dish ? 1.14 : current===doll ? .56 : current===carving ? .90 : .46;
+    const fit=base?Math.min(.70/(top-bottom),.86*W/(H*(right-left))):
+       Math.min(.798,room/Math.max(1,top-bottom),.91*W/(H*Math.max(width,right-left)));
+    // Compensate for the depth of the forward face in the magnified view.
+    if(base)return {fit,x:0,y:(1-(topLimit+bottomLimit)/H-(top+bottom)*fit)*.936};
     return {fit,x:-(left+right)*fit*H/W,y:1-(topLimit+bottomLimit)/H-(top+bottom)*fit};
  }
  function paint(dt){
     if(!held)return;
+    const {figure,homeRotation,anchor,inspection:[distance,eyeX,eyeY,fx,fy]}=current;
     if(capture){
         const w=Math.min(1600,Math.floor(innerWidth*renderer.getPixelRatio()));
         back.setSize(w,Math.max(1,Math.round(w*innerHeight/innerWidth)));
@@ -203,14 +347,35 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     if(closing&&progress<=0){restore();return;}
     const k=T.MathUtils.smootherstep(progress,0,1);
     picked.value=k;
+    current.pose?.(k);
     panel.style.setProperty('--held',k);
     if(!closing&&progress>=1&&spin&&!drag){
        age+=dt;
        turnAngle+=dt*.44*T.MathUtils.smoothstep(age,2.2,3.18);
     }
+    if(preset&&!closing){
+       preset.t=Math.min(1,preset.t+dt/.58);
+       const a=T.MathUtils.smootherstep(preset.t,0,1);
+       tilt=mix(preset.from,preset.to,a);
+       turnAngle=preset.yaw*(1-a);
+       if(a===1)preset=null;
+       else dirty=true;
+    }
     const H=innerHeight,W=innerWidth;
-    heldRotation.setFromEuler(new T.Euler(tilt,turnAngle,0,'XYZ'));
+    // Approach the lettering squarely, then return to the angle in hand.
+    if(current===bird){
+       const target=reading&&!closing?1:0;
+       detail=reduce.matches?target:detail+clamp(target-detail,-dt/.61,dt/.61);
+       if(detail!==target)dirty=true;
+    }
+    const align=T.MathUtils.smootherstep(detail,0,.57);
+    const yaw=align?mix(Math.atan2(Math.sin(turnAngle),Math.cos(turnAngle)),0,align):turnAngle;
+    heldRotation.setFromEuler(new T.Euler(mix(tilt,.105,align),yaw,0,'XYZ'));
     const view=frame();
+    if(detail>.35){
+       const zoom=frame(true),amount=T.MathUtils.smootherstep(detail,.35,1);
+       for(const key of ['fit','x','y'])view[key]=mix(view[key],zoom[key],amount);
+    }
     // Interpolate both calibrated focal lengths during pickup. The mesh
     // keeps its original physical dimensions as the camera approaches.
     lens.aspect=W/H*mix(1,fy/fx,k);
@@ -226,11 +391,26 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     figure.quaternion.copy(origin).slerp(heldRotation,k);
     renderer.render(stage,lens);
  }
+ inscription.onclick=()=>{
+    if(current!==bird||closing)return;
+    drag=null;
+    if(!reading)startSpin(false);
+    readBase(!reading);repaint();
+ };
  pickup.onclick=open;
  $('return').onclick=putBack;
- $('forward').onclick=()=>{
-    drag=null;turnAngle=0;tilt=0;startSpin(false);repaint();
- };
+ function face(angle){
+    drag=null;startSpin(false);
+    if(current===dish&&!reduce.matches){
+       const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
+       preset={from:angle+wrap(tilt-angle),to:angle,yaw:wrap(turnAngle),t:0};
+    }else{turnAngle=0;tilt=angle;}
+    repaint();
+ }
+ $('forward').onclick=()=>face(current.frontTilt??0);
+ $('overhead').onclick=()=>face(Math.PI/2);
+ $('underside').onclick=()=>face(-Math.PI/2);
+ function tip(angle){return current===dish?angle:clamp(angle,-.94,1.2)}
  spinButton.onclick=()=>{age=3.2;startSpin(!spin)};
  panel.oncancel=e=>{e.preventDefault();putBack()};
  panel.onkeydown=e=>{
@@ -238,7 +418,7 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
        e.preventDefault();startSpin(false);
        turnAngle+=(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0)*Math.PI/12;
-       tilt=clamp(tilt+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0)*.13,-.94,1.2);
+       tilt=tip(tilt+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0)*.13);
     }
     if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();age=3.2;startSpin(!spin);}
  };
@@ -254,7 +434,7 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     if(drag.amount>3){
        startSpin(false);
        const scale=4.85/Math.min(innerHeight,innerWidth);
-       turnAngle+=dx*scale;tilt=clamp(tilt+dy*scale,-.94,1.2);
+       turnAngle+=dx*scale;tilt=tip(tilt+dy*scale);
     }
     drag.x=e.clientX;drag.y=e.clientY;
  };

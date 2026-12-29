@@ -1,8 +1,8 @@
 uniform sampler2D reflections;
+uniform highp sampler2DShadow harborDepth;
+uniform mat4 harborVP;
 uniform sampler2D buildings;
 uniform mat4 mirrorVP;
-uniform sampler2D ripples;
-uniform float timer;
 varying vec2 coords;
 float slabDistance(vec2 point,vec2 center,vec2 halfSize){
     vec2 d=abs(point-center)-halfSize;
@@ -17,12 +17,19 @@ vec3 lake(vec3 dir, vec3 backdrop){
     float t=timer;
     // Long, low wakes cross a shorter wind chop. Rotate the slope vectors
     // back into lake coordinates and compress the windward faces.
-    mat2 a=mat2(.934,.358,-.358,.934),b=mat2(-.54,.84,-.84,-.54);
-    vec2 l=(texture2D(ripples,uv*a*vec2(.043,.058)+t*vec2(.006,-.019),-.2).rg*2.-1.)*transpose(a);
+    mat2 b=mat2(-.54,.84,-.84,-.54);
+    vec2 l=(texture2D(ripples,wakeUV(uv),-.2).rg*2.-1.)*transpose(wakeAxis);
     vec2 m=(texture2D(ripples,uv*b*vec2(.119,.188)+.009*l+t*vec2(.012,.039),-.35).rg*2.-1.)*transpose(b);
     vec2 s=texture2D(ripples,uv*vec2(.30,.46)+.006*m-t*vec2(.031,.076),-.22).rg*2.-1.;
     float gust=skyGrain(uv*.176+t*.033);
-    vec2 slope=l*.095+(m*.111+s*.058)*(.51+.86*gust);
+    float breeze=lakeBreeze(uv);
+    // Keep the persistent wakes. Wind exposes the open reach first, with
+    // quieter water between the slips, at the tender and under the piers.
+    float pierLee=smoothstep(-4.,1.8,uv.y)+smoothstep(10.,18.,-uv.x);
+    float yachtLee=smoothstep(.8,2.8,length(vec2(uv.x+10.,max(0.,abs(uv.y+1.3)-1.15))));
+    float slipsLee=smoothstep(-1.,3.6,slabDistance(uv,vec2(-86.5,-21.),vec2(22.,32.)));
+    breeze*=mix(.36,1.,min(1.,pierLee))*mix(.32,1.,yachtLee)*mix(.4,1.,slipsLee);
+    vec2 slope=l*.056+(m*.075+s*.038)*(.27+.74*gust+.53*breeze)+windSlope(uv,breeze);
     float dist=length(spot-cameraPosition);
     float far=smoothstep(17.,70.,depth);
     vec3 n=normalize(vec3(slope.x,1.,slope.y));
@@ -33,10 +40,10 @@ vec3 lake(vec3 dir, vec3 backdrop){
     vec3 flatRay=vec3(dir.x,-dir.y,dir.z);
     vec4 pr=mirrorVP*vec4(spot+(r-flatRay)*dist*mix(.26,.48,far),1.);
     vec2 coord=.5+.5*pr.xy/pr.w;
-    vec3 mirrorColor=textureLod(reflections,clamp(coord,vec2(.001),vec2(.999)),.46+1.6*far).rgb;
+    vec3 mirrorColor=textureLod(reflections,clamp(coord,vec2(.001),vec2(.999)),.49+1.6*far+1.46*breeze).rgb;
     float edge=smoothstep(0.,.058,min(min(coord.x,coord.y),1.-max(coord.x,coord.y)));
     vec3 skyReflection=environment(normalize(vec3(r.x,max(.003,r.y),r.z)),0.);
-    vec3 refl=mix(skyReflection,mirrorColor,edge*(1.-far*.47));
+    vec3 refl=mix(skyReflection,mirrorColor,edge*(1.-far*.32));
     vec2 df=abs(spot.xz-vec2(-4.32,-4.16))-vec2(4.59,5.11);
     float pier=max(abs(spot.x-1.588)-.95,abs(spot.z+38.5)-39.);
     float east=max(abs(spot.x+4.36)-4.56,abs(spot.z+43.6)-33.56);
@@ -76,6 +83,10 @@ vec3 lake(vec3 dir, vec3 backdrop){
         }
         light=mix(direct*.2,1.,smoothstep(36.,48.,depth));
     }
+    if(isNight<.5 && spot.x< -56. && spot.x> -116. && spot.z< -16. && spot.z> -82.){
+        float harborLight=shadowAt(harborDepth,harborVP,spot+vec3(slope.x,0.,slope.y)*.62,vec3(0.,1.,0.));
+        light*=mix(1.,harborLight,smoothstep(56.,63.,-spot.x)*smoothstep(16.,28.,-spot.z));
+    }
     occl*=.47+.53*light;
     // Model the sheltered water around the tender using its straight
     // sides, tapered stern and rounded bow. Distances are in metres.
@@ -101,7 +112,7 @@ vec3 lake(vec3 dir, vec3 backdrop){
     float rp=(c0-.75*c1)/(c0+.75*c1);
     float fres=.5*(rs*rs+rp*rp);
     vec3 deep=mix(vec3(.008,.037,.046),vec3(.012,.061,.098),occl);
-    deep*=.56+.45*occl+.16*gust;
+    deep*=.56+.45*occl+.16*gust-.092*breeze;
     float up=smoothstep(-.12,.48,r.y);
     float gather=.71+.29*up;
     float wave=dot(slope,dir.xz)+.21*slope.y;
@@ -119,6 +130,10 @@ vec3 lake(vec3 dir, vec3 backdrop){
     float aerialView=smoothstep(8.,36.,above);
     float fetch=.64*skyGrain(uv*.057)+.36*skyGrain(uv*vec2(.13,.24));
     surface*=1.+aerialView*(.36*(fetch-.5)+.13*(gust-.5));
+    // Unresolved wavelets broaden reflected highlights at grazing angles.
+    // From overhead their rough facets scatter skylight into darker water.
+    surface=mix(surface,vec3(.144,.291,.39),breeze*(.325+.16*aerialView)*occl);
+    surface+=breeze*(wave+.03*crest)*vec3(.29,.397,.426);
     surface=mix(surface,vec3(.378,.55,.676),.18*far);
     surface+=vec3(1.,.973,.896)*glint*occl;
     if(isNight>.5){
@@ -130,7 +145,10 @@ vec3 lake(vec3 dir, vec3 backdrop){
         lights=max(lights,.9*textureLod(horizon,vec2(u,.594+shift),2.16).rgb);
         lights=max(lights,.87*textureLod(horizon,vec2(u,.541+shift),2.15).rgb);
         float strength=smoothstep(.0,.45,lights.r-.29)*exp(5.6*dir.y)*occl;
-        surface+=lights*lights*vec3(.84,.64,.43)*strength*(.77+2.8*crest);
+        surface+=lights*lights*vec3(.84,.64,.43)*strength*(.77+2.8*crest+.12*breeze);
+        #ifdef DECK_SHOW
+        surface+=deckReflection(r,breeze)*occl*(.24+.62*f);
+        #endif
     }
     surface*=.49+.51*sunlit;
     vec3 c=mix(surface,backdrop,smoothstep(110.,345.,depth));
@@ -143,6 +161,9 @@ void main(){
    // and silhouettes. Diverging before dFdx produces a horizontal bright seam.
    vec3 dir=normalize(wp);
    vec3 backdrop=environment(dir,cameraPosition.y-lakeY);
+   #ifdef DECK_SHOW
+   backdrop=deckSky(dir,backdrop);
+   #endif
    if(fg.a<.999){
       vec3 bg=dir.y<0.?lake(dir,backdrop):backdrop;
       // Expose for the room when looking out. Keep the bright shore and

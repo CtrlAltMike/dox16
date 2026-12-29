@@ -1,4 +1,6 @@
 uniform float timer;
+uniform highp sampler2DShadow harborDepth;
+uniform mat4 harborVP;
 uniform sampler2D image;
 uniform sampler2D bathTex;
 uniform mat4 bathVP;
@@ -255,6 +257,15 @@ void main(){
         sunlit+=vec3(.395,.33,.254)*exposure;
         indirect*=mix(vec3(.78,.829,.92),vec3(1.),lit);
     }
+    // Keep the piles and the wharf in the same light as the building.
+    if(isNight<.5 && wp.x< -60. && wp.x> -112. && wp.z< -18. && wp.z> -81. && wp.y<5.){
+        float lit=shadowAt(harborDepth,harborVP,wp+.024*n,n);
+        sunlit*=.11+.89*lit;
+        indirect*=mix(vec3(.56,.636,.73),vec3(1.),lit);
+        float splash=1.-smoothstep(-.21,.32,wp.y+.113*skyGrain(wp.xz*7.7));
+        albedo*=mix(vec3(1.),vec3(.48,.527,.343),splash);
+        albedo*=.96+.085*skyGrain(vec2((wp.x+wp.z)*34.,wp.y*2.3));
+    }
     float interiorGain=mix(1.,2.63,interior);
     bool sitting=plan.x<19.1&&plan.x>.2&&plan.y>0.&&plan.y<14.4&&plan.z<12.6;
     if(sitting)sunlit*=.93;
@@ -277,10 +288,6 @@ void main(){
         float upDown=.52+.48*abs(toLight.y/(dist+.01));
         float falloff=(1.-smoothstep(.48,.97,dist))/(.037+dist*dist);
         lighting+=vec3(1.,.545,.215)*falloff*upDown*(.072+.21*isNight)*max(.12,dot(n,normalize(toLight)));
-    }
-    if(id==37.&&wp.z> -3.8&&isNight<.5){
-        float k=sin(wp.x*6.1+wp.z*17.+sin(wp.x*14.+wp.z*4.))+sin(wp.x*24.+wp.z*31.+cos(wp.z*18.));
-        lighting+=vec3(.32,.236,.132)*pow(sat((k+.1)*.54),3.)*exp(-abs(wp.z+1.25)*.78);
     }
     if(artGain>0.)lighting=mix(lighting,vec3(.83,.809,.794)*mix(1.,.14,isNight),mix(.38,.68,isNight));
     if(id>=66.&&outdoor<.5&&isNight<.5)lighting+=vec3(.065,.056,.046)*(.15+.85*access);

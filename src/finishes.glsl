@@ -7,6 +7,7 @@ vec3 perturb(vec3 n,vec3 dx,vec3 dy,float height){
     return normalize(n-slope*sign(det)/(abs(det)+.000000025));
 }
 
+uniform float hatScale;
 void upholstery(inout vec3 albedo,inout vec3 n,vec3 dx,vec3 dy){
     vec2 p=vec2(wp.x+.67*wp.z,wp.y+.77*wp.z);
     float scale=max(length(dx),length(dy));
@@ -20,6 +21,22 @@ void upholstery(inout vec3 albedo,inout vec3 n,vec3 dx,vec3 dy){
     if(wp.x< -1.815 && wp.x> -4.21 && wp.z> -1.15 && wp.y<1.02){
         // Two close rows of piping follow the three separate seat pads.
         float x=mod(wp.x+3.0108144+.33528,.67056)-.33528;
+        // Soft contact from the hat around the rounded cushion. Its pile
+        // and the hanging tip extend beyond the screen-space shadow.
+        if((id==76.||id==73.) && abs(wp.x+2.95)<.4 && wp.y>.63){
+            vec2 r=vec2(-wp.z-.473,wp.y-.957);
+            float arc=.075*atan(max(.0,r.x),max(.0001,r.y));
+            float t=min(arc,.097)+min(.0,r.x)+max(.0,.970-wp.y)*1.04;
+            vec2 bend=vec2(0.,.0485);
+            vec2 q=bend+(vec2(-wp.x-2.95,t)-bend)/hatScale;
+            vec2 p=q-vec2(-.118,.044),dir=vec2(.659,-.752);
+            float brim=length(p-dir*clamp(dot(p,dir),-.153,.153))-.06;
+            float pom=length(q-vec2(.18,.273))-.042;
+            float fold=max(max(-dot(p,vec2(.752,.659)),p.x-.29),
+                           max(p.y-.146-.154*p.x,1.65*p.x-.30-p.y));
+            float dist=min(fold,min(brim,pom));
+            albedo*=.42+.27*smoothstep(-.018,.026,dist)+.31*smoothstep(-.01,.078,dist);
+        }
         if(id==88. && wp.y<.5 && wp.z<-.59){
             float dist=abs(abs(wp.y-.4002)-.063+.0017*sin(28.*wp.x));
             float rim=smoothstep(.18,.8,abs(n.z)+abs(n.x));

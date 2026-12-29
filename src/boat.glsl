@@ -1,5 +1,9 @@
 uniform sampler2D horizon;
 uniform sampler2D needleDetail;
+uniform float elevatorHeight;
+#ifdef NEW_YEAR
+uniform float seconds;
+#endif
 uniform sampler2D parkDetail;
 uniform sampler2D auroraDetail;
 uniform float isNight;
@@ -14,19 +18,20 @@ varying vec3 wp;
 const float PI=3.14159265;
 const float lakeY=-.5212;
 float sat(float v){return clamp(v,0.,1.);}
-float sunlightAt(vec3 p,vec3 normal){
-    vec3 q=(sunVP*vec4(p+normal*.009,1.)).xyz*.5+.5;
+float shadowAt(highp sampler2DShadow map,mat4 vp,vec3 p,vec3 normal){
+    vec3 q=(vp*vec4(p+normal*.009,1.)).xyz*.5+.5;
     float edge=max(abs(q.x-.5),abs(q.y-.5));
     if(edge>.499)return 1.;
     float sum=0.;
     q.z-=.00026;
     vec2 tap=vec2(.00032,.00019);
     for(int k=0;k<4;k++){
-        sum+=texture(sunDepth,q+vec3(tap,0.));
+        sum+=texture(map,q+vec3(tap,0.));
         tap=vec2(-tap.y,tap.x);
     }
     return mix(.25*sum,1.,smoothstep(.405,.496,edge));
 }
+float sunlightAt(vec3 p,vec3 normal){return shadowAt(sunDepth,sunVP,p,normal);}
 float hash(vec2 p){
     vec3 p3=fract(vec3(p.xyx)*.1031);
     p3+=dot(p3,p3.yzx+33.33);
@@ -60,6 +65,13 @@ vec3 skylineSample(vec2 st,vec3 d,float elevation,vec2 horizontal,vec2 offset,fl
     dx.x-=floor(dx.x+.5);
     dy.x-=floor(dy.x+.5);
     vec3 base=textureGrad(horizon,st,dx,dy).rgb;
+    #ifdef NEW_YEAR
+    // Grade the haze before adding the separate fine steelwork.
+    float altitude=2501.22*d.y/max(.01,length(d.xz));
+    vec3 haze=mix(vec3(.075,.104,.18),vec3(.012,.022,.056),smoothstep(35.,380.,altitude));
+    base*=mix(vec3(1.),vec3(.61,.76,.99),smoothstep(18.,81.,altitude));
+    base=mix(base,haze,smoothstep(69.,208.,altitude));
+    #endif
     // Keep the central machinery and trusses at 8x resolution, with the
     // surrounding neighborhood at 2x horizontally. Both day/night pairs
     // include the shore seen through the structures and the first ripples.
@@ -81,24 +93,57 @@ vec3 skylineSample(vec2 st,vec3 d,float elevation,vec2 horizontal,vec2 offset,fl
     float run=sqrt(max(1.,range*range-dot(across,across)))-forward;
     vec2 site=offset+horizontal*run;
     float a=atan(site.x,-site.y);
-    float el=atan(elevation*length(d.xz)+run*d.y,range*length(d.xz));
+    float slope=(elevation+run*d.y/max(.0001,length(d.xz)))/range;
+    float el=atan(slope);
     vec2 xy=vec2(a,-el)*(16384./(2.*PI))+vec2(-5616.,240.);
     if(abs(xy.x)>31.||abs(xy.y-112.)>111.)return base;
 
-    // Three packed tiles from tools/lake/needle.hpp. Filter premultiplied
+    // Four packed tiles from tools/lake/needle.hpp. Filter premultiplied
     // light and coverage together so narrow beams survive at deck distance.
-    vec2 scale=1./vec2(192.,224.);
-    vec2 uv=xy*scale+vec2(1./6.,0.);
+    vec2 scale=1./vec2(256.,224.);
+    vec2 uv=xy*scale+vec2(.125,0.);
     dx*=pixels*scale;dy*=pixels*scale;
-    float footprint=max(length(dx),length(dy));
+    // Preserve the distance fade used by the original three-tile atlas.
+    vec2 fadeScale=vec2(4./3.,1.);
+    float footprint=max(length(dx*fadeScale),length(dy*fadeScale));
     if(footprint>.14)return base;
-    vec3 steel=textureGrad(needleDetail,uv+vec2(isNight/3.,0.),dx,dy).rgb;
-    float coverage=textureGrad(needleDetail,uv+vec2(2./3.,0.),dx,dy).r;
+    vec3 steel=textureGrad(needleDetail,uv+vec2(isNight*.25,0.),dx,dy).rgb;
+    float coverage=textureGrad(needleDetail,uv+vec2(.5,0.),dx,dy).r;
+
+    // The north cab runs about four metres nearer than the stair core.
+    // Project its height in metres into the same angular space as the tower.
+    if(abs(xy.x-2.)<6.){
+        float z=(range-4.)*slope-35.4-elevatorHeight;
+        float aa=clamp(112.*(abs(dx.y)+abs(dy.y)),.08,2.);
+        if(abs(z)<2.1+aa){
+            vec3 track=textureGrad(needleDetail,uv+vec2(.75,0.),dx,dy).rgb;
+            float car=1.-smoothstep(2.1-aa,2.1+aa,abs(z));
+            float glass=1.-smoothstep(.88-aa,.88+aa,abs(z-.12));
+            float cap=smoothstep(1.80-aa,1.80+aa,z);
+            float skirt=smoothstep(-1.83-aa,-1.83+aa,z);
+            vec3 body=mix(vec3(.99,.64,.10),vec3(.75,.36,.055),isNight);
+            vec3 pane=mix(vec3(.11,.18,.23)+.10*z,vec3(1.,.91,.64),isNight);
+            vec3 paint=mix(body*(.97+.04*z),vec3(1.,.86,.56),cap);
+            paint=mix(vec3(.16,.17,.19),paint,skirt);
+            vec3 cab=(track.r+.66*track.g)*mix(paint,pane,glass)
+                    +track.b*mix(paint,vec3(.23,.18,.13),glass);
+            float opacity=car*dot(track,vec3(1.));
+            steel=steel*(1.-opacity)+car*cab;
+            coverage+=(1.-coverage)*opacity;
+        }
+    }
+    #ifdef NEW_YEAR
+    // Coloured floods on the legs and gallery. Preserve the red beacon.
+    float h=slope*range;
+    float wash=.5+.5*sin(seconds*1.24+h*.041);
+    vec3 lamps=mix(vec3(.43,.62,1.14),vec3(.84,.39,1.1),wash);
+    steel*=mix(lamps,vec3(1.),smoothstep(209.,217.,h));
+    #endif
     float block=0.;
     if(shore.y>0.){
         bool wide=abs(shore.x)>90.;
         vec2 ratio=vec2(wide?1./12.:1./3.,1.);
-        vec2 occ=shore*scale*ratio+vec2(5./6.,0.);
+        vec2 occ=shore*scale*ratio+vec2(.625,0.);
         occ.y=clamp(occ.y,.01,.99);
         vec2 masks=textureGrad(needleDetail,occ,dx*ratio,dy*ratio).gb;
         block=shore.y>224.?1.:(wide?masks.y:masks.x);

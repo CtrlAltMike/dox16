@@ -6,7 +6,7 @@ constexpr vec site={-1394.f,-2073.55f,35.4f};
 constexpr rgb ivory={222,217,202}, shadow={81,88,96}, soot={33,41,53};
 constexpr rgb tungsten={255,193,102}, flood={253,233,204};
 constexpr int left=5584, low=16, width=64, height=224, samples=12, detailScale=samples/2;
-Surface detail(width*detailScale*3,height*detailScale);
+Surface detail(width*detailScale*4,height*detailScale);
 vec at(float feet){return site+up*(ft*feet);}
 vec radial(float a){return {cosf(a),sinf(a),0};}
 vec tangent(vec v){return {-v.y,v.x,0};}
@@ -110,14 +110,6 @@ void frame(){
             vec a=at(j)-n*3.07f;
             beam(a-s*1.1f,a+s*1.1f,.114f,lit(shadow,shadow*.25f));
         }
-        if(i==2){
-            vec a=at(395)-n*3.29f;
-            for(int j=0;j<3;j++){
-                vec p=a+up*(j*1.31f);
-                solid(p-s*1.14f,p+s*1.14f,p+s*1.14f+up*1.31f,p-s*1.14f+up*1.31f,
-                      j==1?lit(soot,tungsten):lit(vec{189,118,45},tungsten*.57f));
-            }
-        }
         // Each pair is fabricated from steel flanges. The stance is 102'
         // across at the ground, pinches in at 373' and forks above 410'.
         auto leg=[&](float h,float sign){
@@ -158,9 +150,29 @@ void frame(){
     shell(103,112,37,37,soot,tungsten*.43f,40);
     shell(112,117,38,24,ivory,shadow);
 }
+// Sweep the lake-facing cab up the north guides. Test the swept faces
+// against the existing depth buffer so the legs and decks hide the car.
+// R = front panes, G = side panes, B = corner posts and mullions.
+void elevatorTrack(Raster& raster){
+    for(auto& p:raster.pixels)p.colour=vec{};
+    target=&raster;
+    auto strip=[](float x,float y,float x1,float y1,vec mask){
+        vec a={x,y,0},b={x1,y1,0};
+        solid(at(0)+a,at(0)+b,at(520)+b,at(520)+a,mask);
+    };
+    const vec front={1,0,0},side={0,1,0},trim={0,0,1};
+    strip(-1.27f,4.33f,-1.08f,4.58f,trim);
+    strip(-1.08f,4.58f,-.05f,4.58f,front);
+    strip(-.05f,4.58f,.05f,4.58f,trim);
+    strip(.05f,4.58f,1.08f,4.58f,front);
+    strip(1.08f,4.58f,1.27f,4.33f,trim);
+    strip(1.27f,4.33f,1.27f,3.16f,side);
+    strip(1.27f,3.16f,1.27f,3.03f,trim);
+    target=&panorama;
+}
 // Keep the tower separate from the much nearer Westlake shore. The shader
 // shifts those two layers by different amounts when the viewer walks.
-// Atlas thirds are premultiplied day, premultiplied night, and coverage.
+// Atlas quarters are premultiplied day, night, coverage and elevator track.
 // In the coverage tile R is steel, G and B are nearer buildings in the
 // skyline (local detail and a wider angle for the aerial orbit).
 void render(){
@@ -191,7 +203,16 @@ void render(){
         float wide=0;
         for(int k=0;k<4;k++)wide+=.25f*blocked((x-w/2)*4+k);
         vec mask={coverage,float(blocked(x-w/2)),wide};
-        detail.storage[(h-y-1)*3*w+2*w+x]=pixel(255.f*mask);
+        detail.storage[(h-y-1)*detail.w+2*w+x]=pixel(255.f*mask);
+    }
+    if(!afterDark){
+        elevatorTrack(raster);
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            vec mask={};
+            for(int u:{0,1})for(int v:{0,1})
+                mask+=raster.pixels[(y*2+v)*raster.w+x*2+u].colour*.25f;
+            detail.storage[(h-y-1)*detail.w+3*w+x]=pixel(255.f*mask);
+        }
     }
     // Soft bloom is additive. Keep it out of the opacity mask so that it
     // brightens the sky rather than filling in the gaps between the steel.
@@ -214,6 +235,6 @@ void render(){
         for(int i=0;i<w*h;i++)colors[i]+=glow[i]*.47f;
     }
     for(int y=0;y<h;y++)for(int x=0;x<w;x++)
-        detail.storage[(h-y-1)*3*w+offset+x]=pixel(colors[y*w+x]);
+        detail.storage[(h-y-1)*detail.w+offset+x]=pixel(colors[y*w+x]);
 }
 }

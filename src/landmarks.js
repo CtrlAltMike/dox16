@@ -4,9 +4,23 @@ import * as T from 'three';
 // shader places the tower beyond the scene's far plane, so a mesh raycast
 // would miss it. Project its visible shaft and saucer in screen pixels.
 const landmark=height=>new T.Vector3(2088.25-4.17,height-.5212,1376.70-4.46);
+export {landmark as needleSite};
+export const showDeck=new T.Vector3(-5.55,1.45,.28);
 const lower=landmark(70),tip=landmark(220),deck=landmark(192);
 const shaft=new T.Line3(),center=new T.Vector3(),point=new T.Vector3(),nearest=new T.Vector3();
 const pixel=new Uint8Array(4);
+
+// Metres above the Needle's base. A 41-second ride to 520 ft, with
+// five seconds of acceleration and braking and a stop at each landing.
+export function elevatorHeight(seconds){
+   const ride=41,ramp=5,stop=4,half=ride+stop;
+   const phase=seconds%(2*half);
+   const t=phase<half?Math.min(ride,phase):Math.max(0,ride-(phase-half));
+   const speed=520*.3048/(ride-ramp);
+   if(t<ramp)return speed*t*t/(2*ramp);
+   if(t>ride-ramp)return speed*(ride-ramp-(ride-t)**2/(2*ramp));
+   return speed*(t-ramp/2);
+}
 
 // Keep the landmark just inside the right edge of the two downtown
 // presets on narrow screens. Leave the lens and subsequent pans alone.
@@ -132,7 +146,9 @@ export function landmarkLens(camera,name){
    const bridge=name==='Aurora Bridge';
    const fov=bridge?Math.min(Math.max(4.55,9.85/camera.aspect),initial*.51):
              park?Math.min(Math.max(4.35,4.55/camera.aspect),initial*.64):Math.min(6.4,initial*.48);
-   const height=T.MathUtils.lerp(192,145,T.MathUtils.smoothstep(fov,2.8,6.4));
+   // Keep the visible elevator run above the bottom of the close-up.
+   const height=Math.min(69+2501.22*Math.tan(T.MathUtils.degToRad(fov/2)),
+      T.MathUtils.lerp(192,145,T.MathUtils.smoothstep(fov,2.8,6.4)));
    const look=new T.Matrix4().lookAt(camera.position,bridge?bridgeCenter:park?parkCenter:landmark(height),camera.up);
    const end=new T.Quaternion().setFromRotationMatrix(look);
    const initialZoom=Math.tan(T.MathUtils.degToRad(fov/2))/Math.tan(T.MathUtils.degToRad(initial/2));

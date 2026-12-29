@@ -190,6 +190,59 @@ button{padding:11px 8px}
  #transport #pause{min-width:65px}
 }
 @media(max-height:475px){#guide{bottom:9px}#navigation header{top:6px}#navigation header button{padding:7px;font-size:11px}}
+#newYear{background:#192a46;color:#fff8df;display:flex;align-items:center;justify-content:center;gap:7px}
+#newYear svg{width:17px;height:17px;color:#ffcf7c}
+#newYear:hover{background:#29456c}
+#tools:not(.expanded) #newYear:not(.featured){display:none}
+@media(max-width:690px){
+ #dockWelcome{flex-direction:column;gap:8px;padding:8px}
+ #invitation{text-align:center}
+ #dockActions button{padding:11px 9px;font-size:12px}
+}
+@media(max-width:385px){
+ #dockActions{gap:3px}
+ #dockActions button{padding:10px 6px}
+ #newYear svg{display:none}
+}
+@media(max-width:440px){
+ #tools:not(.expanded):has(#newYear.featured) #exterior{display:none}
+}
+.celebrating #navigation,.celebrating #veil,.celebrating #photo,.celebrating #pickup{display:none}
+#midnight{position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;max-width:none;height:100dvh;max-height:none;background:transparent;color:white;overflow:hidden}
+#midnight::backdrop{background:transparent}
+#showTools{display:flex;align-items:flex-start;justify-content:space-between;padding:clamp(14px,3vw,32px);padding-top:max(18px,env(safe-area-inset-top));text-shadow:0 2px 9px #04101d}
+#showClock{font-variant-numeric:tabular-nums}
+#showDate{font-size:11px;letter-spacing:.17em;text-transform:uppercase;color:#ffda94;font-weight:600}
+#showTime{font-size:clamp(24px,3.3vw,36px);letter-spacing:.025em;font-weight:300}
+#meridiem{font-size:12px;letter-spacing:.06em}
+#showButtons{display:flex;gap:4px;align-items:center;background:#0e192c99;border-radius:24px;padding:3px;border:1px solid #d6e7ff40}
+#showButtons button{border-radius:20px;min-height:38px;color:#fff}
+#showButtons button:hover{background:#ffffff1c}
+#showButtons #endYear{color:#111c30;background:#fff5dc}
+#showButtons button:focus-visible{outline:2px solid #ffcf7c;outline-offset:1px}
+#showButtons{position:relative}
+#yearSound:not([hidden]){display:flex;align-items:center;justify-content:center;gap:7px;color:#ffda94}
+#yearSound.audible{color:white}
+#yearSound.audible .silent,#yearSound:not(.audible) .waves{display:none}
+#yearLens{min-width:86px}
+@media(max-width:560px){
+ #showButtons #yearSound{position:absolute;right:0;top:calc(100% + 8px);background:#0e192ccc;border:1px solid #d6e7ff40;padding-inline:14px}
+}
+@media(max-width:490px){
+ #showTools{padding-inline:10px;gap:4px;flex-wrap:wrap}
+ #showButtons{gap:1px}
+ #showButtons button{font-size:12px;padding:9px 8px}
+ #yearLens{min-width:72px}
+ #showTime{font-size:21px}
+ #showDate{font-size:10px}
+ #meridiem{font-size:10px}
+}
+@media(max-width:355px){
+ #showButtons button{padding-inline:6px}
+ #yearLens{min-width:66px}
+}
+#greeting{position:absolute;width:100%;bottom:0;padding:4vh 0 max(4vh,env(safe-area-inset-bottom));text-align:center;color:#fff3d5;font:italic clamp(27px,4vw,48px) Georgia,serif;text-shadow:0 2px 14px #000,0 0 25px #ffac4850}
+#greeting:not(:empty){background:linear-gradient(transparent,#060b177d)}
 </style>
 <style>#pickup{position:fixed;z-index:1;color:#fffaf1;border:1px solid #ffffff77;background:#123947ed;box-shadow:0 2px 14px #0f181e55;border-radius:30px;transform:translate(-50%,-100%);padding:9px 14px;font-size:13px;letter-spacing:.01em}
 #pickup:hover,#pickup:focus-visible{background:#1e5566}
@@ -209,6 +262,17 @@ button{padding:11px 8px}
 #spin{min-width:101px}#spin[aria-pressed=true]{color:#143e4a;background:transparent}#spin[aria-pressed=true]:hover{background:#e6edee}
 #return{color:white;background:#143e4a}
 #return:hover{background:#245566}
+#inscription[aria-pressed=true]{background:#d9e7e6;color:#143e4a}
+#inspect.reading #caption{visibility:hidden}
+@media(max-width:465px){
+ #inspect.wide #objectActions{padding:4px;gap:1px}
+ #inspect.wide #objectActions button{padding:11px 7px;font-size:13px;white-space:nowrap}
+ #inspect.wide #spin{min-width:83px}
+}
+@media(max-width:330px){
+ #inspect.wide #objectActions button{padding:11px 5px;font-size:12px}
+ #inspect.wide #spin{min-width:74px}
+}
 #turn{position:absolute;inset:0;cursor:grab;touch-action:none}
 #turn:active{cursor:grabbing}
 #inspect button:focus-visible,#pickup:focus-visible{outline:2px solid #b67d44}
@@ -222,8 +286,8 @@ button{padding:11px 8px}
 #forward:hover{background:#e6edee}
 @media(max-width:410px){#objectActions{padding:4px}#objectActions button{font-size:13px;padding:10px}#spin{min-width:90px}}
 @media(max-width:315px){#objectActions button{font-size:12px;padding:8px}#spin{min-width:75px}}
-#playPiano,#leavePiano{color:#fff;background:#143e4a}
-#playPiano:hover,#leavePiano:hover{background:#215768}
+#ringBell,#playPiano,#leavePiano{color:#fff;background:#143e4a}
+#ringBell:hover,#playPiano:hover,#leavePiano:hover{background:#215768}
 .playing #navigation{display:none}
 #instrument{position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;padding:0;border:0;margin:0;color:#17323e;background:transparent;overflow:hidden;user-select:none;-webkit-user-select:none}
 #instrument::backdrop{background:transparent}
@@ -346,6 +410,29 @@ button{padding:11px 8px}
 }
 @media(prefers-reduced-motion:reduce){.mounted{transition:none}}
 </style>
+<style>
+.writing #navigation,.writing #pickup{display:none}
+#note{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100dvh;max-width:none;max-height:none;background:transparent;overflow:hidden;color:#17323e}
+#note::backdrop{background:transparent}
+#noteActions{position:absolute;bottom:max(3vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);gap:4px;margin:0}
+#noteActions button{min-height:42px}
+#noteActions button:focus-visible{outline:2px solid #c58f54;outline-offset:0}
+#writeAgain:disabled{opacity:.45;cursor:default;background:transparent}
+#putNoteBack{background:#143e4a;color:white}
+#putNoteBack:hover{background:#215768}
+#noteText{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#tools:not(.expanded)>#pickPen:not(.featured){display:none}
+@media(max-width:460px){
+ #tools:not(.expanded)>#pickPen.featured~#exterior{display:none}
+}
+@media(max-width:355px){
+ #tools:not(.expanded)>#pickPen.featured~#front{display:none}
+}
+@media(max-height:460px){
+ #noteActions{bottom:6px;padding:3px}
+ #noteActions button{min-height:36px;padding:7px 12px}
+}
+</style>
 </head>
 <body>
 <canvas id="scene" aria-label="Dox #16 3D houseboat"></canvas>
@@ -354,7 +441,7 @@ button{padding:11px 8px}
 <main id="navigation" hidden>
 <header>
 <div class="panel"><h1>Dox #16</h1><small>Family home · Lake Union</small></div>
-<div id="tools" class="actions"><button id="browseStamps" hidden aria-haspopup="dialog">Stamp albums</button><button id="playPiano" hidden>Play piano</button><button id="zoomOut" hidden>Zoom out</button><button id="tour">▶ &nbsp;Home tour</button><button hidden id="portrait">Tree portrait</button><button id="tree">Christmas tree</button><button id="kitchen">Kitchen</button><button id="hall" hidden>Walk the hall</button><button id="upstairs">Upstairs</button><button id="family">Family room</button><button id="front">Front door</button><button id="door" hidden>Open door</button><button id="walk">Walk Inside</button><button id="exterior">Outside</button><button id="time">Night</button><button id="reset">Reset view</button><button id="study" hidden>AI-enhanced view</button><button id="mode" aria-pressed="false">Rendered views</button><button id="more" aria-controls="tools" aria-expanded="false">More</button></div>
+<div id="tools" class="actions"><button id="browseStamps" hidden aria-haspopup="dialog">Stamp albums</button><button id="pickPen" hidden aria-haspopup="dialog">Pick up pen</button><button id="ringBell" hidden>Ring bell</button><button id="playPiano" hidden>Play piano</button><button id="zoomOut" hidden>Zoom out</button><button id="tour">▶ &nbsp;Home tour</button><button hidden id="portrait">Tree portrait</button><button id="tree">Christmas tree</button><button id="kitchen">Kitchen</button><button id="hall" hidden>Walk the hall</button><button id="upstairs">Upstairs</button><button id="family">Family room</button><button id="front">Front door</button><button id="door" hidden>Open door</button><button id="walk">Walk Inside</button><button id="exterior">Outside</button><button id="newYear" hidden aria-haspopup="dialog" aria-controls="midnight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><path d="M11 2v5m0 7v2m0 3v3M1 11h5m10 0h5M4 4l3 3m8 8 3 3M4 18l3-3m8-8 3-3M11 10v2m-1-1h2M20 1v2m-1-1h2"/></svg>New Year’s Eve</button><button id="time">Night</button><button id="reset">Reset view</button><button id="study" hidden>AI-enhanced view</button><button id="mode" aria-pressed="false">Rendered views</button><button id="more" aria-controls="tools" aria-expanded="false">More</button></div>
 </header>
 <footer>
 <div class="pill"><button id="prior" aria-label="Previous view">‹</button><select aria-label="View" id="view"></select><button id="next" aria-label="Next view">›</button></div>
@@ -377,6 +464,29 @@ button{padding:11px 8px}
   <div id="duration"></div>
 </section>
 <div id="pad" hidden class="actions"><button data-move="up" aria-label="Forward">↑</button><button data-move="left" aria-label="Left">←</button><button data-move="down" aria-label="Backward">↓</button><button data-move="right" aria-label="Right">→</button></div><div id="error" hidden>3D is unavailable in this browser. You can still browse the rendered views. Open the tour in a current version of Safari or Chrome with WebGL enabled for the walkthrough.</div></main><button id="pickup" data-place="above" hidden aria-haspopup="dialog">Pick up Buddha</button>
+<dialog id="midnight" aria-label="New Year’s Eve at the Space Needle">
+  <div id="showTools">
+    <div id="showClock" role="timer"><span id="showDate">December 31</span><div><span id="showTime">11:59:45</span> <span id="meridiem">PM</span></div></div>
+    <div id="showButtons">
+      <button id="yearSound" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path class="waves" d="M15.5 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+          <path class="silent" d="m16 9 6 6m0-6-6 6"/>
+        </svg><span>Enable sound</span>
+      </button>
+      <button id="yearLens">Close-up</button><button id="replayYear">Replay</button><button id="endYear" autofocus>Done</button>
+    </div>
+  </div>
+  <div id="greeting" role="status"></div>
+</dialog>
+<dialog id="note" aria-label="Handwritten note" aria-describedby="noteText">
+  <span id="noteText" role="status"></span>
+  <div class="pill" id="noteActions">
+    <button id="writeAgain">Write again</button>
+    <button id="putNoteBack">Put back</button>
+  </div>
+</dialog>
 <dialog id="albumReader" aria-label="Stamp albums" aria-describedby="albumHelp">
   <div class="albumTools pill">
     <select id="volume" aria-label="Choose a stamp album"></select>
@@ -425,12 +535,15 @@ button{padding:11px 8px}
   </div>
   <div class="pill" id="objectActions">
     <button id="forward" aria-label="Face front">Front</button>
+    <button id="overhead" hidden>Top</button>
+    <button id="underside" hidden>Base</button>
+    <button id="inscription" hidden aria-pressed="false">Inscription</button>
     <button id="spin">Pause spin</button>
     <button id="return">Put back</button>
   </div>
 </dialog>
 
 <script src="scene.js"></script>
-<script src="tour.js?v=d71bf3edb562"></script>
+<script src="tour.js?v=c9e2fb95a785"></script>
 </body>
 </html>
