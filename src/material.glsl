@@ -393,6 +393,19 @@ void main(){
         return;
     }
     vec3 display=grade(col);
+    // A continuous reflection across neighbouring window banks, broken up
+    // by blinds, reveals and the different depths of the rooms behind them.
+    if((id==117.||id==126.||id==132.)&&abs(n.y)<.16&&distance(wp.xz,vec2(-4.2,-4.5))>8.){
+        float along=abs(n.x)>.6?wp.z:wp.x;
+        vec2 bay=vec2(along/1.69,(wp.y-.26)/2.69);
+        float key=hash(floor(bay)+floor(wp.x+wp.z-along));
+        float curtain=smoothstep(.33,.48,abs(fract(bay.x)-.5))*step(.63,key);
+        float blind=step(key,.31)*smoothstep(.5+key,.53+key,fract(bay.y));
+        vec3 room=mix(vec3(.04,.06,.072),vec3(.58,.544,.457),max(curtain,blind));
+        vec3 view=mix(room,env*vec3(.65,.78,.827),.34+.42*fr+.14*key);
+        vec3 lit=env*.28+vec3(.66,.442,.206)*step(.58,key)*(.51+.37*blind+.25*curtain);
+        display=mix(display,mix(view,lit,isNight),.69);
+    }
     if(id==63.&&plan.x< -3.25){
         float fleck=hash(floor(wp.xz*427.))-.5;
         vec3 runner=vec3(.196,.205,.215)*(.96+.148*fleck+.058*sin(wp.z*640.));

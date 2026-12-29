@@ -2,11 +2,14 @@ import {resource} from './resources.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {welcome} from './welcome.js';
+import {frameNeedle,needleHit,needleLens} from './needle.js';
 import common from './boat.glsl';
 import reflections from './reflection.glsl';
 import {rooms} from './rooms.js';
 import {contacts} from './contacts.js';
 import {canopy} from './canopy.js';
+import {hillside,regrade} from './eastlake.js';
+import {unionHarbor,retainCourtyard} from './harbor.js';
 import {plantings,oldPlant} from './plantings.js';
 import {galley} from './galley.js';
 import {sunMap} from './sun.js';
@@ -18,18 +21,27 @@ const $=id=>document.getElementById(id), canvas=$('scene'), select=$('view');
 const status=$('status');
 const [frames,studies,images]=window.library;
 const compact=window.compact;
+// A longer lens from the same spot on the deck, looking southwest.
+// Keep the normal wide framing of Deck to downtown and the guided walk.
+compact.cams['Space Needle']=[
+ compact.cams['Deck to downtown'][0],
+ new T.Quaternion().setFromEuler(new T.Euler(.046,-2.15,0,'YXZ')).toArray(),
+ T.MathUtils.degToRad(8.5)
+];
+frames['Space Needle']=window.needleView||'assets/views/space-needle.jpg';
 studies['Kitchen passage']=studies.Kitchen;
 studies['Boat at the window']=studies.Kitchen;
 studies['Deck tree']=studies['Christmas tree'];
 studies.Upstairs=studies['Bedroom windows'];
 studies['Picture window']=studies.Kitchen;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.025,800),mirror=new T.PerspectiveCamera();
-const spots=['Family room','Piano','Window sofa','Living room','Lake windows','Entry hall','Front door','Buddha','Moorage','Dock connections','Fairview dock','Dock approach','Waterline','Lakefront','Dining room','Kitchen','Kitchen passage','Galley','Picture window','Boat at the window','Marina','Union Harbor','Christmas tree','Deck tree','Downstairs hall','Main bath','Office','Landing bookcase','Stair landing','Upstairs','Primary bedroom','Bedroom windows','Bedroom closet','Office bedroom','Living room overlook','iMac desk','Upper bath','Shower','Terrace','Deck to downtown','Tender','Tender bow','North elevation','West elevation','Bird’s-eye','Lake Union at night','Downtown at night'];
+const spots=['Family room','Piano','Window sofa','Living room','Lake windows','Entry hall','Front door','Buddha','Moorage','Dock connections','Fairview dock','Dock approach','Waterline','Lakefront','Dining room','Kitchen','Kitchen passage','Galley','Picture window','Boat at the window','Marina','Union Harbor','Christmas tree','Deck tree','Downstairs hall','Main bath','Office','Landing bookcase','Stair landing','Upstairs','Primary bedroom','Bedroom windows','Bedroom closet','Office bedroom','Living room overlook','iMac desk','Upper bath','Shower','Terrace','Deck to downtown','Space Needle','Tender','Tender bow','North elevation','West elevation','Bird’s-eye','Lake Union at night','Downtown at night'];
 const orbits=['Union Harbor','Tender','Tender bow','Moorage','Waterline','Lakefront','West elevation','North elevation','Bird’s-eye','Lake Union at night'];
 const mid=new T.Vector3(-4.2,2.11,-4.1),lakeY=-.5212;
 let bathRT,front,rt,renderer,orbitCtrl,ready=false,mode='3d',active='Family room',layer='full',orbit=true,night=false,study=false,sky,water,drag,needFrame=true,dragging=false,failed=false,lastInput=0,staticTime=0,nightOverride=null;
 let portrait=false,carving=null,moorageTall=false,contactPass;
 let doorOpen=false,journey=null,pressedAt=null;
+let previousView=null,zoomFrame=null;
 const hingeAngle={value:0};
 const isEntrance=()=>active==='Front door';
 
@@ -39,16 +51,22 @@ const viewLabel=name=>name==='Office'?'Downstairs bedroom':name==='Main bath'?'D
 const initialView=()=>!location.hash||location.hash==='#home-tour'?'Dock approach':['#small-bedroom','#downstairs-bedroom'].includes(location.hash)?'Office':location.hash==='#hall-walk'?'Kitchen passage':location.hash==='#dressing-room'?'Office bedroom':location.hash==='#upper-deck'?'Terrace':spots.find(name=>location.hash==='#'+name.toLowerCase().replaceAll(' ','-').replace('’',''))||'Family room';
 let textures={},meshes=[],keys=new Set();
 const env={blueHour:{value:0},
+ needleDetail:{value:null},
  sunDepth:{value:null},sunVP:{value:null},
  rooms:{value:null},bounds:{value:new Float32Array(rooms.flat(2))},
  hingeAngle,eyePos:{value:camera.position},bathTex:{value:null},bathPlane:{value:new T.Vector2()},bathVP:{value:new T.Matrix4()},horizon:{value:null},isNight:{value:0},cut:{value:0},secondary:{value:0},interior:{value:0},sun:{value:new T.Vector3(.26,.63,.84).normalize()},
  illumination:{value:null},ripples:{value:null},buildings:{value:null},reflections:{value:null},mirrorVP:{value:new T.Matrix4()},timer:{value:0}
 };
 const loadTexture=async (name,data)=>{
+ if(['day','night','needle'].includes(name)&&data.startsWith('assets/'))data+='?v=needle2';
  const texture=await new T.TextureLoader().loadAsync(data);
  texture.flipY=false;
  texture.wrapS=texture.wrapT=T.RepeatWrapping;
- if(name==='lights'||name==='rooms'){
+ if(name==='needle'){
+  texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;
+  texture.anisotropy=4;
+  env.needleDetail.value=texture;
+ }else if(name==='lights'||name==='rooms'){
   texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;
   texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
  }else if(['day','night'].includes(name)){
@@ -215,9 +233,10 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  const crowns=canopy(env);
  let begin=0,first=0;
  for(const [group,name,mat,n,m] of compact.lists){
-   if(oldPlant(name,mat)||mat===60&&(name==='Kitchen | Sink & taps'||name.startsWith('Vanity | Basin and fittings'))){
+   if(name.startsWith('Eastlake | Hillside block')||oldPlant(name,mat)||mat===60&&(name==='Kitchen | Sink & taps'||name.startsWith('Vanity | Basin and fittings'))){
      begin+=n;first+=m;continue;
    }
+   if(group===19)regrade(name,ps,begin,n);
    if(group===20){
      // Seat the tender in the lake. Leave the cleats on the deck, lowering
      // the lines gradually from there to the eyes on the inflatable tubes.
@@ -240,6 +259,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
      g.setIndex(drain);
    }
    if(group===19)crowns.gather(name,mat,g);
+   if(name==='North shore | Waterfront apartments')retainCourtyard(g);
    let material=mats[mat];
    let kind=0;
    if(group===22){
@@ -262,6 +282,10 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  }
 
  const trees=crowns.finish();
+ const homes=hillside(env);
+ scene.add(homes);meshes.push(homes);
+ const apartments=unionHarbor(env);
+ scene.add(apartments);meshes.push(apartments);
  if(trees){scene.add(trees);meshes.push(trees);}
  for(const plant of plantings(env)){scene.add(plant);meshes.push(plant);}
  for(const fitting of galley(mats)){scene.add(fitting);meshes.push(fitting);}
@@ -486,6 +510,8 @@ function floor(value){
  orbitCtrl.update();resize();labels();
 }
 function focus(name){
+ previousView=zoomFrame=null;
+ canvas.style.cursor='';
  carving?.restore();
  stopTour();
  journey=null;doorOpen=false;hingeAngle.value=0;
@@ -514,6 +540,7 @@ function focus(name){
     orbitCtrl.update();
   }
   resize();
+  if(['Deck to downtown','Downtown at night'].includes(name))frameNeedle(camera);
  }
  labels();
 }
@@ -526,6 +553,7 @@ function expandTools(open){
 function labels(){
  expandTools(false);
  const gallery=mode==='gallery';
+ $('zoomOut').hidden=!previousView||gallery;
  const aerial=isMoorage(),dock=atDock();
  const panel=$('dockActions');
  document.body.classList.toggle('moorage',aerial);
@@ -574,9 +602,12 @@ function labels(){
  $('reset').hidden=gallery;
  $('pad').hidden=gallery||orbit;
  $('hint').textContent=journey?'Drag to look around and take over':isEntrance()&&!gallery?'Click the door to open or close · WASD to walk · Hold Shift to pan':gallery?(study?(wide?'Tap the panorama to enlarge':active==='Family room'?'Family photograph':'Reference photograph'):'Blender render'):(layer!=='full'?'Double-click a room to enter':orbit?'Drag to orbit · Scroll to zoom':'Drag to look · WASD or arrows to walk · Hold Shift to pan');
+ if(!gallery&&previousView)$('hint').textContent='Drag to pan · Click the Needle or press Esc to zoom out';
+ else if(!gallery&&['Deck to downtown','Downtown at night','Space Needle'].includes(active))
+    $('hint').textContent='Click the Space Needle to zoom in · Drag to look';
  if(gallery){
    $('photo').src=study?studies[active]:portrait?studies['Tree portrait']:frames[active];
-   $('photo').alt=(study?'Original photograph of ':'Blender render of ')+active;
+   $('photo').alt=(study?'Original photograph of ':active==='Space Needle'?'View from the deck of ':'Blender render of ')+active;
  }
 }
 function step(dir){focus(spots[(spots.indexOf(active)+dir+spots.length)%spots.length]);}
@@ -928,7 +959,32 @@ function doorHit(e){
  const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),4.4313348),new T.Vector3());
  return point&&point.x> -1.396&&point.x< -.573&&point.y>.018&&point.y<2.13;
 }
+function overNeedle(e){
+ return ready&&mode==='3d'&&layer==='full'&&!atDock()&&needleHit(e,camera,renderer,front);
+}
+function toggleNeedle(){
+ // Keep the viewer at the same window or deck, including at night.
+ keys.clear();canvas.style.cursor='';
+ if(previousView){
+   const {name,rotation,fov,zoom}=previousView;
+   active=name;orbit=orbits.includes(active);
+   camera.quaternion.copy(rotation);camera.fov=fov;camera.zoom=zoom;
+   camera.updateProjectionMatrix();
+   previousView=zoomFrame=null;
+ }else{
+   previousView={name:active,rotation:camera.quaternion.clone(),fov:camera.fov,zoom:camera.zoom};
+   active='Space Needle';orbit=false;
+   zoomFrame=needleLens(camera);
+   if(reduce.matches)finishZoom();
+ }
+ select.value=active;orbitCtrl.enabled=orbit;
+ labels();queue();
+}
+function finishZoom(){
+ if(zoomFrame){zoomFrame(Infinity);zoomFrame=null;queue();}
+}
 function hook(){
+ $('zoomOut').onclick=toggleNeedle;
  $('more').onclick=()=>expandTools(!$('tools').classList.contains('expanded'));
  canvas.addEventListener('pointerdown',()=>{if($('tools').classList.contains('expanded'))expandTools(false)});
  $('tree').onclick=()=>focus('Christmas tree');
@@ -964,6 +1020,7 @@ function hook(){
  window.addEventListener('hashchange',()=>{if(mode==='gallery'&&!failed)$('mode').click();routeFromURL();});
  $('reset').onclick=()=>layer!=='full'?floor(layer):focus(active);
  $('mode').onclick=()=>{
+    if(previousView)toggleNeedle();
     stopTour();portrait=false;mode=mode==='3d'?'gallery':'3d';study=false;
     if(orbitCtrl)orbitCtrl.enabled=orbit&&mode==='3d';
     journey=null;keys.clear();labels();queue();
@@ -986,16 +1043,19 @@ function hook(){
  });
  canvas.ondblclick=jumpToPlan;
  canvas.onpointerdown=e=>{
-   if(orbit||!e.isPrimary||e.button!==0)return;
+   if(!e.isPrimary||e.button!==0){pressedAt=null;return;}
+   finishZoom();
+   pressedAt=[e.clientX,e.clientY];
+   if(orbit)return;
    if(!atDock())stopTour();
    if(journey){journey=null;labels();}
-   pressedAt=[e.clientX,e.clientY];
    drag=pressedAt;canvas.setPointerCapture(e.pointerId);
  };
  canvas.onpointermove=e=>{
-    if(!e.isPrimary||orbit)return;
-    if(!drag){
-       canvas.style.cursor=carving?.hit(e)||(atDock()&&doorHit(e))?'pointer':'';
+    if(!e.isPrimary)return;
+    if(!drag&&!pressedAt){
+       canvas.style.cursor=carving?.hit(e)||(atDock()&&doorHit(e))?'pointer':
+          !e.buttons&&overNeedle(e)?(previousView?'zoom-out':'zoom-in'):'';
        return;
     }
     if(pressedAt){
@@ -1004,14 +1064,16 @@ function hook(){
        // A pan that loops back to the starting point is still a pan.
        pressedAt=null;canvas.style.cursor='';
     }
+    if(!drag||orbit)return;
     lookBy((drag[0]-e.clientX)*.0035,(drag[1]-e.clientY)*.0035);
     drag=[e.clientX,e.clientY];
  };
  canvas.onpointerup=e=>{
    if(!e.isPrimary)return;
-   if(drag&&pressedAt&&Math.hypot(pressedAt[0]-e.clientX,pressedAt[1]-e.clientY)<(e.pointerType==='touch'?10:5)){
+   if(pressedAt&&Math.hypot(pressedAt[0]-e.clientX,pressedAt[1]-e.clientY)<(e.pointerType==='touch'?10:5)){
       if(carving?.hit(e))carving.open();
       else if(atDock()){if(doorHit(e))enterHome();}
+      else if(overNeedle(e))toggleNeedle();
       else if((isEntrance()||active==='Dock approach'||active==='Entry hall'||active==='Buddha')&&doorHit(e))doorToggle();
    }
    drag=pressedAt=null;
@@ -1020,6 +1082,7 @@ function hook(){
  canvas.addEventListener('wheel',e=>{
     if(!atDock())stopTour();
     if(orbit)return;
+    finishZoom();
     camera.zoom=T.MathUtils.clamp(camera.zoom*Math.exp(-e.deltaY*.001),atDock()?.52:.72,3);
     camera.updateProjectionMatrix();queue();
  },{passive:true});
@@ -1029,6 +1092,7 @@ function hook(){
     shiftHeld=e.shiftKey;
     if(carving?.held||e.target===select||e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.key==='Escape'&&$('tools').classList.contains('expanded')){expandTools(false);$('more').focus();return}
+    if(e.key==='Escape'&&previousView)return toggleNeedle();
     if(tour){
       if(e.key==='Escape'){stopTour();return}
       if(atDock()){
@@ -1137,6 +1201,10 @@ const stairHeight=(x,z)=>{
 let level=0;
 let shiftHeld=false;
 function lookBy(yaw,pitch){
+ if(active==='Space Needle'){
+    const gain=.174*(camera.fov/8.5)/camera.zoom;
+    yaw*=gain;pitch*=gain;
+ }
  const r=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');
  r.y+=yaw;
  r.x=T.MathUtils.clamp(r.x+pitch,-1.47,1.47);
@@ -1149,7 +1217,7 @@ function walk(dt,panOnly=false){
  if(!x&&!y)return;
  // Read Shift every frame so a held direction switches without a new keypress.
  if(shiftHeld||panOnly){
-   const angle=1.25*dt/(Math.hypot(x,y)*Math.max(1,camera.zoom));
+   const angle=1.25*dt/(Math.hypot(x,y)*(active==='Space Needle'?1:Math.max(1,camera.zoom)));
    return lookBy(-x*angle,y*angle);
  }
  const forward=camera.getWorldDirection(new T.Vector3());forward.y=0;forward.normalize();
@@ -1180,11 +1248,14 @@ function tick(t){
     requestAnimationFrame(tick);return;
  }
  if(mode==='3d'){
-    if(atDock()){
+    if(zoomFrame){
+       if(!zoomFrame(t))zoomFrame=null;
+       queue();
+    }else if(atDock()){
        if(keys.size&&!document.hidden)walk(Math.min(.072,dt),true);
     }else if(tour){if(!tour.paused&&!document.hidden)tourFrame(Math.min(.19,Math.max(0,dt)));}
     else if(journey)enter(t);
-    else if(keys.size&&!orbit)walk(dt);
+    else if(keys.size&&!orbit)walk(dt,!!previousView);
     moveLeaf(dt);
  }
  if(needFrame&&mode==='3d'&&!document.hidden){
@@ -1209,7 +1280,7 @@ async function init(){
  renderer.debug.onShaderError=(gl,p,v,f)=>{throw new Error('GL shader: '+gl.getShaderInfoLog(v)+' '+gl.getShaderInfoLog(f))};
  canvas.addEventListener('webglcontextlost',()=>fallback(Error('WebGL context lost')));
  status.textContent='Loading wood, glass and water…';
- const tasks=Object.entries({...images,lights:compact.lights}).map(([i,url])=>loadTexture(i,url));
+ const tasks=Object.entries({...images,lights:compact.lights,needle:window.needleDetail||'assets/textures/needle.png'}).map(([i,url])=>loadTexture(i,url));
  if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms',window.roomAtlas||'assets/rooms.jpg?v=daylight'));
  const [data,swell,transfer,daylight]=await Promise.all([decode(),resource(window.swell),resource(window.transferMap||'assets/transfer.bin',true),
     resource(window.daylightMap||'assets/daylight.bin',true),...tasks,loadTexture('panorama',studies.Kitchen)]);

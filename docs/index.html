@@ -139,8 +139,8 @@ button{padding:11px 8px}
  #dockActions button{padding:9px 12px;font-size:13px;min-height:39px}
 }
 @media(max-height:500px) and (max-width:470px){#invitation{display:none}}
-#tour,#pause{background:#143e4a;color:#fff}
-#tour:hover,#pause:hover{background:#1e5667}
+#tour,#pause,#zoomOut{background:#143e4a;color:#fff}
+#tour:hover,#pause:hover,#zoomOut:hover{background:#1e5667}
 #portrait{background:#315a46;color:white}
 .verticalPhoto #photo{inset:9vh 0 9vh;height:82dvh}
 @media(max-width:600px){.verticalPhoto #photo{inset:17vh 0 11vh;height:72dvh}}
@@ -230,7 +230,7 @@ button{padding:11px 8px}
 <main id="navigation" hidden>
 <header>
 <div class="panel"><h1>Dox #16</h1><small>Family home · Lake Union</small></div>
-<div id="tools" class="actions"><button id="tour">▶ &nbsp;Home tour</button><button hidden id="portrait">Tree portrait</button><button id="tree">Christmas tree</button><button id="kitchen">Kitchen</button><button id="hall" hidden>Walk the hall</button><button id="upstairs">Upstairs</button><button id="family">Family room</button><button id="front">Front door</button><button id="door" hidden>Open door</button><button id="walk">Walk Inside</button><button id="exterior">Outside</button><button id="time">Night</button><button id="reset">Reset view</button><button id="study" hidden>AI-enhanced view</button><button id="mode" aria-pressed="false">Rendered views</button><button id="more" aria-controls="tools" aria-expanded="false">More</button></div>
+<div id="tools" class="actions"><button id="zoomOut" hidden>Zoom out</button><button id="tour">▶ &nbsp;Home tour</button><button hidden id="portrait">Tree portrait</button><button id="tree">Christmas tree</button><button id="kitchen">Kitchen</button><button id="hall" hidden>Walk the hall</button><button id="upstairs">Upstairs</button><button id="family">Family room</button><button id="front">Front door</button><button id="door" hidden>Open door</button><button id="walk">Walk Inside</button><button id="exterior">Outside</button><button id="time">Night</button><button id="reset">Reset view</button><button id="study" hidden>AI-enhanced view</button><button id="mode" aria-pressed="false">Rendered views</button><button id="more" aria-controls="tools" aria-expanded="false">More</button></div>
 </header>
 <footer>
 <div class="pill"><button id="prior" aria-label="Previous view">‹</button><select aria-label="View" id="view"></select><button id="next" aria-label="Next view">›</button></div>
@@ -266,6 +266,6 @@ button{padding:11px 8px}
 </dialog>
 
 <script src="scene.js"></script>
-<script src="tour.js?v=30a2ae8b7eee"></script>
+<script src="tour.js?v=050cf0487bcb"></script>
 </body>
 </html>

@@ -36,4 +36,42 @@ The room maps approximate reflected light from a fixed layout. The vanity mirror
 
 The neighborhood and lake views are historical reconstructions. The distant shoreline uses Seattle’s [2015 building outlines](https://catalog.data.gov/dataset/building-outlines-2015), [shoreline](https://catalog.data.gov/dataset/seattle-shoreline), [2016 tree canopy](https://catalog.data.gov/dataset/tree-canopy-2016) and [bridge data](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Bridges_%28Active%29/FeatureServer/0). Terrain data © Mapzen, USGS 3DEP via [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) with [source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Building finishes, lighting, boats and small details are approximate.
 
+The scene aims for the mid-2010s. The outlines give the elevation of the highest point on each roof. The renderer separates prominent towers from their lower floors and treats covered marina slips as open structures. The shoreline and the trees are sampled from the survey data.
+
+The [USDA aerial imagery](https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP_plus/ImageServer) informed the Westlake piers and slip layouts. The landmark models use the [AGC Building survey](https://web.seattle.gov/DPD/HistoricalSite/QueryResult.aspx?ID=2147012448), [Lake Union Building photographs](https://cairnwest.com/The-Lake-Union-Building), [Space Needle dimensions](https://www.spaceneedle.com/about/), [Queen Anne tower locations](https://www.rabbitears.info/map.php?location=Queen+Anne+Hill+%28WA%29&request=location&type=location), [Aurora Bridge history](https://www.historylink.org/File/5418) and [Seattle Parks drawings of Gas Works Park](https://www.seattle.gov/Documents/Departments/ParksAndRecreation/Projects/Gas%20Works/Presentation-Landmarks_June2017.pdf). The family photograph through the round window and an overhead view guided the west wing of Union Harbor. Boats, facade finishes and the pattern of lit rooms are estimates. The historical data and visual references come from different years.
+
+### Space Needle
+
+Click or tap the Space Needle on the skyline to zoom in from your current vantage point. Click it again, choose **Zoom out**, or press **Esc** to return to the previous framing. You can also choose **Space Needle** directly after **Deck to downtown** in the view menu, then click the tower for a closer look at the observation deck. Switch to night to see the restaurant and tower lights.
+
+The tower uses the [city landmark designation](https://www.seattle.gov/Documents/Departments/Neighborhoods/HistoricPreservation/Landmarks/RelatedDocuments/space-needle-designation.pdf) for the stance and steel supports and [Olson Kundig's section and north elevation, sheet A3.01](https://www.seattle.gov/documents/Departments/Neighborhoods/HistoricPreservation/Landmarks/LandmarksPreservationBoard/MeetingDocuments/2023/LPB101823SpaceNeedlePP.pdf#page=4) for the levels. The 2017 deck photograph establishes its position beside the AGC Building. The roof, railings, lighting and details of the glazing approximate its appearance before the renovation.
+
+The renderer in `tools/lake/needle.hpp` projects the tower at six times the city resolution. Keep the tower separate from the city sky so that walking moves the two layers at different rates. The first two thirds of `needle.png` store premultiplied daylight and night colors, respectively. The last third stores tower coverage in red and foreground occlusion in green and blue. The latter channels span 192 and 768 skyline pixels around column 5616. Keep this layout and the 2,501 m radius in sync with `src/boat.glsl`. The fallback still at `docs/assets/views/space-needle.jpg` is a daylight capture of the interactive view with controls hidden.
+
+### Rebuilding the waterfront
+
+The regular build uses the finished images in `docs/assets/textures` and the Eastlake footprints in `src/eastlake.json`. To regenerate them on macOS, install Clang and Python 3 with NumPy, Pillow, Requests, SciPy and Shapely 2. Run the following from the project root. The first run downloads public survey data and terrain tiles into `output/lake/geo`. Keep this cache for repeat runs.
+
+    ( set -e
+    root="$PWD"
+    mkdir -p output/lake/geo
+    cd output/lake/geo
+    python3 "$root/tools/lake/sources.py" bldg shore trees
+    python3 "$root/tools/lake/district.py"
+    python3 "$root/tools/lake/ridge.py"
+    python3 "$root/tools/lake/hillside.py" > ../eastlake.json
+    cd ..
+    clang++ -std=c++17 -O3 -mcpu=native "$root/tools/lake/lakeworld.cpp" -framework CoreGraphics -framework ImageIO -framework CoreFoundation -o render
+    ./render
+    cp eastlake.json "$root/src/eastlake.json"
+    cp Daylight.jpg "$root/docs/assets/textures/day.jpg"
+    cp Evening.jpg "$root/docs/assets/textures/night.jpg"
+    cp Needle.png "$root/docs/assets/textures/needle.png"
+    cd "$root"
+    npm run build
+    node tools/offline.mjs
+    )
+
+The local origin is 47.63913° N, 122.33070° W. In `tools/lake`, x points east, y north and z up from lake level. The reference eye sits 17.3 m west and 14.7 m north of the origin. Both 16,384 × 960 images start facing east, turn clockwise through 360° and place lake level on row 640. Keep the projection in `src/boat.glsl` and reflection sampling in `src/water.glsl` aligned with those dimensions. The nearby Eastlake hillside and Union Harbor are separate 3D meshes in the interactive viewer.
+
 The viewer includes Three.js under the MIT license. The notice is included in docs/tour.js.

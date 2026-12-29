@@ -125,10 +125,10 @@ vec3 lake(vec3 dir, vec3 backdrop){
         surface=mix(vec3(.009,.021,.05),refl,.19+.52*f)+vec3(.032*dot(l,vec2(.5,.5)));
         // The bright waterfront lights scatter vertically on the longer waves.
         float u=atan(dir.x,-dir.z)/(2.*PI)+.0041*slope.x;
-        float shift=slope.y*.11;
-        vec3 lights=textureLod(horizon,vec2(u,.646+shift),.76).rgb;
-        lights=max(lights,.9*textureLod(horizon,vec2(u,.621+shift),1.16).rgb);
-        lights=max(lights,.87*textureLod(horizon,vec2(u,.588+shift),1.15).rgb);
+        float shift=slope.y*.176;
+        vec3 lights=textureLod(horizon,vec2(u,.634+shift),1.76).rgb;
+        lights=max(lights,.9*textureLod(horizon,vec2(u,.594+shift),2.16).rgb);
+        lights=max(lights,.87*textureLod(horizon,vec2(u,.541+shift),2.15).rgb);
         float strength=smoothstep(.0,.45,lights.r-.29)*exp(5.6*dir.y)*occl;
         surface+=lights*lights*vec3(.84,.64,.43)*strength*(.77+2.8*crest);
     }

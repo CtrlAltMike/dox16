@@ -15,6 +15,8 @@ const payload=`<script>{
    return URL.createObjectURL(new Blob([bytes]));
  }
  window.roomAtlas=${embed("assets/rooms.jpg")};
+ window.needleDetail=${embed("assets/textures/needle.png")};
+ window.needleView=${embed("assets/views/space-needle.jpg")};
  window.transferMap=${embed("assets/transfer.bin")};
  window.daylightMap=${embed("assets/daylight.bin")};
  ${scene}
