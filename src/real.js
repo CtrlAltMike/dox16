@@ -3,6 +3,10 @@ import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {welcome} from './welcome.js';
 import common from './boat.glsl';
+import reflections from './reflection.glsl';
+import {rooms} from './rooms.js';
+import {contacts} from './contacts.js';
+import {canopy} from './canopy.js';
 import surface from './material.glsl';
 import lake from './water.glsl';
 
@@ -20,7 +24,7 @@ const spots=['Family room','Piano','Window sofa','Living room','Lake windows','E
 const orbits=['Union Harbor','Tender','Tender bow','Moorage','Waterline','Lakefront','West elevation','North elevation','Bird’s-eye','Lake Union at night'];
 const mid=new T.Vector3(-4.2,2.11,-4.1),lakeY=-.5212;
 let bathRT,front,rt,renderer,orbitCtrl,ready=false,mode='3d',active='Family room',layer='full',orbit=true,night=false,study=false,sky,water,drag,needFrame=true,dragging=false,failed=false,lastInput=0,staticTime=0,nightOverride=null;
-let portrait=false,carving=null,moorageTall=false;
+let portrait=false,carving=null,moorageTall=false,contactPass;
 let doorOpen=false,journey=null,pressedAt=null;
 const hingeAngle={value:0};
 const isEntrance=()=>active==='Front door';
@@ -31,6 +35,7 @@ const viewLabel=name=>name==='Office'?'Downstairs bedroom':name==='Main bath'?'D
 const initialView=()=>!location.hash||location.hash==='#home-tour'?'Dock approach':['#small-bedroom','#downstairs-bedroom'].includes(location.hash)?'Office':location.hash==='#hall-walk'?'Kitchen passage':location.hash==='#dressing-room'?'Office bedroom':location.hash==='#upper-deck'?'Terrace':spots.find(name=>location.hash==='#'+name.toLowerCase().replaceAll(' ','-').replace('’',''))||'Family room';
 let textures={},meshes=[],keys=new Set();
 const env={blueHour:{value:0},
+ rooms:{value:null},bounds:{value:new Float32Array(rooms.flat(2))},
  hingeAngle,eyePos:{value:camera.position},bathTex:{value:null},bathPlane:{value:new T.Vector2()},bathVP:{value:new T.Matrix4()},horizon:{value:null},isNight:{value:0},cut:{value:0},secondary:{value:0},interior:{value:0},sun:{value:new T.Vector3(.26,.63,.84).normalize()},
  illumination:{value:null},ripples:{value:null},buildings:{value:null},reflections:{value:null},mirrorVP:{value:new T.Matrix4()},timer:{value:0}
 };
@@ -38,7 +43,7 @@ const loadTexture=async (name,data)=>{
  const texture=await new T.TextureLoader().loadAsync(data);
  texture.flipY=false;
  texture.wrapS=texture.wrapT=T.RepeatWrapping;
- if(name==='lights'){
+ if(name==='lights'||name==='rooms'){
   texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;
   texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
  }else if(['day','night'].includes(name)){
@@ -171,9 +176,14 @@ function lightGlints(bulbs){
  scene.add(glints);meshes.push(glints);
 }
 
-function build({ps,normals,uv,st,colors,ids},swell){
+function build({ps,normals,uv,st,colors,ids},swell,transfer){
+ const field=new T.DataTexture(transfer,1024,2048,T.RGFormat);
+ field.minFilter=field.magFilter=T.LinearFilter;field.needsUpdate=true;
+ env.transfer={value:field};
  const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true;
  env.illumination.value=textures.lights;
+ env.rooms.value=textures.rooms||white;
+ const materialShader=common+reflections+surface;
  const mats=compact.mats.map((mat,i)=>{
   const p=mat.pbrMetallicRoughness,c=p.baseColorFactor||[1,1,1,1];
   const transparent=i===5||c[3]<1;
@@ -181,28 +191,30 @@ function build({ps,normals,uv,st,colors,ids},swell){
   metal:{value:mat.name==="Wool carpet"?0:Math.min(1,p.metallicFactor??1)},rough:{value:p.roughnessFactor??1},glow:{value:mat.name==='zzzzzz Pool water'?-3:mat.name==='zzzzz Seattle desktop'?-2:mat.name==='z Reflecting windows'?-.36:mat.name==='z Linen shade'?-.54:mat.name==='z Deep window'?-.093:mat.emissiveTexture?0:mat.emissiveFactor?1:0},artGain:{value:mat.extras?.art_gain||0},outdoor:{value:mat.name.startsWith('z ')?1:0},
   cedar:{value:i>=21&&i<=25?1:0},wood:{value:([10,13,16,26,31,32,35,36,37,42].includes(i)||i>=21&&i<=25)?1:0},
   cloth:{value:([17,43,47,48,49,50,57,66,67,68,72,73,74,75,76,84,86,88,95,100].includes(i)||(i>=101&&i<=113||mat.name==="zz Navy outdoor cushions"))?1:0}};
-  return new T.ShaderMaterial({uniforms,transparent,side:i===5?T.FrontSide:T.DoubleSide,depthWrite:!transparent,vertexShader:geoVert,fragmentShader:common+surface});
+  return new T.ShaderMaterial({uniforms,transparent,side:i===5?T.FrontSide:T.DoubleSide,depthWrite:!transparent,vertexShader:geoVert,fragmentShader:materialShader});
  });
  const bulbs=treeBulbs(ps);lightGlints(bulbs);
+ const crowns=canopy(env);
  let begin=0,first=0;
  for(const [group,name,mat,n,m] of compact.lists){
    const g=new T.BufferGeometry();
    function attr(key,data,d,normalized=false){g.setAttribute(key,new T.BufferAttribute(data.subarray(d*begin,d*(begin+n)),d,normalized));}
    attr('position',ps,3);attr('normal',normals,3,true);attr('uv',uv,2);attr('lightuv',st,2,true);attr('incident',colors,3,true);
    g.setIndex(new T.BufferAttribute(ids.subarray(first,first+m),1));g.computeBoundingSphere();
+   if(group===19)crowns.gather(name,mat,g);
    let material=mats[mat];
    let kind=0;
    if(group===22){
       warmNeedles(g,bulbs);
       const meta=compact.mats[mat];
       const bulb=meta.name.startsWith('zzz Light ');
-      material=new T.ShaderMaterial({defines:{FIR:1},vertexShader:geoVert,fragmentShader:common+surface,side:T.DoubleSide,uniforms:{...material.uniforms,bulb:{value:bulb?1:0},leaf:{value:meta.name.startsWith('zzz Fir ')?1:0}}});
+      material=new T.ShaderMaterial({defines:{FIR:1},vertexShader:geoVert,fragmentShader:materialShader,side:T.DoubleSide,uniforms:{...material.uniforms,bulb:{value:bulb?1:0},leaf:{value:meta.name.startsWith('zzz Fir ')?1:0}}});
    }
    if(name.startsWith('Front door |'))kind=1;
    if(name.startsWith('Vestibule |'))kind=2;
    if((name==='Dining · west | Glazing'||name==='Upper · west | Glazing')&&mat===5)kind=3;
    if(kind){
-      const copy=new T.ShaderMaterial({vertexShader:geoVert,fragmentShader:common+surface,side:material.side,transparent:material.transparent,depthWrite:material.depthWrite,uniforms:{...material.uniforms,door:{value:kind}}});
+      const copy=new T.ShaderMaterial({vertexShader:geoVert,fragmentShader:materialShader,side:material.side,transparent:material.transparent,depthWrite:material.depthWrite,uniforms:{...material.uniforms,door:{value:kind}}});
       material=copy;
    }
    const obj=new T.Mesh(g,material);obj.name=name;obj.userData.group=group;
@@ -211,6 +223,8 @@ function build({ps,normals,uv,st,colors,ids},swell){
    scene.add(obj);meshes.push(obj);begin+=n;first+=m;
  }
 
+ const trees=crowns.finish();
+ if(trees){scene.add(trees);meshes.push(trees);}
  // Insets at the cut wall edges and a plank under the exposed deck corner.
  const trimBox=(a,b,c,d,e,f,mat,group,sky,sun)=>{
    const g=new T.BoxGeometry((b-a)*.3048,(f-e)*.3048,(d-c)*.3048);
@@ -233,6 +247,8 @@ function build({ps,normals,uv,st,colors,ids},swell){
  void main(){
     vec3 dir=normalize(wp-cameraPosition);
     vec3 col=environment(dir,cameraPosition.y-lakeY);
+    // Capture incident radiance at half scale in square-root space.
+    if(secondary>2.5)col*=mix(.54,.91,interior)*(1.-.41*isNight);
     gl_FragColor=vec4(col*(1.+.043*interior),1.);
  }`}));
  sky.renderOrder=-3;sky.frustumCulled=false;
@@ -240,7 +256,8 @@ function build({ps,normals,uv,st,colors,ids},swell){
  env.reflections.value=rt.texture;
  bathRT=new T.WebGLRenderTarget(1050,710,{depthBuffer:true});
  front=new T.WebGLRenderTarget(1080,720,{depthBuffer:true,samples:Math.min(4,renderer.capabilities.maxSamples)});
- env.buildings.value=front.texture;
+ contactPass=contacts(front);
+ env.buildings.value=contactPass.texture;
  const map=new T.DataTexture(swell,512,512,T.RGFormat);
  map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.anisotropy=4;map.needsUpdate=true;
  env.ripples.value=map;
@@ -337,6 +354,7 @@ function draw(){
    sky.visible=false;env.secondary.value=0;
    env.rayTransform.value.extractRotation(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
    renderer.setRenderTarget(front);renderer.setClearColor(0x000000,0);renderer.render(scene,camera);renderer.setRenderTarget(null);
+   contactPass.render(renderer,camera);
    renderer.render(water,camera);
    return;
  }
@@ -1142,10 +1160,11 @@ async function init(){
  canvas.addEventListener('webglcontextlost',()=>fallback(Error('WebGL context lost')));
  status.textContent='Loading wood, glass and water…';
  const tasks=Object.entries({...images,lights:compact.lights}).map(([i,url])=>loadTexture(i,url));
- const [data,swell]=await Promise.all([decode(),resource(window.swell),...tasks,loadTexture('panorama',studies.Kitchen)]);
+ if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms',window.roomAtlas||'assets/rooms.jpg'));
+ const [data,swell,transfer]=await Promise.all([decode(),resource(window.swell),resource(window.transferMap||'assets/transfer.bin',true),...tasks,loadTexture('panorama',studies.Kitchen)]);
  compact.mats.forEach((mat,i)=>{if(mat.name.startsWith('zz ')&&mat.extras?.art_gain)textures[i]=textures.panorama});
  status.textContent='Applying light and reflections…';
- build(data,swell);
+ build(data,swell,transfer);
  carving=await welcome({scene,camera,renderer,night:env.isNight,reduce,data:compact.carving,canvas,
     repaint:queue,
     stopMoving(){

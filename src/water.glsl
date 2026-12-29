@@ -15,29 +15,28 @@ vec3 lake(vec3 dir, vec3 backdrop){
     if(depth>350.)return backdrop;
     vec2 uv=spot.xz;
     float t=timer;
-    vec2 a=uv*mat2(.934,.358,-.358,.934);
-    vec2 b=uv*mat2(-.54,.84,-.84,-.54);
-    // Each octave travels at a different speed. Keep small waves legible near the horizon.
-    vec2 l=texture2D(ripples,a*.039+t*vec2(.0098,-.014),-.32).rg*2.-1.;
-    vec2 m=texture2D(ripples,b*.094+t*vec2(-.018,.021),-.46).rg*2.-1.;
-    vec2 s=texture2D(ripples,uv.yx*.241+t*vec2(.026,.014),-.6).rg*2.-1.;
-    vec2 slope=l*.181+m*.089+s*.046;
+    // Long, low wakes cross a shorter wind chop. Rotate the slope vectors
+    // back into lake coordinates and compress the windward faces.
+    mat2 a=mat2(.934,.358,-.358,.934),b=mat2(-.54,.84,-.84,-.54);
+    vec2 l=(texture2D(ripples,uv*a*vec2(.043,.058)+t*vec2(.006,-.019),-.2).rg*2.-1.)*transpose(a);
+    vec2 m=(texture2D(ripples,uv*b*vec2(.119,.188)+.009*l+t*vec2(.012,.039),-.35).rg*2.-1.)*transpose(b);
+    vec2 s=texture2D(ripples,uv*vec2(.30,.46)+.006*m-t*vec2(.031,.076),-.22).rg*2.-1.;
+    float gust=skyGrain(uv*.176+t*.033);
+    vec2 slope=l*.095+(m*.111+s*.058)*(.51+.86*gust);
     float dist=length(spot-cameraPosition);
     float far=smoothstep(17.,70.,depth);
     vec3 n=normalize(vec3(slope.x,1.,slope.y));
     vec3 r=reflect(dir,n);
     float f=pow(1.-sat(dot(-dir,n)),4.5);
-    vec4 pr=mirrorVP*vec4(spot,1.);
+    // Moving the sample in world space preserves reflection direction
+    // when walking round the house or looking straight down off the pier.
+    vec3 flatRay=vec3(dir.x,-dir.y,dir.z);
+    vec4 pr=mirrorVP*vec4(spot+(r-flatRay)*dist*mix(.26,.48,far),1.);
     vec2 coord=.5+.5*pr.xy/pr.w;
-    float proj=.5*abs(mirrorVP[1].y);
-    vec2 offset=vec2(dot(slope,normalize(dir.zx*vec2(1.,-1.))),dot(slope,normalize(dir.xz)));
-    coord+=proj*vec2(.24,.72)*offset*(.4+.6*smoothstep(.0,7.,dist));
-    vec3 mirrorColor=textureLod(reflections,clamp(coord,vec2(.001),vec2(.999)),1.28+1.3*far).rgb;
-    float edge=smoothstep(0.,.04,min(min(coord.x,coord.y),1.-max(coord.x,coord.y)));
-    vec3 skyReflection=environment(normalize(vec3(r.x,max(.018,r.y),r.z)),0.);
-    vec3 refl=mix(skyReflection,mirrorColor,edge);
-    float haze=smoothstep(18.,62.,depth);
-    refl=mix(refl,skyReflection,haze*.44);
+    vec3 mirrorColor=textureLod(reflections,clamp(coord,vec2(.001),vec2(.999)),.46+1.6*far).rgb;
+    float edge=smoothstep(0.,.058,min(min(coord.x,coord.y),1.-max(coord.x,coord.y)));
+    vec3 skyReflection=environment(normalize(vec3(r.x,max(.003,r.y),r.z)),0.);
+    vec3 refl=mix(skyReflection,mirrorColor,edge*(1.-far*.47));
     vec2 df=abs(spot.xz-vec2(-4.32,-4.16))-vec2(4.59,5.11);
     float pier=max(abs(spot.x-1.588)-.95,abs(spot.z+38.5)-39.);
     float east=max(abs(spot.x+4.36)-4.56,abs(spot.z+43.6)-33.56);
@@ -64,16 +63,33 @@ vec3 lake(vec3 dir, vec3 backdrop){
     float sunlit=smoothstep(-3.,18.,shade);
     dock=min(dock,shade*.115);
     float occl=smoothstep(-.67,1.2,min(dock,max(df.x,df.y)));
-    float glint=pow(max(.0,dot(normalize(r),normalize(vec3(.83,.285,.54)))),1240.);
-    float sparkle=pow(max(.0,dot(normalize(r),normalize(vec3(.90,.30,.34)))),380.);
+    float alignment=sat(dot(r,sun));
+    float glitter=sat(dot(r.xz/max(.0001,length(r.xz)),normalize(sun.xz)));
+    float glint=pow(alignment,1750.)*3.6+.36*pow(alignment,210.);
+    glint+=pow(glitter,36.)*pow(sat(.55+5.*dot(slope,dir.xz)),8.)*.41;
     float crest=dot(slope,vec2(.26,.71));
-    vec3 deep=mix(vec3(.067,.208,.286),vec3(.235,.457,.618),far);
-    deep*=.39+.61*occl;
-    float fres=.26+.56*f;
-    vec3 surface=mix(deep,refl,fres);
-    surface=mix(surface,vec3(.37,.586,.758),.34*far);
-    surface+=vec3(.87,.96,1.)*(crest+.4*max(crest,.0))*(1.04-.38*far)*(.54+.46*occl);
-    surface+=vec3(1.,.987,.94)*(glint*1.55+.97*sparkle);
+    // Unpolarized air/water Fresnel with a diffuse, silt-coloured return.
+    // Reflection and volume scattering add in linear light.
+    float c0=max(.045,dot(-dir,n));
+    float c1=sqrt(1.-.5625*(1.-c0*c0));
+    float rs=(.75*c0-c1)/(.75*c0+c1);
+    float rp=(c0-.75*c1)/(c0+.75*c1);
+    float fres=.5*(rs*rs+rp*rp);
+    vec3 deep=mix(vec3(.008,.037,.046),vec3(.012,.061,.098),occl);
+    deep*=.56+.45*occl+.16*gust;
+    float up=smoothstep(-.12,.48,r.y);
+    float gather=.71+.29*up;
+    float wave=dot(slope,dir.xz)+.21*slope.y;
+    float sheen=clamp(.051+1.01*fres+.73*wave,.02,.91);
+    vec3 surface=sqrt(mix(deep,refl*refl*gather,sheen));
+    surface+=vec3(.032,.058,.069)*wave*3.;
+    // At altitude the individual short waves cover less than a pixel.
+    // The changes in wind speed over the different reaches are still visible.
+    float aerialView=smoothstep(8.,36.,above);
+    float fetch=.64*skyGrain(uv*.057)+.36*skyGrain(uv*vec2(.13,.24));
+    surface*=1.+aerialView*(.36*(fetch-.5)+.13*(gust-.5));
+    surface=mix(surface,vec3(.378,.55,.676),.18*far);
+    surface+=vec3(1.,.973,.896)*glint*occl;
     if(isNight>.5){
         surface=mix(vec3(.009,.021,.05),refl,.19+.52*f)+vec3(.032*dot(l,vec2(.5,.5)));
         // The bright waterfront lights scatter vertically on the longer waves.
@@ -98,7 +114,7 @@ void main(){
    vec3 backdrop=environment(dir,cameraPosition.y-lakeY);
    if(fg.a<.999){
       vec3 bg=dir.y<0.?lake(dir,backdrop):backdrop;
-      color+=bg*(1.-fg.a)*(1.+.049*interior);
+      color+=bg*(1.-fg.a)*(1.+mix(.16,.049,isNight)*interior);
    }
    float vignette=1.-.095*pow(length(coords-.5)*1.414,2.);
    gl_FragColor=vec4(color*vignette,1.);

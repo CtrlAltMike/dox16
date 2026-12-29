@@ -4,6 +4,7 @@ uniform sampler2D bathTex;
 uniform mat4 bathVP;
 uniform vec2 bathPlane;
 uniform sampler2D illumination;
+uniform sampler2D transfer;
 uniform vec3 base;
 uniform float metal;
 uniform float rough;
@@ -26,10 +27,40 @@ varying vec2 tex;
 varying vec2 atlas;
 varying vec3 norm;
 varying vec3 vertexLight;
+// Suppress Monte Carlo variation on painted walls. Limit the kernel to
+// neighbours with similar illumination so it cannot blur a window shadow.
+float denoiseSky(vec2 center,float value){
+    vec2 dx=1.73/vec2(textureSize(illumination,0));
+    float total=value*1.5,weights=1.5;
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+        if(i==0 && j==0)continue;
+        float sampleLight=textureLod(illumination,center+dx*vec2(float(i),float(j)),0.).r;
+        float w=1.-smoothstep(.029,.101,abs(sampleLight-value));
+        total+=w*sampleLight;
+        weights+=w;
+    }
+    return total/weights;
+}
+// Higher density ray tracing on surfaces receiving small, detailed shadows.
+// The red channel is short-range visibility. Green carries diffuse daylight.
+vec2 receiver(vec3 p,vec3 n){
+    if(n.y<.84)return vec2(-1.);
+    vec2 st=(p.xz+vec2(9.1,9.2))/vec2(9.6,20.8);
+    if(id==41. && (abs(p.y-.9205)<.005 || abs(p.y-1.1339)<.005))
+        st=vec2(0.,.75)+(p.xz+vec2(8.1,7.7))/vec2(5.3,16.);
+    else if(p.x>.28 && p.x<2.88 && abs(p.y+.016)<.019 && p.z<.8 && p.z> -9.7)
+        st=vec2(.5,.75)+(p.xz-vec2(.28,-9.7))/vec2(5.2,42.);
+    else if(p.x< -9.08 || p.x>.48 || p.z< -9.18 || p.z>1.17)return vec2(-1.);
+    else if(abs(p.y-2.777)<.012 && p.z< -4.08)st.y+=.5;
+    else if(abs(p.y)>.017)return vec2(-1.);
+    vec2 d=vec2(.87/1024.,.87/2048.);
+    return .25*(texture2D(transfer,st+d).rg+texture2D(transfer,st-d).rg
+              +texture2D(transfer,st+d*vec2(1.,-1.)).rg+texture2D(transfer,st-d*vec2(1.,-1.)).rg);
+}
 void main(){
     if(wp.y<lakeY-.001)discard;
     vec3 plan=vec3(-wp.x,-wp.z,wp.y)/.3048;
-    if(secondary>1.5&&(wp.x-bathPlane.x)*bathPlane.y<.0035)discard;
+    if(secondary==2.&&(wp.x-bathPlane.x)*bathPlane.y<.0035)discard;
     if(id==64.){
         // An opaque backing for the reverse, the secondary passes and cutaways.
         // Never let a vanity sample the panoramic environment as a metal.
@@ -66,12 +97,13 @@ void main(){
         return;
     }
     if(id==5.){
-        vec3 slope=normalize(vec3(reflected.x,reflected.y*.77+.025,reflected.z));
-        vec3 pane=environment(slope,wp.y-lakeY);
-        float edge=1.-sat(abs(slope.y)*9.);
-        vec3 col=pane*vec3(.78,.868,.895)+vec3(.023,.027,.029);
-        float al=mix(.47,.032,interior)+.56*fr;
-        if(isNight>.5)al*=.42;
+        if(secondary>2.5)discard;
+        vec3 pane=env;
+        bool inner=interior>.5 && secondary==0. && wp.z> -9.17 && wp.x> -8.52 && wp.x<.24;
+        if(inner)pane=grade(roomLight(roomAt(wp+.12*n),wp,reflected,.045));
+        vec3 col=pane*vec3(.864,.936,.96)+vec3(.01,.02,.024);
+        float al=inner ? .051+.48*fr : .39+.57*fr;
+        if(isNight>.5)al=inner?.19+.42*fr:al*.42;
         gl_FragColor=vec4(col,al);
         return;
     }
@@ -135,10 +167,19 @@ void main(){
     }
     vec3 albedo=pow(max(alb,vec3(.001)),vec3(2.2))*base;
     vec3 v=atlas.x<.00001?vertexLight:texture2D(illumination,atlas).rgb;
+    if(atlas.x>.00001 && (id==2.||id==4.||id==8.||id==41.||id==50.))v.x=denoiseSky(atlas,v.x);
     vec3 light=v*v;
     float sky=light.x;
     float direct=light.y;
     float lamp=light.z/.55;
+    vec2 field=receiver(wp,normalize(norm));
+    if(field.x>=0. && cut<.5){
+        float occlusion=1.-field.x;
+        sky=mix(sky,field.y*field.y*1.14,.44);
+        sky*=1.-.76*occlusion;
+        lamp*=1.-.71*occlusion;
+        direct*=1.-.69*occlusion;
+    }
     if(id==8.&&plan.x>27.10&&plan.x<27.70&&plan.y<13.3&&plan.z<8.9){
         float ring=length(plan.yz-vec2(9.54,4.02));
         float nearFrame=1.-smoothstep(2.59,2.85,ring);
@@ -155,13 +196,23 @@ void main(){
     if(plan.x>1.31&&plan.x<4.98&&plan.y>10.39&&plan.y<14.4&&abs(plan.z-.008)<.012){
         sky=max(sky,.135+.03*smoothstep(1.5,4.95,plan.x));
     }
-    float open=smoothstep(.125,.42,sky);
-    vec3 skyTint=mix(vec3(1.07,.974,.892),vec3(.81,.925,1.13),open);
-    vec3 indirect=(sky*1.18+.012)*skyTint;
-    vec3 sunlit=vec3(1.10,.993,.885)*direct;
-    float interiorGain=mix(1.,2.48,interior);
+    float open=smoothstep(.11,.39,sky);
+    vec3 skyTint=mix(vec3(1.045,.985,.927),vec3(.75,.92,1.20),open);
+    float access=smoothstep(.018,.235,sky);
+    vec3 indirect=(sky*(1.02+.38*access)+.0035)*skyTint;
+    // Broad daylight returns from the water on the west and north sides.
+    // Keep a warm shadow side on the room-facing walls and the oak floor.
+    if(interior>0. && wp.y>0. && wp.x<0. && wp.x> -8.42 && wp.z> -9.04 && wp.z<0.){
+        float westWall=wp.y>2.72?-4.4:(wp.x< -5.8?-1.4:0.);
+        float west=exp(-.73*abs(wp.z-westWall))*smoothstep(-4.9,-4.27,wp.z+max(0.,wp.y-2.72)*.9);
+        float north=exp(-.74*abs(wp.x+8.15));
+        float bounce=west*(.54+.36*n.z)+north*(.56-.32*n.x);
+        indirect+=vec3(.062,.102,.145)*bounce*access*interior;
+    }
+    vec3 sunlit=vec3(1.17,1.038,.867)*direct;
+    float interiorGain=mix(1.,2.63,interior);
     bool sitting=plan.x<19.1&&plan.x>.2&&plan.y>0.&&plan.y<14.4&&plan.z<12.6;
-    if(sitting)sunlit*=.47;
+    if(sitting)sunlit*=.65;
     vec3 lighting=(indirect+sunlit)*interiorGain;
     if(isNight>.5)lighting=vec3(.068,.106,.167)*sky+vec3(2.35,1.31,.69)*lamp*(.76+.36*interior);
     if(cut>.0)lighting=mix(lighting,vec3(.68+.36*n.y)*(.43+min(sky*3.,.73)),.64);
@@ -173,7 +224,7 @@ void main(){
         lighting+=vec3(.32,.236,.132)*pow(sat((k+.1)*.54),3.)*exp(-abs(wp.z+1.25)*.78);
     }
     if(artGain>0.)lighting=mix(lighting,vec3(.83,.809,.794)*mix(1.,.14,isNight),.68);
-    if(id>=66.&&outdoor<.5&&isNight<.5)lighting+=vec3(.083,.069,.06);
+    if(id>=66.&&outdoor<.5&&isNight<.5)lighting+=vec3(.065,.056,.046)*(.15+.85*access);
     float ndl=sat(dot(n,sun));
     vec3 H=normalize(sun+eye);
     float spec=pow(sat(dot(n,H)),max(2.,2./max(.00015,pow(rough,4.)) -2.));
@@ -184,9 +235,28 @@ void main(){
     vec3 specular=mix(vec3(fres),albedo,metal);
     vec3 ambientSpec=mix(vec3(.33,.355,.4),env*env,gloss);
     ambientSpec*=visibility*mix(1.,.13,isNight);
-    col+=ambientSpec*specular*gloss*(1.+metal*.72);
+    bool local=secondary<2.5 && cut<.5 && wp.x> -12.5 && wp.x<2.9 && wp.z> -10.4 && wp.z<1.35;
+    int station=roomAt(wp);
+    if(local && (rough<.56 || metal>.4) && cloth<.5){
+        // Clear coat on the piano, laminate, fine-grained leather and vitreous glaze.
+        float finish=rough;
+        if(id==4.)finish=.36;
+        if(id==13.)finish=.28;
+        if(id==41.)finish=.24;
+        if(id==29.)finish=.138;
+        vec3 incident=roomLight(station,wp,reflect(-eye,n),finish);
+        float fresnel=pow(1.-sat(dot(eye,n)),5.);
+        vec3 f0=mix(vec3(.042),albedo,metal);
+        vec3 brdf=mix(f0,max(f0,vec3(1.-finish)),fresnel);
+        float blockage=mix(.14,1.,smoothstep(.006,.154,sky));
+        if(isNight>.5)blockage=max(blockage,sat(lamp*3.));
+        col*=1.-(1.-metal)*brdf;
+        col+=incident*brdf*blockage*(1.-.48*finish*finish)*mix(1.4,1.,metal);
+    }else{
+        col+=ambientSpec*specular*gloss*(1.+metal*.72);
+    }
     col+=vec3(1.,.925,.86)*specular*spec*(.56+gloss*1.1)*step(.01,direct)*ndl*(1.-isNight);
-    col+=albedo*cloth*pow(1.-ndv,2.3)*lighting*.62+cloth*vec3(.015)*sqrt(visibility)*(1.-.85*isNight);
+    col+=albedo*cloth*pow(1.-ndv,2.3)*lighting*.62+cloth*vec3(.007)*sqrt(visibility)*(1.-.85*isNight);
     if(id==47.||id==48.||id==57.){
         float weave=hash(floor(tex*412.));
         float rim=pow(1.-sat(dot(eye,n)),1.97);
@@ -247,6 +317,10 @@ void main(){
        col=base*(1.52+isNight*2.22)+vec3(.13+.66*core);
     }
     #endif
+    if(secondary>2.5){
+        gl_FragColor=vec4(.5*sqrt(max(col,vec3(0.))),alpha);
+        return;
+    }
     vec3 display=grade(col);
     if(id==63.&&plan.x< -3.25){
         float fleck=hash(floor(wp.xz*427.))-.5;
@@ -258,14 +332,14 @@ void main(){
         float k=smoothstep(-.45,.66,reflected.y);
         float band=pow(max(.0,1.-abs(reflected.y-.39)),12.);
         vec3 alloy=mix(vec3(.24,.115,.038),vec3(.97,.787,.43),k)+band*vec3(.36,.33,.32);
-        display=mix(display,alloy*mix(.975,.7,isNight),.72);
+        display=mix(display,alloy*mix(.975,.7,isNight),.42);
     }
     if(id==29.||id==20.){
         float line=pow(sat(dot(n,normalize(vec3(.16,.48,.89)))),42.);
         float band=pow(abs(reflected.y),1.45);
         vec3 chrome=mix(vec3(.085,.103,.12),vec3(.77,.825,.86),smoothstep(-.16,.38,reflected.y));
         chrome+=.34*band+.42*line;
-        display=mix(display,chrome*mix(.54,1.0,open)*mix(1.,.3,isNight),id==29.?.78:.33);
+        display=mix(display,chrome*mix(.54,1.0,open)*mix(1.,.3,isNight),local && wp.z<0.?.24:(id==29.?.78:.33));
     }
     if(id==38.){
         display*=vec3(1.36,1.17,.945)*(.94+.1*hash(floor(wp.xy*310.)));

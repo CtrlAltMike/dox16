@@ -53,8 +53,15 @@ vec3 environment(vec3 d,float elevation){
     vec3 photo=skylineSample(vec2(u,.6666667-v*1.69765273));
     vec3 farcol;
     if(isNight<.5){
-        vec3 high=mix(vec3(.49,.69,.86),vec3(.238,.482,.733),smoothstep(.34,1.46,v));
+        vec3 high=mix(vec3(.414,.653,.865),vec3(.192,.426,.718),smoothstep(.28,1.46,v));
         farcol=mix(photo,high,smoothstep(.25,.39,v));
+        float air=smoothstep(.023,.20,v);
+        farcol*=mix(vec3(1.),vec3(.92,.978,1.024),air);
+        if(v>.075 && secondary<1.5){
+            vec2 p=d.xz/(max(.012,d.y)+.06)*vec2(3.7,6.3);
+            float wisps=.57*skyGrain(p)+.26*skyGrain(2.7*p)+.12*skyGrain(6.2*p)+.05*skyGrain(13.*p);
+            farcol=mix(farcol,vec3(1.,.986,.96),smoothstep(.46,.81,wisps)*.44*smoothstep(.075,.35,v));
+        }
         farcol=mix(farcol,vec3(.274,.45,.588),1.-smoothstep(-.191,-.125,v));
         farcol=mix(farcol,vec3(1.,.961,.875),.13*pow(max(.0,dot(d,sun)),7.));
     }else{

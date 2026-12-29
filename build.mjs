@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 await build({
   entryPoints: ['src/real.js'],
@@ -10,3 +11,9 @@ await build({
   minify: true,
   banner: {js: '/*' + readFileSync('node_modules/three/LICENSE', 'utf8') + '*/'}
 });
+
+// Even if an old viewer is still cached, a fresh page loads its matching shaders.
+const path='docs/index.html';
+const version=createHash('sha256').update(readFileSync('docs/tour.js')).digest('hex').slice(0,12);
+const page=readFileSync(path,'utf8');
+writeFileSync(path,page.replace(/src="tour\.js[^"]*"/,`src="tour.js?v=${version}"`));
