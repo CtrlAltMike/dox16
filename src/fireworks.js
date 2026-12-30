@@ -253,5 +253,7 @@ export function fireworks(){
       data.needsUpdate=cursor>0;
       geometry.setDrawRange(0,cursor/8);
    }
-   return {points,sample,reports};
+   const end=[sparks,clouds].reduce((last,list)=>
+      list.reduce((t,p)=>Math.max(t,p.start+p.life),last),0);
+   return {points,sample,reports,end};
 }

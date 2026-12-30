@@ -170,13 +170,20 @@ void renderWorld(){
     west::render();
     dispatch_apply_f(W,q,&world,meridian);
 }
-int main(){
+int main(int argc,char** argv){
     each<4>("geo/olympics.bin",[](auto row){aurora::ridges.push_back(row);});
     assert(aurora::ridges.size()==8000);
     Raster shadowMap(0,0,1024,1024,SS);
     target=park::shadows=&shadowMap;
     park::plant();
     target=&panorama;
+    if(argc==2&&std::string(argv[1])=="--terminal"){
+        west::terminalBank();
+        afterDark=true;
+        west::terminalBank();
+        west::terminal.write("Kenmore.jpg");
+        return 0;
+    }
     city();architecture();forest();landmarks();marinas();canalMoorings();
     renderWorld();
     world.write("Daylight.jpg");
@@ -189,4 +196,5 @@ int main(){
     park::atlas.write("GasWorks.jpg");
     aurora::atlas.write("Aurora.jpg");
     west::atlas.write("Westlake.jpg");
+    west::terminal.write("Kenmore.jpg");
 }

@@ -1,15 +1,16 @@
 // Two overlapping reaches at 2x and a 16x inset for the lake end of the
 // floating home dock, packed with their night passes in one 4K texture.
 namespace west {
-Surface atlas(4096,4096);
+Surface atlas(4096,4096),terminal(3072,3072);
 struct Reach {
     int start,width,high,water,scale,x,y;
+    Surface& output;
     Raster depth;
-    Reach(int start,int w,int high,int low,int scale,int x,int y):
+    Reach(int start,int w,int high,int low,int scale,int x,int y,Surface& out=atlas):
         start(start),width(w),high(high),water(low),scale(scale),x(x),y(y),
-        depth(start,0,w,high,scale*2){}
+        output(out),depth(start,0,w,high,scale*2){}
     Pixel& pixel(int i,int j){
-        return atlas.storage[(y+high*scale-j-1)*atlas.w+x+i];
+        return output.storage[(y+high*scale-j-1)*output.w+x+i];
     }
     const Ray& at(int i,int j){
         return depth.pixels[clamp(j,0,depth.h-1)*depth.w+clamp(i,0,depth.w-1)];
@@ -40,6 +41,13 @@ struct Reach {
                 rgb col=ray.colour*(1-.027f*shade);
                 if(afterDark)col+=rgb{3,5,9}+simd_min(col,rgb{46,42,38})*.46f+glow;
                 else col=(col-106)*1.076f+106;
+                if(&output==&terminal){
+                    // Keep the live float sharp against the distant buildings.
+                    rgb soft={};
+                    for(int m=-2;m<=2;m++)for(int n=-2;n<=2;n++)
+                        soft+=at(a+m*3,b+n*3).colour;
+                    col=lerp(col,soft*.04f,.62f);
+                }
                 if(scale==16){
                     // Keep the focus on the end float. The apartments and
                     // foliage behind it lose definition at this focal length.
@@ -89,14 +97,21 @@ struct Reach {
     void draw(){
         target=&depth;
         rng.seed(1616);
-        city();architecture();forest();landmarks();marinas();canalMoorings();
+        city();architecture();forest();landmarks();marinas(&output==&terminal);canalMoorings();
         target=&panorama;
         auto q=dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0);
         dispatch_apply_f(width*scale,q,this,[](void* d,size_t i){static_cast<Reach*>(d)->column(i);});
         dispatch_apply_f(width*scale,q,this,[](void* d,size_t i){static_cast<Reach*>(d)->reflection(i);});
     }
 };
+// The live Kenmore dock and taxiing aircraft are composited in WebGL.
+void terminalBank(){
+    auto saved=rng;
+    Reach(5196,256,84,44,12,0,afterDark?1536:0,terminal).draw();
+    rng=saved;
+}
 void render(){
+    terminalBank();
     auto saved=rng;
     int row=afterDark?1536:0;
     Reach(5392,2048,320,64,2,0,row).draw();

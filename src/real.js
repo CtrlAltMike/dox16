@@ -5,7 +5,8 @@ import {note} from './note.js';
 import {bellView,shipsBell,chime,savedBellHit} from './bell.js';
 import {fridgeMagnets,fridgeView} from './magnets.js';
 import {homeworkMessage,homeworkView,labelHomework} from './homework.js';
-import {newYear} from './new-year.js';
+import {newYear,showPosition,showFraming} from './new-year.js';
+import midnight from './midnight.glsl';
 import {albums} from './albums.js';
 import {bindAlbums,albumsView} from './album-covers.js';
 import {stationery,keepStationery} from './stationery.js';
@@ -17,7 +18,9 @@ import {belizeView} from './belize.js';
 import {schoolProjectView} from './school-project.js';
 import {spots,bindNavigation,arrangeActions} from './navigation.js';
 import {welcome} from './welcome.js';
-import {elevatorHeight,frameNeedle,landmarkHit,landmarkLens,parkView,bridgeView,westViews,homeName} from './landmarks.js';
+import {lakePass} from './lake-pass.js';
+import trafficShader from './traffic.glsl';
+import {trafficView,kenmoreView,elevatorHeight,frameNeedle,needleSite,landmarkHit,landmarkLens,parkView,bridgeView,westViews,homeName} from './landmarks.js';
 import common from './boat.glsl';
 import reflections from './reflection.glsl';
 import {rooms} from './rooms.js';
@@ -70,6 +73,16 @@ compact.cams['Space Needle']=[
  T.MathUtils.degToRad(8.5)
 ];
 frames['Space Needle']=window.needleView||'assets/views/space-needle.jpg';
+const lakeName='Lake traffic',terminalName='Kenmore Air',hunterName='Tinuviel',patrolName='Harbor Patrol';
+const boatView=name=>name===hunterName||name===patrolName;
+compact.cams[patrolName]=trafficView(compact.cams.Terrace[0]);
+frames[patrolName]=window.patrolView||'assets/views/harbor-patrol.jpg';
+compact.cams[hunterName]=trafficView(compact.cams.Terrace[0]);
+frames[hunterName]=window.tinuvielView||'assets/views/tinuviel.jpg';
+compact.cams[terminalName]=kenmoreView(compact.cams.Terrace[0]);
+frames[terminalName]=window.kenmoreView||'assets/views/kenmore-air.jpg';
+compact.cams[lakeName]=trafficView(compact.cams.Terrace[0]);
+frames[lakeName]=window.trafficView||'assets/views/lake-traffic.jpg';
 compact.cams['Gas Works Park']=parkView(compact.cams.Terrace[0]);
 frames['Gas Works Park']=window.parkView||'assets/views/gas-works-park.jpg';
 compact.cams['Aurora Bridge']=bridgeView(compact.cams.Terrace[0]);
@@ -78,7 +91,7 @@ for(const [name,view] of Object.entries(westViews)){
  compact.cams[name]=view(compact.cams.Terrace[0]);
  frames[name]=window.westFrames?.[name]||'assets/views/'+name.toLowerCase().replaceAll(' ','-')+'.jpg';
 }
-const isLandmark=()=>active==='Space Needle'||active==='Gas Works Park'||active==='Aurora Bridge'||active in westViews;
+const isLandmark=()=>boatView(active)||active===terminalName||active===lakeName||active==='Space Needle'||active==='Gas Works Park'||active==='Aurora Bridge'||active in westViews;
 studies['Kitchen passage']=studies.Kitchen;
 studies['Boat at the window']=studies.Kitchen;
 studies['Deck tree']=studies['Christmas tree'];
@@ -87,10 +100,11 @@ studies['Picture window']=studies.Kitchen;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.025,800),mirror=new T.PerspectiveCamera();
 const orbits=['Union Harbor','Tender','Tender bow','Moorage','Waterline','Lakefront','West elevation','North elevation','Bird’s-eye','Lake Union at night'];
 const mid=new T.Vector3(-4.2,2.11,-4.1),lakeY=-.5212;
-let bathRT,front,rt,renderer,orbitCtrl,ready=false,mode='3d',active='Family room',layer='full',orbit=true,night=false,study=false,sky,water,drag,needFrame=true,dragging=false,failed=false,lastInput=0,staticTime=0,nightOverride=null;
+let traffic,bathRT,front,rt,renderer,orbitCtrl,ready=false,mode='3d',active='Family room',layer='full',orbit=true,night=false,study=false,sky,water,drag,needFrame=true,dragging=false,failed=false,lastInput=0,staticTime=0,nightOverride=null;
 let bell,collection,tableHit,letter,instrument,celebration,portrait=false,inspection=null,moorageTall=false,contactPass;
 let doorOpen=false,journey=null,pressedAt=null;
-let previousView=null,zoomFrame=null;
+let previousView=null,zoomFrame=null,manualLens=false;
+let showPreset=false;
 const hingeAngle={value:0};
 const pierWindows=dockGlass();
 let elevatorStart=performance.now();
@@ -107,7 +121,7 @@ const env={blueHour:{value:0},
  elevatorHeight:{value:elevatorHeight(23)},
  parkDetail:{value:null},
  auroraDetail:{value:null},
- westDetail:{value:null},
+ westDetail:{value:null},kenmoreDetail:{value:null},
  sunDepth:{value:null},sunVP:{value:null},
  harborDepth:{value:null},harborVP:{value:null},
  rooms:{value:null},bounds:{value:new Float32Array(rooms.flat(2))},
@@ -119,7 +133,7 @@ const loadTexture=async (name,data)=>{
  const texture=await new T.TextureLoader().loadAsync(data);
  texture.flipY=false;
  texture.wrapS=texture.wrapT=T.RepeatWrapping;
- if(['needle','park','aurora','west'].includes(name)){
+ if(['needle','park','aurora','west','kenmore'].includes(name)){
   texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;
   texture.anisotropy=4;
   env[name+'Detail'].value=texture;
@@ -398,7 +412,8 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  const map=new T.DataTexture(swell,512,512,T.RGFormat);
  map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.anisotropy=4;map.needsUpdate=true;
  env.ripples.value=map;
- water=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:env,defines:{WEST_WATER:1},vertexShader:`
+ traffic=lakePass(env,lakeY,renderer,boatView(initialView()));
+ water=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:env,defines:{WEST_WATER:1,NEW_YEAR:1},vertexShader:`
  uniform mat4 rayTransform;
  varying vec2 coords;varying vec3 wp;
  void main(){
@@ -406,7 +421,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
    coords=ndc*.5+.5;
    wp=(rayTransform*vec4(ndc,0.,1.)).xyz;
    gl_Position=vec4(ndc,0.,1.);
- }`,fragmentShader:common+wakes+lake,depthTest:false,depthWrite:false}));
+ }`,fragmentShader:common+wakes+trafficShader+midnight+lake,depthTest:false,depthWrite:false}));
  env.rayTransform={value:new T.Matrix4()};
  water.frustumCulled=false;scene.add(sky);
 
@@ -486,8 +501,7 @@ function locateHome(){
  pin.style.left=x+'px';
  pin.style.top=y+'px';
 }
-// Cache the opaque foreground, glass and reflected shoreline for either
-// a tour camera or the fixed view from the deck during the countdown.
+// Cache the opaque foreground, glass and reflected shoreline for this view.
 function cacheScene(view){
  pierWindows.render(renderer,scene,sky,env,view);
  if(!instrument?.active){
@@ -504,26 +518,16 @@ function cacheScene(view){
  renderer.setRenderTarget(front);renderer.setClearColor(0x000000,0);renderer.render(scene,view);renderer.setRenderTarget(null);
  contactPass.render(renderer,view);
 }
-function cacheDeck(view){
- const floor=layer;
- const lights={isNight:1,blueHour:0,interior:0,horizon:textures.night,eyePos:view.position,bathTex:null};
- const saved={};
- if(floor!=='full')cutaway('full');
- for(const key in lights){
-   saved[key]=env[key].value;
-   env[key].value=lights[key];
- }
- try{cacheScene(view);}
- finally{
-   for(const key in saved)env[key].value=saved[key];
-   if(floor!=='full')cutaway(floor);
- }
+function renderLake(){
+ if(celebration?.active)celebration.render(camera);
+ traffic.render(camera,env.isNight.value);
+ renderer.render(water,camera);
 }
 function draw(){
  if(!ready||mode!=='3d')return;
  clearRoofs();
  const {x,y,z}=camera.position;
- env.blueHour.value=night?1-T.MathUtils.smoothstep(Math.hypot(x+8.12,z-.279,y-1.07),3.8,7.6):0;
+ env.blueHour.value=night&&!celebration?.active?1-T.MathUtils.smoothstep(Math.hypot(x+8.12,z-.279,y-1.07),3.8,7.6):0;
  const inside=!orbit&&x<.03&&x> -8.36&&z<0&&z> -9.05&&!(x< -5.8&&z> -1.49)&&!(y>3.35&&z> -4.41&&x< -5.71);
  env.interior.value=inside?1:0;
  if(!orbit&&y>3.35&&x< -5.88&&x> -8.25&&z> -5.1&&z< -3.6)
@@ -539,7 +543,7 @@ function draw(){
  bathrooms();
  if(layer==='full'){
    cacheScene(camera);
-   renderer.render(water,camera);
+   renderLake();
    return;
  }
  renderer.render(scene,camera);
@@ -558,7 +562,8 @@ function resize(){
  rt.setSize(rw,Math.max(1,Math.round(rw*h/w)));
  camera.aspect=w/h;
  if(instrument?.active)return instrument.resize();
- if(['Christmas tree','Deck tree'].includes(active))camera.zoom=Math.min(.889,Math.max(.586,camera.aspect*1.07));
+ if(showPreset&&!previousView)showFraming(camera,active==='Space Needle');
+ else if(['Christmas tree','Deck tree'].includes(active))camera.zoom=Math.min(.889,Math.max(.586,camera.aspect*1.07));
  else if(orbit){
    camera.zoom=Math.min(1,camera.aspect/1.38);
    if(layer==='full'&&active==='Bird’s-eye')camera.zoom=Math.min(.78,camera.aspect/1.145);
@@ -576,6 +581,8 @@ function resize(){
      camera.zoom=(tall?Math.min(.9,camera.aspect/.46):Math.min(.945,camera.aspect/.98))*Math.max(.68,clearance);
    }
  }
+ else if(active===terminalName)camera.zoom=Math.min(1,camera.aspect/1.64);
+ else if(active===lakeName&&!traffic.following&&!manualLens)camera.zoom=Math.min(1,camera.aspect/1.41);
  else if(active==='Aurora Bridge'&&!previousView)camera.zoom=Math.min(1,camera.aspect/.80);
  else if(active===homeName&&!zoomFrame)camera.zoom=Math.min(1,camera.aspect/1.25);
  else if(active==='Dock connections')camera.zoom=Math.min(1,camera.aspect/1.228);
@@ -606,8 +613,10 @@ function resize(){
  queue();
 }
 function lighting(){
- env.isNight.value=night?1:0;
- env.horizon.value=night?textures.night:textures.day;
+ // Midnight is temporary. Keep the normal lighting choice for each room.
+ const dark=night||celebration?.active;
+ env.isNight.value=dark?1:0;
+ env.horizon.value=dark?textures.night:textures.day;
  $('time').textContent=night?'Daylight':'Night';
  $('time').setAttribute('aria-pressed',String(night));queue();
 }
@@ -634,6 +643,9 @@ function floor(value){
  orbitCtrl.update();resize();labels();
 }
 function focus(name){
+ showPreset=false;
+ if(celebration?.active&&boatView(name))name=lakeName;
+ traffic?.release();manualLens=false;
  if(name==='Space Needle')elevatorStart=performance.now();
  letter?.close();collection?.close();instrument?.close();
  previousView=zoomFrame=null;
@@ -645,7 +657,7 @@ function focus(name){
  orbit=orbits.includes(name);
  if(ready){
   cutaway('full');
-  night=name==='Christmas tree'||name.endsWith('at night')||nightOverride===true;lighting();
+  night=!boatView(name)&&(name==='Christmas tree'||name.endsWith('at night')||nightOverride===true);lighting();
   const [loc,rot,fov]=compact.cams[name];
   camera.position.fromArray(loc);level=name==='Stair landing'||name==='Landing bookcase'?stairHeight(-loc[0]/.3048,-loc[2]/.3048):loc[1]>3?9.1:0;camera.quaternion.fromArray(rot);
   // Keep thin window frames and glazing distinct at the far side of the marina.
@@ -668,7 +680,11 @@ function focus(name){
     orbitCtrl.update();
   }
   resize();
-  if(['Deck to downtown','Downtown at night'].includes(name))frameNeedle(camera);
+  if(name===hunterName&&mode==='3d')traffic.sail(camera);
+  if(name===patrolName&&mode==='3d')traffic.patrol(camera);
+  showPreset=celebration?.active&&(name==='Downtown at night'||name==='Space Needle');
+  if(showPreset)showPosition(camera,name==='Space Needle');
+  else if(['Deck to downtown','Downtown at night'].includes(name))frameNeedle(camera);
  }
  labels();
 }
@@ -688,15 +704,26 @@ function labels(){
  $('continueWalk').textContent=walking?(paused?'Resume walk':'Continue walk'):$('resumeLabel').textContent;
  $('tour').textContent=walking||bookmark?'Restart from dock':'Guided tour';
  const gallery=mode==='gallery';
+ const showing=!!celebration?.active;
  $('zoomOut').hidden=(!previousView&&active!==homeName)||gallery;
  $('findHome').hidden=gallery||!!previousView||!['Westlake marinas','Queen Anne Hill'].includes(active);
+ const lake=(active===lakeName||active===terminalName||boatView(active))&&!gallery&&ready;
+ $('watchPatrol').hidden=$('sailTinuviel').hidden=showing||!lake||active!==lakeName||traffic.following;
+ $('switchPatrol').hidden=!lake||!traffic.unit;
+ if(!$('switchPatrol').hidden)$('switchPatrol').textContent=traffic.unit===2?'Watch Patrol 9':'Watch Patrol 2';
+ $('returnPass').hidden=$('hullDetail').hidden=!lake||!traffic.hunter;
+ $('lakeTraffic').hidden=gallery||active!=='Terrace'||!!previousView;
+ $('wideLake').hidden=!lake||(!traffic.following&&!manualLens);
+ $('landing').hidden=$('takeoff').hidden=showing||!lake||traffic.following;
  const atTable=['Stamp albums','Living room','Window sofa','Family room'].includes(active)&&!onApproach();
  $('browseStamps').hidden=!atTable;
  $('pickPen').hidden=gallery||!atTable;
  $('ringBell').hidden=active!==bellName;
  $('playPiano').hidden=gallery||!['Piano','Family room'].includes(active);
  const aerial=isMoorage(),dock=atDock();
- $('newYear').hidden=!ready||gallery;
+ $('newYear').hidden=!ready||gallery||showing;
+ $('yearLens').textContent=active==='Downtown at night'?'Close-up':'Lower deck';
+ $('yearViews').querySelector('[value=here]').disabled=orbit||gallery;
  $('newYear').classList.toggle('featured',['Space Needle','Deck to downtown','Downtown at night','Terrace'].includes(active));
  document.body.classList.toggle('moorage',aerial);
  $('homePin').hidden=!aerial;
@@ -735,13 +762,19 @@ function labels(){
  $('exterior').textContent='Moorage';
  $('mode').hidden=failed;
  $('mode').textContent=gallery?'Back to 3D':'Saved views';
- $('time').hidden=gallery;
+ $('time').hidden=gallery||showing;
  $('reset').hidden=gallery||walking||dock;
  $('hereName').textContent=viewLabel(active);
  arrangeActions();
  $('pad').hidden=gallery||orbit;
  $('hint').textContent=isEntrance()&&!gallery?'Click the door to open or close · WASD to walk · Hold Shift to pan':gallery?(study?(wide?'Tap the panorama to enlarge':active==='Family room'?'Family photograph':'Reference photograph'):'Blender render'):(layer!=='full'?'Double-click a room to enter':orbit?'Drag to orbit · Scroll to zoom':'Drag to look · WASD or arrows to walk · Hold Shift to pan');
  if(!gallery&&previousView)$('hint').textContent='Drag to pan · Click again or press Esc to zoom out';
+ else if(!gallery&&active===hunterName)$('hint').textContent='Tinuviel · Hunter 41 AC';
+ else if(!gallery&&active===patrolName)$('hint').textContent='Seattle Police · Harbor Patrol';
+ else if(gallery&&active===patrolName)$('hint').textContent='Seattle Police · Patrol 2';
+ else if(!gallery&&active===terminalName)$('hint').textContent='Kenmore Air · Lake Union terminal';
+ else if(!gallery&&active===lakeName)$('hint').textContent=traffic.following||manualLens?
+    'Press Esc for the wide view':night||showing?'Lake Union':'Tap a boat to follow it · Yellow flashes signal a seaplane';
  else if(active==='Stamp albums')$('hint').textContent=gallery?'Select Stamp albums to browse the collection':'Tap a book, pen or notepad · Drag to look around';
  else if(!gallery&&active==='School project')$('hint').textContent='Tap the sculpture to pick it up · Drag to look around';
  else if(!gallery&&active==='Grinch')$('hint').textContent='Tap the Grinch to pick him up · Drag to look around';
@@ -762,7 +795,11 @@ function labels(){
      active==='Homework note'?homeworkMessage:(study?'Original photograph of ':isLandmark()?'View from the deck of ':'Blender render of ')+active;
  }
 }
-function step(dir){focus(spots[(spots.indexOf(active)+dir+spots.length)%spots.length]);}
+function step(dir){
+ let i=spots.indexOf(active);
+ do{i=(i+dir+spots.length)%spots.length;}while(celebration?.active&&boatView(spots[i]));
+ focus(spots[i]);
+}
 const keyMap={w:'up',a:'left',s:'down',d:'right',arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right'};
 function jumpToPlan(e){
  if(!ready||mode!=='3d'||!orbit||layer==='full')return;
@@ -1147,9 +1184,8 @@ function tourFrame(dt){
  queue();
 }
 function routeFromURL(){
- celebration?.close();
  if(location.hash==='#new-years-eve'&&ready){
-    focus('Downtown at night');openCelebration();return;
+    openCelebration();focus('Downtown at night');return;
  }
  if(location.hash==='#hall-walk'&&ready)beginTour(true);
  else if((!location.hash||location.hash==='#home-tour')&&ready)beginTour(false,true);
@@ -1201,7 +1237,11 @@ function pianoAt(e){
  return ready&&!orbit&&mode==='3d'&&!atDock()&&!previousView&&instrument.hit(e);
 }
 function landmarkAt(e){
- return ready&&mode==='3d'&&layer==='full'&&!atDock()&&landmarkHit(e,camera,renderer,front);
+ return ready&&mode==='3d'&&layer==='full'&&!atDock()&&!traffic.following&&landmarkHit(e,camera,renderer,front);
+}
+function boatAt(e){
+ return active===lakeName&&ready&&mode==='3d'&&layer==='full'&&!env.isNight.value&&!traffic.following?
+   traffic.boatAt(e,camera):-1;
 }
 function toggleLandmark(name){
  if(!previousView&&active===homeName&&(!name||name===homeName))return focus('Westlake marinas');
@@ -1233,12 +1273,70 @@ function finishZoom(){
  if(zoomFrame){zoomFrame(Infinity);zoomFrame=null;queue();}
 }
 function openCelebration(){
- finishZoom();
- keys.clear();drag=pressedAt=null;
+ // Stop automatic camera travel in place. The walk can resume independently.
+ holdView();
+ pauseForExploration();
+ if(traffic.following){traffic.release();manualLens=true;}
  celebration.open();
 }
+function celebrationChanged(){
+ for(const list of [select,$('jump')]){
+    for(const option of list.options)if(boatView(option.value))option.disabled=celebration.active;
+ }
+ lighting();labels();
+}
+function watchFrom(place){
+ if(place==='here'){
+    holdView();pauseForExploration();markExplored();
+    finishZoom();
+ }else{
+    mode='3d';focus(place);
+    if(showPreset)return;
+    // One step along the office windows clears the central mullion.
+    if(place==='Office bedroom')camera.position.z+=.185;
+    if(place==='Picture window')camera.position.z+=.09;
+ }
+ // Rotate a normal walking camera. A wall still blocks the line of sight.
+ camera.lookAt(needleSite(154));
+ queue();
+}
+const trafficHints={
+ patrol2:'Seattle Police · Patrol 2',
+ patrol9:'Seattle Police · Patrol 9',
+ tinuviel:'Tinuviel · Hunter 41 AC',
+ trawler:'Fairview · Motor trawler',
+ sloop:'Sloop · USA 1642',
+ ketch:'Ketch · Tanbark sails',
+ castOff:'Leaving Kenmore Air · Lake Union',
+ tieUp:'Arriving at Kenmore Air · Lake Union',
+ keying:'Pilot radio · 122.9 MHz',
+ lights:'Buoys A–E · Flashing yellow for 60 seconds',
+ tracking:'Kenmore Air · Press Esc for the wide view'
+};
+function watchFlight(takeoff){
+ if(night)nightOverride=false;
+ focus(lakeName);
+ traffic.cue(takeoff);
+ camera.zoom=1;
+ labels();queue();
+}
 function hook(){
+ $('lakeTraffic').onclick=()=>focus(lakeName);
+ $('sailTinuviel').onclick=()=>focus(hunterName);
+ $('watchPatrol').onclick=()=>focus(patrolName);
+ $('switchPatrol').onclick=()=>{traffic.patrol(camera,traffic.unit===2?9:2);labels();queue()};
+ $('hullDetail').onclick=()=>traffic.changeLens();
+ $('returnPass').onclick=()=>traffic.returnPass(camera);
+ $('landing').onclick=()=>watchFlight(false);
+ $('takeoff').onclick=()=>watchFlight(true);
+ $('wideLake').onclick=()=>focus(lakeName);
  $('newYear').onclick=openCelebration;
+ $('yearLens').onclick=()=>watchFrom(active==='Downtown at night'?'Space Needle':'Downtown at night');
+ $('yearViews').onchange=e=>{
+    const place=e.target.value;
+    e.target.value='';e.target.blur();
+    watchFrom(place);
+ };
  $('zoomOut').onclick=()=>toggleLandmark();
  $('findHome').onclick=()=>toggleLandmark(homeName);
  bindNavigation(viewLabel,focus,holdView);
@@ -1288,8 +1386,10 @@ function hook(){
  window.addEventListener('hashchange',()=>{if(mode==='gallery'&&!failed)$('mode').click();routeFromURL();});
  $('reset').onclick=()=>layer!=='full'?floor(layer):focus(active);
  $('mode').onclick=()=>{
+    if(traffic?.following&&!boatView(active))focus(lakeName);
     if(previousView)toggleLandmark();
     stopTour();portrait=false;mode=mode==='3d'?'gallery':'3d';study=false;
+    if(boatView(active)&&ready)return focus(active);
     if(orbitCtrl)orbitCtrl.enabled=orbit&&mode==='3d';
     journey=null;keys.clear();labels();queue();
  };
@@ -1303,7 +1403,11 @@ function hook(){
    if(mode==='3d')$('mode').click();
    study=!study;labels();
  };
- $('time').onclick=()=>{night=!night;nightOverride=night;lighting()};
+ $('time').onclick=()=>{
+    if(traffic.following)focus(lakeName);
+    night=!night;nightOverride=night;lighting();
+    if(active===lakeName)labels();
+ };
  document.querySelectorAll('[data-floor]').forEach(b=>b.onclick=()=>floor(b.dataset.floor));
  document.querySelectorAll('[data-move]').forEach(b=>{
     b.onpointerdown=e=>{pauseForExploration();b.setPointerCapture(e.pointerId);keys.add(b.dataset.move);};
@@ -1330,6 +1434,7 @@ function hook(){
     if(!e.isPrimary)return;
     if(!drag&&!pressedAt){
        canvas.style.cursor=bellAt(e)||tableAt(e)!=null||pianoAt(e)||inspection?.hit(e)||(atDock()&&doorHit(e))?'pointer':
+          !e.buttons&&boatAt(e)>=0?'zoom-in':
           !e.buttons&&landmarkAt(e)?(previousView||active===homeName?'zoom-out':'zoom-in'):'';
        return;
     }
@@ -1347,13 +1452,16 @@ function hook(){
  canvas.onpointerup=e=>{
    if(!e.isPrimary)return;
    if(pressedAt&&Math.hypot(pressedAt[0]-e.clientX,pressedAt[1]-e.clientY)<(e.pointerType==='touch'?10:5)){
-      const landmark=landmarkAt(e);
+      const boat=boatAt(e),landmark=boat<0&&landmarkAt(e);
       const pick=tableAt(e);
       if(bellAt(e))ringBell();
       else if(pick!=null)pendingPick=pick;
       else if(inspection?.hit(e,true))inspection.open();
       else if(pianoAt(e))instrument.open();
       else if(atDock()){if(doorHit(e))enterHome();}
+      else if(boat>=0){
+        traffic.watchBoat(boat,camera);canvas.style.cursor='';labels();queue();
+      }
       else if(landmark)toggleLandmark(landmark);
       else if((isEntrance()||active==='Dock approach'||active==='Entry hall'||active==='Buddha')&&doorHit(e))doorToggle();
    }
@@ -1371,10 +1479,12 @@ function hook(){
  window.addEventListener('resize',resize);
  window.addEventListener('blur',()=>{keys.clear();shiftHeld=false;drag=pressedAt=null;});
  window.addEventListener('keydown',e=>{
-    if(celebration?.active||$('tools').open)return;
+    if($('tools').open)return;
     shiftHeld=e.shiftKey;
     if(letter?.active||collection?.active||instrument?.active||e.defaultPrevented||inspection?.held||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.key==='Escape'&&(traffic?.following||manualLens)&&!previousView)return focus(lakeName);
     if(e.key==='Escape'&&(previousView||active===homeName)&&mode==='3d')return toggleLandmark();
+    if(e.key==='Escape'&&celebration?.active)return celebration.close();
     if(tour||journey){
       if(e.key==='Escape'){stopTour();return}
       if(atDock()){
@@ -1486,6 +1596,7 @@ const stairHeight=(x,z)=>{
 let level=0;
 let shiftHeld=false;
 function markExplored(){
+ if(traffic.following){traffic.release();manualLens=true;labels()}
  if(inWalk()&&!previousView)(tour||journey).explored=true;
 }
 function lookBy(yaw,pitch){
@@ -1533,16 +1644,29 @@ const reduce=matchMedia("(prefers-reduced-motion: reduce)");
 let prev=performance.now(),lastWater=0;
 function tick(t){
  if(failed)return;
- const dt=Math.min((tour||journey) ? .19 : .072,Math.max(0,(t-prev)*.001));prev=t;
- if(celebration?.active){
-    if(!document.hidden)celebration.paint(t);
-    requestAnimationFrame(tick);return;
- }
+ const elapsed=Math.max(0,(t-prev)*.001);prev=t;
+ const dt=Math.min((tour||journey) ? .19 : .072,elapsed);
+ const showing=celebration?.active;
+ if(showing&&!document.hidden)celebration.advance(t,camera);
  if(inspection?.held||letter?.active){
     if(!document.hidden)(letter?.active?letter:inspection).paint(dt);
     requestAnimationFrame(tick);return;
  }
  if(mode==='3d'){
+    if(!document.hidden&&(!reduce.matches||traffic.following)){
+       const shot=traffic.advance(Math.min(.5,elapsed),camera,reduce.matches);
+       if(shot&&shot!=='done'){
+          if(traffic.cut&&!reduce.matches)$('veil').animate([{opacity:1},{opacity:0}],{duration:450});
+          const hint=trafficHints[shot];
+          if(shot==='tinuviel'){
+             const title=traffic.close?'Full sail':'Hull detail';
+             if($('hullDetail').textContent!==title)$('hullDetail').textContent=title;
+          }
+          if($('hint').textContent!==hint)$('hint').textContent=hint;
+          queue();
+       }
+       if(shot==='done')focus(lakeName);
+    }
     if(zoomFrame){
        if(!zoomFrame(t))zoomFrame=null;
        queue();
@@ -1560,13 +1684,13 @@ function tick(t){
  // Start partway up, in clear view from the lake. Use the same position
  // for full redraws, the idle lake pass, and day/night lighting changes.
  env.elevatorHeight.value=elevatorHeight(23+(reduce.matches?0:Math.max(0,t-elevatorStart)*.001));
- const lakeInterval=active==='Space Needle'?32:t-lastInput>65000?185:49;
+ const lakeInterval=showing||active==='Space Needle'||active===lakeName||active===terminalName?32:t-lastInput>65000?185:49;
  if(needFrame&&mode==='3d'&&!document.hidden){
    env.timer.value=reduce.matches?0:t*.001;
    needFrame=false;
    draw();lastWater=t;
- }else if(!collection?.active&&!instrument?.active&&mode==='3d'&&layer==='full'&&!document.hidden&&!reduce.matches&&t-lastWater>=lakeInterval){
-   env.timer.value=t*.001;renderer.render(water,camera);lastWater=t;
+ }else if(!collection?.active&&!instrument?.active&&mode==='3d'&&layer==='full'&&!document.hidden&&(!reduce.matches||showing)&&t-lastWater>=lakeInterval){
+   env.timer.value=reduce.matches?0:t*.001;renderLake();lastWater=t;
  }
  requestAnimationFrame(tick);
 }
@@ -1593,6 +1717,7 @@ async function init(){
  const tasks=Object.entries({...images,lights:compact.lights,needle:window.needleDetail||'assets/textures/needle.png',
     magnetFaces:window.magnetFaces||'assets/textures/magnets.jpg',
     park:window.parkDetail||'assets/textures/gas-works.jpg',
+    kenmore:window.kenmoreDetail||'assets/textures/kenmore.jpg',
     west:window.westDetail||'assets/textures/westlake.jpg',
     aurora:window.auroraDetail||'assets/textures/aurora.jpg'}).map(([i,url])=>loadTexture(i,url));
  if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms',window.roomAtlas||'assets/rooms.jpg?v=daylight'));
@@ -1621,7 +1746,7 @@ async function init(){
  orbitCtrl=new OrbitControls(camera,canvas);orbitCtrl.enablePan=false;orbitCtrl.maxPolarAngle=Math.PI*.505;
  orbitCtrl.minDistance=6.4;orbitCtrl.maxDistance=38;
  orbitCtrl.addEventListener('change',queue);
- celebration=newYear({renderer,env,skyline:textures.night,cacheDeck,reduce,resume:queue});
+ celebration=newYear({renderer,env,reduce,changed:celebrationChanged});
  ready=true;routeFromURL();
  draw();needFrame=false;
  $('navigation').hidden=false;$('loading').hidden=true;

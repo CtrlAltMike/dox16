@@ -26,7 +26,19 @@ vec3 lake(vec3 dir, vec3 backdrop){
     float above=cameraPosition.y-lakeY;
     vec3 spot=cameraPosition-dir*above/min(-.00001,dir.y);
     float depth=length(spot.xz-cameraPosition.xz);
+    #ifdef WEST_WATER
+    if(depth>1650.)return backdrop;
+    float footprint=min(4.,depth*depth/(max(.12,above)*float(textureSize(trafficView,0).y))*0.12);
+    vec3 motion=vec3(0.);
+    if(isNight<.5){
+        for(int i=0;i<4;i++)motion+=boatWake(spot.xz,boatTracks[i],footprint);
+        motion.z+=floats(spot.xz,footprint);
+        if(depth<190.)motion.xy+=airplaneSwell(spot.xz,trail.z)+airplaneSwell(spot.xz,trail.w);
+    }
+    if(depth>350.)return movingWater(backdrop,spot.xz,coords,vec2(0.),motion.z,depth);
+    #else
     if(depth>350.)return backdrop;
+    #endif
     vec2 uv=spot.xz;
     float t=timer;
     // Long, low wakes cross a shorter wind chop. Rotate the slope vectors
@@ -44,6 +56,9 @@ vec3 lake(vec3 dir, vec3 backdrop){
     float slipsLee=smoothstep(-1.,3.6,slabDistance(uv,vec2(-86.5,-21.),vec2(22.,32.)));
     breeze*=mix(.36,1.,min(1.,pierLee))*mix(.32,1.,yachtLee)*mix(.4,1.,slipsLee);
     vec2 slope=l*.056+(m*.075+s*.038)*(.27+.74*gust+.53*breeze)+windSlope(uv,breeze);
+    #ifdef WEST_WATER
+    slope+=motion.xy;
+    #endif
     float dist=length(spot-cameraPosition);
     float far=smoothstep(17.,70.,depth);
     vec3 n=normalize(vec3(slope.x,1.,slope.y));
@@ -160,12 +175,15 @@ vec3 lake(vec3 dir, vec3 backdrop){
         lights=max(lights,.87*textureLod(horizon,vec2(u,.541+shift),2.15).rgb);
         float strength=smoothstep(.0,.45,lights.r-.29)*exp(5.6*dir.y)*occl;
         surface+=lights*lights*vec3(.84,.64,.43)*strength*(.77+2.8*crest+.12*breeze);
-        #ifdef DECK_SHOW
-        surface+=deckReflection(r,breeze)*occl*(.24+.62*f);
+        #ifdef NEW_YEAR
+        if(nye)surface+=newYearReflection(r,breeze)*occl*(.24+.62*f);
         #endif
     }
     surface*=.49+.51*sunlit;
     vec3 c=mix(surface,backdrop,smoothstep(110.,345.,depth));
+    #ifdef WEST_WATER
+    c=movingWater(c,uv,coords,slope,motion.z,depth);
+    #endif
     return c;
 }
 void main(){
@@ -175,11 +193,15 @@ void main(){
    // and silhouettes. Diverging before dFdx produces a horizontal bright seam.
    vec3 dir=normalize(wp);
    vec3 backdrop=environment(dir,cameraPosition.y-lakeY);
-   #ifdef DECK_SHOW
-   backdrop=deckSky(dir,backdrop);
-   #endif
    if(fg.a<.999){
+      #ifdef NEW_YEAR
+      if(nye&&dir.y>=0.)backdrop=newYearSky(dir,backdrop);
+      #endif
       vec3 bg=dir.y<0.?lake(dir,backdrop):backdrop;
+      #ifdef WEST_WATER
+      vec4 traffic=texture2D(trafficView,coords);
+      bg=bg*(1.-traffic.a)+traffic.rgb;
+      #endif
       // Expose for the room when looking out. Keep the bright shore and
       // cloud tones in range with a photographic highlight shoulder.
       vec3 windowLight=bg*(1.42-.42*smoothstep(.45,1.,bg));

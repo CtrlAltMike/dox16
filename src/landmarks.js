@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {kenmore} from './lake-traffic.mjs';
 
 // Match tools/lake/needle.hpp in the tour's coordinate system. The skyline
 // shader places the tower beyond the scene's far plane, so a mesh raycast
@@ -149,6 +150,8 @@ function deckView(position,target,fov){
    return [position,new T.Quaternion().setFromRotationMatrix(rot).toArray(),T.MathUtils.degToRad(fov)];
 }
 
+export const kenmoreView=position=>deckView(position,new T.Vector3(kenmore.x,3,kenmore.z+11),2.8);
+export const trafficView=position=>deckView(position,new T.Vector3(27,2,300),23);
 export const parkView=position=>deckView(position,parkCenter,12.8);
 export const bridgeView=position=>deckView(position,bridgeCenter,12.4);
 

@@ -175,7 +175,7 @@ void floats(vec a,vec b){
         if(t>len-14)boat(o+dir*7.4f,side,7.8f,false);
     }
 }
-void marinas(){
+void marinas(bool kenmore=false){
     // North-up reference grid with the Fairview origin at (1500,1100).
     auto pt=[](float x,float y){return vec{x*52/35.f-1500,1100-y*52/35.f,.04f};};
     auto row=[&](int x,int y,int u,int v,int s,float sail=.36f,float l=16){
@@ -183,7 +183,8 @@ void marinas(){
     };
     // Westlake, running north from Kenmore and AGC. Leave the launch lanes clear.
     west::frontage();
-    for(int y:{1525,1479,1442,1380})row(565,y,608,y,1,.26f);
+    // The terminal inset has its own animated landing float and ramp.
+    for(int y:{1525,1479,1442,1380})if(!kenmore||y<1479)row(565,y,608,y,1,.26f);
     row(524,1377,606,1377,-1,.18f,19);
     row(525,1262,602,1262,1,.12f);
     row(601,1262,601,1323,1,.14f,17);

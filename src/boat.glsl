@@ -2,6 +2,7 @@ uniform sampler2D horizon;
 uniform sampler2D needleDetail;
 uniform float elevatorHeight;
 #ifdef NEW_YEAR
+uniform bool nye;
 uniform float seconds;
 #endif
 uniform sampler2D parkDetail;
@@ -60,6 +61,7 @@ vec3 bankDetail(sampler2D atlas,vec3 base,vec2 pos,vec2 dx,vec2 dy,float halfCor
     return mix(base,detail,fade);
 }
 #ifdef WEST_WATER
+uniform sampler2D kenmoreDetail;
 vec2 westRipple(vec2 pos);
 #endif
 // The two reaches overlap by 48 skyline columns. Sample both there so
@@ -94,13 +96,6 @@ vec3 skylineSample(vec2 st,vec3 d,float elevation,vec2 horizontal,vec2 offset,fl
     dx.x-=floor(dx.x+.5);
     dy.x-=floor(dy.x+.5);
     vec3 base=textureGrad(horizon,st,dx,dy).rgb;
-    #ifdef NEW_YEAR
-    // Grade the haze before adding the separate fine steelwork.
-    float altitude=2501.22*d.y/max(.01,length(d.xz));
-    vec3 haze=mix(vec3(.075,.104,.18),vec3(.012,.022,.056),smoothstep(35.,380.,altitude));
-    base*=mix(vec3(1.),vec3(.61,.76,.99),smoothstep(18.,81.,altitude));
-    base=mix(base,haze,smoothstep(69.,208.,altitude));
-    #endif
     // Keep the central machinery and trusses at 8x resolution, with the
     // surrounding neighborhood at 2x horizontally. Both day/night pairs
     // include the shore seen through the structures and the first ripples.
@@ -108,14 +103,37 @@ vec3 skylineSample(vec2 st,vec3 d,float elevation,vec2 horizontal,vec2 offset,fl
     float level=640.-st.y*960.;
     if(column>5392.&&column<9440.&&level<320.&&level> -64.)
         base=westBank(base,vec2(column,level),dx,dy);
+    #ifdef WEST_WATER
+    vec2 terminal=vec2(column-5196.,84.-level);
+    vec2 terminalEdge=min(terminal,vec2(256.,128.)-terminal);
+    if(min(terminalEdge.x,terminalEdge.y)>0.){
+        if(level<0.)terminal+=westRipple(vec2(column,level));
+        vec2 uv=terminal/256.+vec2(0.,.5*isNight);
+        vec2 zoom=vec2(64.,3.75);
+        vec3 close=textureGrad(kenmoreDetail,uv,zoom*dx,zoom*dy).rgb;
+        base=mix(base,close,smoothstep(0.,20.,terminalEdge.x)*smoothstep(0.,12.,terminalEdge.y));
+    }
+    #endif
     vec2 bridge=vec2(column-9688.,st.y*960.-480.);
     if(abs(bridge.x)<448.&&bridge.y>0.&&bridge.y<240.){
-        return bankDetail(auroraDetail,base,bridge,dx,dy,192.,448.,240.);
+        base=bankDetail(auroraDetail,base,bridge,dx,dy,192.,448.,240.);
     }
     vec2 park=vec2(column-11200.,st.y*960.-448.);
     if(abs(park.x)<544.&&park.y>0.&&park.y<224.){
-        return bankDetail(parkDetail,base,park,dx,dy,160.,544.,224.);
+        base=bankDetail(parkDetail,base,park,dx,dy,160.,544.,224.);
     }
+    #ifdef NEW_YEAR
+    if(nye){
+        // Grade the city and Westlake together, before adding the steelwork.
+        // The high-resolution shoreline tile includes part of the sky.
+        float altitude=2501.22*d.y/max(.01,length(d.xz));
+        vec3 haze=mix(vec3(.12,.123,.19),vec3(.012,.022,.056),smoothstep(38.,355.,altitude));
+        base*=mix(vec3(1.),vec3(.69,.79,.99),smoothstep(18.,81.,altitude));
+        // Retain illuminated buildings on the higher hillsides.
+        float lit=smoothstep(.36,.75,max(base.r,base.g));
+        base=mix(base,haze,(1.-lit)*smoothstep(72.,230.,altitude));
+    }
+    #endif
     // The Space Needle stands well behind Westlake. Project it at its
     // own range, and use the nearer city's depth mask in shoreline space.
     const vec2 pixels=vec2(16384.,960.);
@@ -165,11 +183,13 @@ vec3 skylineSample(vec2 st,vec3 d,float elevation,vec2 horizontal,vec2 offset,fl
         }
     }
     #ifdef NEW_YEAR
-    // Coloured floods on the legs and gallery. Preserve the red beacon.
-    float h=slope*range;
-    float wash=.5+.5*sin(seconds*1.24+h*.041);
-    vec3 lamps=mix(vec3(.43,.62,1.14),vec3(.84,.39,1.1),wash);
-    steel*=mix(lamps,vec3(1.),smoothstep(209.,217.,h));
+    if(nye){
+        // Coloured floods on the legs and gallery. Preserve the red beacon.
+        float h=slope*range;
+        float wash=.5+.5*sin(seconds*1.24+h*.041);
+        vec3 lamps=mix(vec3(.43,.62,1.14),vec3(.84,.39,1.1),wash);
+        steel*=mix(lamps,vec3(1.),smoothstep(209.,217.,h));
+    }
     #endif
     float block=0.;
     if(shore.y>0.){

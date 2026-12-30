@@ -40,6 +40,11 @@ const payload=`<script>{
  window.auroraDetail=${embed("assets/textures/aurora.jpg")};
  window.auroraView=${embed("assets/views/aurora-bridge.jpg")};
  window.westDetail=${embed("assets/textures/westlake.jpg")};
+ window.kenmoreDetail=${embed("assets/textures/kenmore.jpg")};
+ window.tinuvielView=${embed("assets/views/tinuviel.jpg")};
+ window.patrolView=${embed("assets/views/harbor-patrol.jpg")};
+ window.kenmoreView=${embed("assets/views/kenmore-air.jpg")};
+ window.trafficView=${embed("assets/views/lake-traffic.jpg")};
  window.westFrames={
     "Queen Anne Hill":${embed("assets/views/queen-anne-hill.jpg")},
     "Westlake marinas":${embed("assets/views/westlake-marinas.jpg")},

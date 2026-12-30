@@ -163,42 +163,70 @@ button{font-weight:500}
  #dockActions button{padding:10px 6px}
  #newYear svg{display:none}
 }
-.celebrating #navigation,.celebrating #veil,.celebrating #photo,.celebrating #pickup{display:none}
-#midnight{position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;max-width:none;height:100dvh;max-height:none;background:transparent;color:white;overflow:hidden}
-#midnight::backdrop{background:transparent}
-#showTools{display:flex;align-items:flex-start;justify-content:space-between;padding:clamp(14px,3vw,32px);padding-top:max(18px,env(safe-area-inset-top));text-shadow:0 2px 9px #04101d}
-#showClock{font-variant-numeric:tabular-nums}
-#showDate{font-size:11px;letter-spacing:.17em;text-transform:uppercase;color:#ffda94;font-weight:600}
-#showTime{font-size:clamp(24px,3.3vw,36px);letter-spacing:.025em;font-weight:300}
-#meridiem{font-size:12px;letter-spacing:.06em}
-#showButtons{display:flex;gap:4px;align-items:center;background:#0e192c99;border-radius:24px;padding:3px;border:1px solid #d6e7ff40}
-#showButtons button{border-radius:20px;min-height:38px;color:#fff}
+/* The show shares the tour toolbar. Only the buttons intercept gestures. */
+#midnight{display:flex;align-items:center;gap:9px;margin-right:auto;color:#fff;
+ background:#0b192ee6;border:1px solid #d6e7ff4a;padding:5px 6px 5px 15px;
+ border-radius:14px;box-shadow:0 3px 20px #07132333;backdrop-filter:blur(14px)}
+#showClock{font-variant-numeric:tabular-nums;white-space:nowrap;min-width:105px}
+#showDate{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#ffda94;font-weight:600}
+#showTime{font-size:19px;letter-spacing:.015em;font-weight:500}
+#meridiem{font-size:10px;letter-spacing:.06em}
+#showButtons{display:flex;align-items:center;gap:2px;pointer-events:auto}
+#showButtons button{display:flex;align-items:center;justify-content:center;gap:7px;
+ color:white;min-height:42px;min-width:40px;padding:8px 12px}
 #showButtons button:hover{background:#ffffff1c}
-#showButtons #endYear{color:#111c30;background:#fff5dc}
-#showButtons button:focus-visible{outline:2px solid #ffcf7c;outline-offset:1px}
-#showButtons{position:relative}
-#yearSound:not([hidden]){display:flex;align-items:center;justify-content:center;gap:7px;color:#ffda94}
-#yearSound.audible{color:white}
+#showButtons #endYear{color:#111c30;background:#fff2cf;margin-left:4px}
+#showButtons #endYear:hover{background:white}
+#showButtons #yearSound{color:#ffda94}
+#showButtons #yearSound.audible{color:white}
 #yearSound.audible .silent,#yearSound:not(.audible) .waves{display:none}
-#yearLens{min-width:86px}
-@media(max-width:560px){
- #showButtons #yearSound{position:absolute;right:0;top:calc(100% + 8px);background:#0e192ccc;border:1px solid #d6e7ff40;padding-inline:14px}
+#showViews{display:flex;align-items:center;background:#ffffff13;border-radius:9px}
+#showViews #yearLens{min-width:90px;padding-inline:10px}
+#viewAngles{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;width:83px;height:40px;font-size:14px;font-weight:500;border-left:1px solid #ffffff29}
+#viewAngles:after{content:"";width:7px;height:7px;transform:translateY(-2px) rotate(45deg);border:solid #ffda94;border-width:0 2px 2px 0}
+#viewAngles:focus-within{outline:2px solid #ffda94;border-radius:8px}
+#viewAngles:hover{background:#ffffff1c;border-radius:8px}
+#yearViews{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+#greeting{position:absolute;left:0;right:0;bottom:max(13%,98px);text-align:center;
+ color:#fff3d5;font:italic clamp(25px,3vw,44px) Georgia,serif;text-shadow:0 1px 6px #001022,0 0 24px #ffac4866}
+@media(max-width:1050px){
+ #showButtons button{padding-inline:8px;font-size:13px}
+ #showButtons button span{display:none}
+ .celebrating #resumeAt{display:none}
 }
-@media(max-width:490px){
- #showTools{padding-inline:10px;gap:4px;flex-wrap:wrap}
- #showButtons{gap:1px}
- #showButtons button{font-size:12px;padding:9px 8px}
- #yearLens{min-width:72px}
- #showTime{font-size:21px}
- #showDate{font-size:10px}
- #meridiem{font-size:10px}
+@media(max-width:1210px){
+ .celebrating #navigation header:has(#resumeTour:not([hidden])) #quick{display:none}
 }
-@media(max-width:355px){
- #showButtons button{padding-inline:6px}
- #yearLens{min-width:66px}
+@media(max-width:860px){
+ .celebrating #navigation #resumeTour,.celebrating #navigation #quick{display:none}
+ .celebrating #navigation #topBar{padding:0;background:transparent;border:0}
 }
-#greeting{position:absolute;width:100%;bottom:0;padding:4vh 0 max(4vh,env(safe-area-inset-bottom));text-align:center;color:#fff3d5;font:italic clamp(27px,4vw,48px) Georgia,serif;text-shadow:0 2px 14px #000,0 0 25px #ffac4850}
-#greeting:not(:empty){background:linear-gradient(transparent,#060b177d)}
+@media(max-width:600px){
+ #midnight{padding:3px 4px 3px 9px;gap:3px}
+ #showClock{min-width:83px}
+ #showTime{font-size:15px}
+ #showDate,#meridiem{font-size:9px}
+ #showButtons button{min-width:34px;padding-inline:6px;font-size:12px;min-height:38px}
+ #showViews #yearLens{min-width:70px;padding-inline:6px}
+ #viewAngles{width:61px;height:37px;gap:6px;font-size:12px}
+ #viewAngles:after{width:6px;height:6px}
+ #showButtons #endYear{margin-left:1px}
+ #showButtons{gap:0}
+ .celebrating #navigation #more{min-height:44px}
+ .celebrating #navigation #more svg{display:none}
+ .celebrating #navigation header{gap:4px;left:8px;right:8px}
+ .celebrating.touring #greeting{bottom:calc(144px + env(safe-area-inset-bottom))}
+}
+@media(max-width:439px){
+ #showViews #yearLens{display:none}
+ #viewAngles{border:0}
+}
+@media(max-width:360px){
+ #showButtons button{min-width:31px;padding-inline:4px}
+ #meridiem{display:none}
+ #showClock{min-width:65px}
+ #showDate{font-size:8px;letter-spacing:.04em}
+}
 </style>
 <style>#pickup{position:fixed;z-index:1;color:#fffaf1;border:1px solid #ffffff77;background:#123947ed;box-shadow:0 2px 14px #0f181e55;border-radius:30px;transform:translate(-50%,-100%);padding:9px 14px;font-size:13px;letter-spacing:.01em}
 #pickup:hover,#pickup:focus-visible{background:#1e5566}
@@ -476,7 +504,38 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 <div id="photoWrap"><img id="photo" alt="Rendered view of Dox #16"></div><div id="veil"></div>
 <div id="loading"><div class="panel"><h1>Dox #16</h1><div id="status" role="status">Opening the houseboat…</div><a id="fallback" href="assets/views/lakefront.jpg" hidden>Open the lakefront view</a></div></div>
 <main id="navigation" hidden>
+<div id="greeting" role="status"></div>
 <header>
+  <section id="midnight" aria-label="New Year’s Eve at the Space Needle" hidden>
+    <div id="showClock" role="timer"><span id="showDate">December 31</span><div><span id="showTime">11:59:45</span> <span id="meridiem">PM</span></div></div>
+    <div id="showButtons">
+      <button id="yearSound" hidden aria-label="Enable firework sound">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path class="waves" d="M15.5 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+          <path class="silent" d="m16 9 6 6m0-6-6 6"/>
+        </svg><span>Enable sound</span>
+      </button>
+      <div id="showViews">
+        <button id="yearLens">Lower deck</button>
+        <label id="viewAngles" title="More fireworks views">Views
+          <select id="yearViews" aria-label="Fireworks viewpoints">
+            <option disabled selected value="">Watch the fireworks</option>
+            <option value="here">Face the Needle from here</option>
+            <option value="Picture window">Living room windows</option>
+            <option value="Office bedroom">Upstairs window</option>
+            <option value="Terrace">Upper deck</option>
+            <option value="Downtown at night">Lower deck</option>
+            <option value="Space Needle">Space Needle close-up</option>
+          </select>
+        </label>
+      </div>
+      <button id="replayYear" aria-label="Replay" title="Restart the countdown">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 .9 6"/></svg><span>Replay</span>
+      </button>
+      <button id="endYear" title="End New Year’s Eve">Done</button>
+    </div>
+  </section>
   <button id="resumeTour" class="pill" hidden><svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M4 2.9a1 1 0 011.5-.9L16 8.1a1 1 0 010 1.8L5.5 16a1 1 0 01-1.5-.9z" fill="currentColor"/></svg><span><span id="resumeLabel">Resume tour</span><small id="resumeAt"></small></span></button>
   <div class="actions" id="topBar">
     <div id="quick" hidden></div>
@@ -520,6 +579,15 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
       <button id="ringBell" hidden>Ring bell</button>
       <button id="playPiano" hidden aria-haspopup="dialog">Play piano</button>
       <button id="zoomOut" hidden>Zoom out</button>
+      <button id="sailTinuviel" hidden>Watch Tinuviel</button>
+      <button id="watchPatrol" hidden>Harbor Patrol</button>
+      <button id="switchPatrol" hidden>Watch Patrol 9</button>
+      <button id="hullDetail" hidden>Hull detail</button>
+      <button id="returnPass" hidden>Return pass</button>
+      <button id="lakeTraffic" hidden>Lake traffic</button>
+      <button id="landing" hidden>Watch landing</button>
+      <button id="takeoff" hidden>Watch takeoff</button>
+      <button id="wideLake" hidden>Wide view</button>
       <button id="findHome" hidden title="Zoom in on the floating home">Sleepless in Seattle</button>
       <button id="door" hidden>Open door</button><button id="walk">Walk inside</button>
     </div>
@@ -529,7 +597,7 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
     <div class="options" id="tourActions">
       <button id="continueWalk" hidden>Resume tour</button><button id="tour">Guided tour</button>
       <button id="hall" hidden>Walk the hall</button>
-      <button id="newYear" hidden aria-haspopup="dialog" aria-controls="midnight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><path d="M11 2v5m0 7v2m0 3v3M1 11h5m10 0h5M4 4l3 3m8 8 3 3M4 18l3-3m8-8 3-3M11 10v2m-1-1h2M20 1v2m-1-1h2"/></svg>New Year’s Eve</button>
+      <button id="newYear" hidden aria-controls="midnight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><path d="M11 2v5m0 7v2m0 3v3M1 11h5m10 0h5M4 4l3 3m8 8 3 3M4 18l3-3m8-8 3-3M11 10v2m-1-1h2M20 1v2m-1-1h2"/></svg>New Year’s Eve</button>
     </div>
   </section>
   <section>
@@ -550,22 +618,6 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
   </section>
 </dialog>
 <button id="pickup" data-place="above" hidden aria-haspopup="dialog">Pick up Buddha</button>
-<dialog id="midnight" aria-label="New Year’s Eve at the Space Needle">
-  <div id="showTools">
-    <div id="showClock" role="timer"><span id="showDate">December 31</span><div><span id="showTime">11:59:45</span> <span id="meridiem">PM</span></div></div>
-    <div id="showButtons">
-      <button id="yearSound" hidden>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 9h4l5-4v14l-5-4H3z"/>
-          <path class="waves" d="M15.5 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
-          <path class="silent" d="m16 9 6 6m0-6-6 6"/>
-        </svg><span>Enable sound</span>
-      </button>
-      <button id="yearLens">Close-up</button><button id="replayYear">Replay</button><button id="endYear" autofocus>Done</button>
-    </div>
-  </div>
-  <div id="greeting" role="status"></div>
-</dialog>
 <dialog id="note" aria-label="Handwritten note" aria-describedby="noteText">
   <span id="noteText" role="status"></span>
   <div class="pill" id="noteActions">
@@ -630,6 +682,6 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 </dialog>
 
 <script src="scene.js"></script>
-<script src="tour.js?v=01daa62c9f49"></script>
+<script src="tour.js?v=9d47f7fe992f"></script>
 </body>
 </html>

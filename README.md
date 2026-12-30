@@ -11,13 +11,29 @@ From the dock, tap the door or choose **Walk inside** to stop in the living room
 - Select the room name in the tour bar to jump to another stop. **Page Up** and **Page Down** also move between stops. **Skip walk** goes straight to the destination on a short walk.
 - Open **Menu** for nearby activities, room shortcuts, saved views and lighting. Choose a different room or close the tour bar to explore independently. **Resume tour** returns to your place, even after a side trip. This bookmark lasts until you finish, start a new guided tour or reload the page.
 
+## Lake traffic
+
+From the upper deck, choose **Lake traffic** (`#lake-traffic`). Tap a moving boat to follow it for 22 seconds through a long lens. Look for Seattle Police Harbor Patrol, *Tinuviel*, the green trawler *Fairview*, a blue sloop with a numbered mainsail and a timber-trimmed ketch with tanbark sails. They and the floatplanes also pass during the regular daytime tour. Drag to take over the camera. **Wide view** or Escape returns to the lake while traffic keeps moving.
+
+Choose **Harbor Patrol** (`#harbor-patrol`) for a 32-second pass by Patrol 2 with its red firefighting monitor and open rescue deck. **Watch Patrol 9** switches to the larger response boat heading north. These models approximate the hulls and gear in [Vigor’s fleet photograph](https://www.vigormarine.com/projects/rb-m-tactical) and the [Seattle Harbor Patrol photo collection](https://www.usfirepolice.net/wa_washington/wa_seattle_police_harbor.html). In the regular tour the two police boats and *Fairview* take turns on a simulated route. The police boats each leave a twin waterjet trail.
+
+Choose **Tinuviel** (`#tinuviel`) for a 41-second pass from the upper deck. **Hull detail** and **Full sail** let you hold either framing. **Return pass** brings her back on the opposite tack. Her navy hull, silver scrolls, lettering and cockpit gear follow the family photographs. The dimensions come from [Sailboatdata’s Hunter 41 AC](https://sailboatdata.com/sailboat/hunter-41-ac/) and the deck and furling sail plans in the [Hunter 41 manual](https://sbo.sailboatowners.com/downloads/Hunter_41_94116216.pdf#page=44). The 19.15 m mast height above the water matches the furling option. The hull sections, sail curvature and smaller fittings are approximations.
+
+Every flight uses the [Kenmore Air Lake Union terminal on Westlake](https://kenmoreair.com/Terminals/). Choose **Kenmore Air** (`#kenmore-air`) for a view of the float. Its placement uses the [W55 airport reference point](https://www.airnav.com/airport/LKE), with an illustrative pier, building and berths. In the ordinary tour the plane taxis all the way in, stops for 34 seconds and heads out from the same berth. **Watch landing** and **Watch takeoff** follow the plane from the deck, including the dock and pilot signal. These replays skip the middle of the taxi while leaving boat and wake timing alone.
+
+The tour shows the summer buoy installation. The five positions, white spars with orange markings, four-second white flashes and quick yellow warnings come from the [Coast Guard Light List, Volume VI, entries 18215.1–18215.5](https://www.navcen.uscg.gov/sites/default/files/pdf/lightLists/LightList_V6_2025.pdf#page=126). The [FAA Chart Supplement for W55](https://aeronav.faa.gov/afd/22JAN2026/NW_268_22JAN2026.pdf#page=2) describes five microphone clicks on 122.9 MHz and a 60-second warning. The tour simulates those clicks locally. The aircraft is modeled after [Kenmore Air’s DHC-2 Beaver](https://kenmoreair.com/fleet/). Times, courses and wake strengths are illustrative.
+
+The boats travel east of the buoy line. Their wakes follow the hulls at a 19.5° half-angle and keep spreading while the boats are out of view. Each powerboat’s wake reaches the house about 55 seconds after it passes. Run `node tools/check-lake-traffic.mjs` to check the marker spacing, warning timing, patrol rotation, clearances and wake arrivals.
+
 ## New Year’s Eve
 
-Choose **New Year’s Eve** at the dock, from the Space Needle view or under **Menu**. The shortcut `#new-years-eve` opens the show directly. You start on the lower deck beside the swim ladder, looking across Lake Union. Use **Close-up** and **Deck view** to switch perspectives without interrupting the show.
+Choose **Menu → New Year’s Eve** from anywhere in the 3D walk. The lights switch to night and the countdown starts where you’re standing. A guided walk pauses in place. Walk, drag to look around, change rooms or resume the guide while the show continues. The shortcut `#new-years-eve` starts the show on the lower deck beside the swim ladder.
 
-The simulated clock starts on December 31 at 11:59:45 PM. At midnight the Space Needle launches a display lasting about 43 seconds. If your browser waits for a tap, choose **Enable sound**. The first boom reaches the deck about 7½ seconds after midnight. The last echoes continue as the sky clears. **Mute** quiets the show. **Replay** restarts the countdown. **Done** or **Esc** stops the sound and returns to the previous view.
+Choose **Views → Face the Needle from here** to turn in place. Walls still block the view. The same list has clear sightlines through the living room and upstairs windows, from either deck and through the close-up lens.
 
-The Space Needle is about 2,500 metres from the deck in the model. `src/firework-audio.js` uses the position and time of each launch, aerial burst and gold curtain from `src/fireworks.js`. It calculates the travel time through still air at 5 °C, then mixes the stereo effects in `docs/assets/fireworks.wav` for playback. Both views share the same listening position.
+The simulated clock starts at 11:59:45 PM on December 31. At midnight the Space Needle launches a display lasting about 43 seconds. The first boom reaches the deck about 7½ seconds after midnight. The last echoes continue as the sky clears. Choose **Enable sound** if the browser needs a tap. **Mute** quiets the show. **Replay** restarts the countdown. **Done** stops the show and restores the usual lighting at your current location.
+
+The Space Needle is about 2,500 metres from the deck in the model. `src/firework-audio.js` uses the position and time of each launch, aerial burst and gold curtain from `src/fireworks.js`. It calculates the travel time through still air at 5 °C, then mixes the stereo effects in `docs/assets/fireworks.wav` for playback. The direction and delay follow the listener. The booms sound softer and less sharp indoors.
 
 The original sequence draws on [FOX 13 Seattle’s 2025 fireworks video](https://www.fox13seattle.com/video/1570011) and waterfront photographs from [SeattlePI](https://www.seattlepi.com/local/seattleentertainment/article/no-events-at-the-space-needle-this-year-years-eve-16703572.php) and [West Seattle Blog](https://westseattleblog.com/2022/12/new-years-eve-space-needles-plan-for-welcoming-2023-fireworks-lights-and-drones/). The deck view uses the tour’s houseboat, night skyline and moving water. In `src/fireworks.js`, heights are metres above the lake and times are seconds from midnight. The clock and particles share one timeline, which pauses while the tab is hidden.
 
@@ -170,6 +186,7 @@ The regular build uses the finished images in `docs/assets/textures` and the Eas
     cp GasWorks.jpg "$root/docs/assets/textures/gas-works.jpg"
     cp Aurora.jpg "$root/docs/assets/textures/aurora.jpg"
     cp Westlake.jpg "$root/docs/assets/textures/westlake.jpg"
+    cp Kenmore.jpg "$root/docs/assets/textures/kenmore.jpg"
     cd "$root"
     npm run build
     node tools/offline.mjs

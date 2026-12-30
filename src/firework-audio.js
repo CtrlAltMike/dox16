@@ -3,7 +3,8 @@ import {needleSite,showDeck} from './landmarks.js';
 // Still winter air, 5 °C. The fireworks' local +z points at the deck.
 // Looking through the telephoto lens doesn't move the listener.
 const speed=Math.sqrt(1.4*287.05*(273.15+5));
-const delta=showDeck.clone().sub(needleSite(0));
+const site=needleSite(0);
+const delta=showDeck.clone().sub(site);
 const range=Math.hypot(delta.x,delta.z);
 export function arrival({time,x,y,z}){
    return time+Math.hypot(x,y-delta.y,range-z)/speed;
@@ -55,10 +56,16 @@ async function soundtrack(reports){
 
 export function showAudio(button){
    let context,level,track,loading,voice,midnight,muted=false;
+   let travel,pan,windowFilter,attenuation;
+   const direction=site.clone(),right=site.clone();
+   // Start the mixed reel early by this amount so that a listener moving
+   // closer to the Needle can hear it sooner than on the reference deck.
+   const lead=.4;
    function updateButton(){
       const on=!muted&&context.state==='running';
       button.querySelector('span').textContent=on?'Mute':'Enable sound';
       button.title=on?'Mute fireworks':'Hear the fireworks about 7½ seconds after each flash';
+      button.setAttribute('aria-label',on?'Mute fireworks':'Enable firework sound');
       button.classList.toggle('audible',on);
    }
    function unlock(){
@@ -69,6 +76,12 @@ export function showAudio(button){
          if(!context){
             context=new AudioContext();
             level=context.createGain();
+            pan=context.createStereoPanner();
+            windowFilter=context.createBiquadFilter();
+            windowFilter.type='lowpass';
+            windowFilter.Q.value=-3;
+            attenuation=context.createGain();
+            pan.connect(windowFilter).connect(attenuation).connect(level);
             level.connect(context.destination);
             context.onstatechange=updateButton;
          }
@@ -89,19 +102,34 @@ export function showAudio(button){
       if(!voice)return;
       voice.stop();
       voice.disconnect();
+      travel.disconnect();
       voice=null;
    }
-   function sync(t){
+   function sync(t,view,inside){
       if(!track||context.state!=='running'||t>=track.duration)return;
       const now=context.currentTime;
+      direction.subVectors(site,view.position);
+      const delay=lead+(direction.length()-delta.length())/speed;
+      right.set(1,0,0).applyQuaternion(view.quaternion);
+      // Remove the reel's original deck bias and follow the listener's head.
+      pan.pan.setTargetAtTime(.62*right.dot(direction.normalize())-.14,now,.065);
+      windowFilter.frequency.setTargetAtTime(16000*(.105**inside),now,.13);
+      attenuation.gain.setTargetAtTime(1-.32*inside,now,.13);
+      t+=lead;
       // A suspended audio device can resume later than the visual clock.
       // Seek into the existing tail instead of playing overdue launches.
-      if(voice&&Math.abs(now-midnight-t)<.15)return;
+      if(voice&&Math.abs(now-midnight-t)<.15){
+         travel.delayTime.setTargetAtTime(delay,now,.085);
+         return;
+      }
       stop();
+      if(t>=track.duration)return;
       midnight=now-t;
       voice=context.createBufferSource();
       voice.buffer=track;
-      voice.connect(level);
+      travel=context.createDelay(1);
+      travel.delayTime.value=delay;
+      voice.connect(travel).connect(pan);
       voice.start(Math.max(now,midnight),Math.max(0,t));
    }
    button.onclick=()=>{
