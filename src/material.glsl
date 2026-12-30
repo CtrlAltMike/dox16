@@ -3,6 +3,10 @@ uniform highp sampler2DShadow harborDepth;
 uniform mat4 harborVP;
 uniform sampler2D image;
 uniform sampler2D bathTex;
+#ifdef DOCK_GLASS
+uniform sampler2D pierView;
+uniform vec4 pierUV;
+#endif
 uniform mat4 bathVP;
 uniform vec2 bathPlane;
 uniform sampler2D illumination;
@@ -123,9 +127,29 @@ void main(){
     }
     if(id==5.){
         if(secondary>2.5)discard;
+        #ifdef DOCK_GLASS
+        if(eye.x>0.&&cut<.5){
+            vec2 uv=(wp.zy-pierUV.xy)*pierUV.zw;
+            float fade=secondary>0.?1.:smoothstep(.75*PIER_RANGE,PIER_RANGE,distance(cameraPosition,wp));
+            vec3 pier=texture2D(pierView,uv).rgb;
+            if(fade>0.)pier=mix(pier,grade(roomLight(10,wp,reflected,.12)),fade);
+            float coating=mix(.24,.085,isNight);
+            float weight=mix(coating,.9,pow(1.-abs(eye.x),5.));
+            gl_FragColor=vec4(pier*vec3(.93,.975,1.),weight);
+            return;
+        }
+        #endif
         vec3 pane=env;
         bool inner=interior>.5 && secondary==0. && wp.z> -9.17 && wp.x> -8.52 && wp.x<.24;
         if(inner)pane=grade(roomLight(roomAt(wp+.12*n),wp,reflected,.045));
+        // The cottage windows across the pier are visible in the glass as
+        // well. Use the dock capture here to avoid a recursive mirror pass.
+        else if(abs(wp.x-3.31)<.05 && wp.z> -16. && wp.z< -1. && n.x< -.9)
+            pane=grade(roomLight(10,wp,reflected,.12));
+        // The two side walls across the narrow gap are outside the probe
+        // box. Sample by direction so their reflections don't pin to a corner.
+        else if(n.z>.9 && wp.z> -11. && wp.z< -10. && wp.x> -8.4 && wp.x<10.2)
+            pane=grade(roomLight(10,bounds[30],reflected,.16));
         vec3 col=pane*vec3(.864,.936,.96)+vec3(.01,.02,.024);
         float al=inner ? .051+.48*fr : .39+.57*fr;
         if(isNight>.5)al=inner?.19+.42*fr:al*.42;

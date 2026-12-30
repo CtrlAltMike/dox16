@@ -21,6 +21,7 @@ import common from './boat.glsl';
 import reflections from './reflection.glsl';
 import {rooms} from './rooms.js';
 import {contacts} from './contacts.js';
+import {dockGlass} from './dock-glass.js';
 import {canopy} from './canopy.js';
 import {hillside,regrade} from './eastlake.js';
 import {unionHarbor} from './harbor.js';
@@ -87,6 +88,7 @@ let bell,collection,tableHit,letter,instrument,celebration,portrait=false,inspec
 let doorOpen=false,journey=null,pressedAt=null;
 let previousView=null,zoomFrame=null;
 const hingeAngle={value:0};
+const pierWindows=dockGlass();
 let elevatorStart=performance.now();
 const isEntrance=()=>active==='Front door';
 
@@ -314,6 +316,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
    }
    if(group===19)crowns.gather(name,mat,g);
    let material=mats[mat];
+   if(mat===5&&name.endsWith('· south | Glazing'))material=pierWindows.register(g,material);
    if(name==='Kitchen | Things on the breakfast bar'&&mat===140)labelHomework(g,material);
    let kind=0;
    if(group===22){
@@ -482,6 +485,7 @@ function locateHome(){
 // Cache the opaque foreground, glass and reflected shoreline for either
 // a tour camera or the fixed view from the deck during the countdown.
 function cacheScene(view){
+ pierWindows.render(renderer,scene,sky,env,view);
  if(!instrument?.active){
    const look=view.getWorldDirection(new T.Vector3());
    mirror.position.copy(view.position);mirror.position.y=lakeY*2-view.position.y;
