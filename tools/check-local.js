@@ -40,7 +40,21 @@ async page=>{
     await page.click('#more');
     await page.click('#mode');
     await verify('Candy dish');
-    return 'Verified local 3D, pickup and saved views without any fetch or network requests.';
+    await page.selectOption('#view','iMac desk');
+    await page.click('#useMac');
+    const input=page.locator('#macGuess');
+    await page.keyboard.type('waves');
+    if(await input.inputValue()!=='•••••')throw Error('Guess was not masked');
+    for(const action of ['Enter','arrow']){
+      if(action==='Enter')await page.keyboard.press(action);
+      else{await page.keyboard.type('dock');await page.click('#macTry')}
+      if(await input.inputValue()||!await page.isVisible('#mac')||
+         !await page.locator('#macResult').textContent())throw Error('Expected a clean retry');
+    }
+    await page.keyboard.press('Escape');
+    await page.locator('#mac').waitFor({state:'hidden'});
+    await verify('iMac desk');
+    return 'Verified local 3D, pickup, saved views and simulated iMac retries without network requests.';
   }finally{
     page.off('pageerror',onError);
     page.off('requestfailed',onFailure);

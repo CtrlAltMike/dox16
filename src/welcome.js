@@ -192,7 +192,10 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     const top=$('navigation').querySelector('header').getBoundingClientRect().bottom;
     // Keep the label off the object even at the low, close viewpoint.
     let place='above',px=cx,py=crown-18;
-    if(py<top+41){
+    // Leave the adjacent iMac screen clear even on narrow displays.
+    if(current===art&&name==='iMac desk'&&cy+Math.abs(cy-crown)<innerHeight-124){
+       place='below';py=cy+Math.abs(cy-crown)+39;
+    }else if(py<top+41){
        place='side';
        const offset=current===dish ? 1.65 : current===doll ? .59 : .84;
        px=clamp(cx+Math.abs(cy-crown)*offset+w+17,w+8,innerWidth-w-10);

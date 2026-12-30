@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {upright} from './upright.js';
+import {chopsticks} from './chopsticks.mjs';
 
 const $=id=>document.getElementById(id);
 const center=-3.532632,pitch=.025865,rail=-3.926;
@@ -46,7 +47,7 @@ function keyboard(meshes){
  return {keys,white,black};
 }
 
-export function piano({camera,roomView,meshes,queue,sit,resize}){
+export function piano({camera,roomView,meshes,queue,sit,resize,turnAround}){
  const {keys,white,black}=keyboard(meshes);
  const panel=$('instrument'),stage=$('keybed'),pedal=$('sustain'),sound=upright();
  const held=new Map(),ringing=new Set();
@@ -54,7 +55,7 @@ export function piano({camera,roomView,meshes,queue,sit,resize}){
  const bounds=new T.Box3(new T.Vector3(-4.3,.02,-4.36),new T.Vector3(-2.76,1.13,-3.54));
  const nearby=meshes.filter(m=>m.isMesh&&m.userData.group<=10&&!m.material.transparent);
  const player=/^Family \| (Upright case|Keyboard|Lattice music desk|Piano bench)$/;
- let previous,octave=4,latched=false,space=false;
+ let previous,octave=4,latched=false,space=false,recognize,discovered,revealTimer;
  const base=()=>12*(octave+1);
  function point(e){
    ray.setFromCamera({x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight},roomView);
@@ -150,6 +151,12 @@ export function piano({camera,roomView,meshes,queue,sit,resize}){
    ringing.delete(key.n);
    prepare();sound.strike(key.n,strength);
    move(key,true);
+   if(recognize(key.n,performance.now()))discovered=true;
+   // Give the player room to finish the phrase. No intermediate prompt.
+   if(discovered){
+     clearTimeout(revealTimer);
+     revealTimer=setTimeout(()=>close(true),900);
+   }
  }
  function sustain(){
    pedal.setAttribute('aria-pressed',String(space||latched));
@@ -170,23 +177,30 @@ export function piano({camera,roomView,meshes,queue,sit,resize}){
  function open(){
    if(panel.open)return;
    sit();
+   recognize=chopsticks();discovered=false;
    previous={position:camera.position.clone(),rotation:camera.quaternion.clone(),fov:camera.fov,zoom:camera.zoom,aspect:camera.aspect};
    document.body.classList.add('playing');
    panel.showModal();stage.focus();
    prepare();frame();
  }
- function close(){
+ function close(reveal=false){
    if(!panel.open)return;
+   clearTimeout(revealTimer);
    quiet();
-   camera.position.copy(previous.position);camera.quaternion.copy(previous.rotation);
-   camera.fov=previous.fov;camera.zoom=previous.zoom;camera.updateProjectionMatrix();
    document.body.classList.remove('playing');panel.close();
-   if(camera.aspect!==previous.aspect)resize();
+   if(discovered&&reveal){
+     $('playPiano').blur();
+     turnAround();
+   }else{
+     camera.position.copy(previous.position);camera.quaternion.copy(previous.rotation);
+     camera.fov=previous.fov;camera.zoom=previous.zoom;camera.updateProjectionMatrix();
+     if(camera.aspect!==previous.aspect)resize();
+   }
    queue();
  }
  $('playPiano').onclick=open;
- $('leavePiano').onclick=close;
- panel.oncancel=e=>{e.preventDefault();close()};
+ $('leavePiano').onclick=()=>close(true);
+ panel.oncancel=e=>{e.preventDefault();close(true)};
  $('lower').onclick=()=>{shift(-1);stage.focus()};
  $('higher').onclick=()=>{shift(1);stage.focus()};
  pedal.onclick=()=>{latched=!latched;sustain();stage.focus()};
@@ -204,7 +218,7 @@ export function piano({camera,roomView,meshes,queue,sit,resize}){
  panel.onkeydown=e=>{
    if(e.ctrlKey||e.altKey||e.metaKey)return;
    const index=letters.indexOf(e.key.toUpperCase());
-   if(e.key==='Escape'){e.preventDefault();close();return}
+   if(e.key==='Escape'){e.preventDefault();close(true);return}
    // Tabbed controls retain their native Space action. Pointer clicks
    // restore focus to the keys, so Space works as a momentary pedal.
    if(e.code==='Space'&&e.target.tagName==='BUTTON')return;

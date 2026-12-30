@@ -1,6 +1,7 @@
 uniform sampler2D trafficView;
 uniform sampler2D trafficMirror;
 uniform vec4 boatTracks[4]; // X, Z, direction and wave energy
+uniform vec2 yachtCourse;
 uniform float jetStern;     // Distance aft to the waterjets, zero on Fairview
 uniform vec2 taxi;          // forward Z and relative taxi speed
 uniform vec4 floatTrack;    // X, Z, forward X and altitude
@@ -54,6 +55,16 @@ vec3 boatWake(vec2 p,vec4 boat,float footprint){
        foam-=shade*start*boat.w*.48;
     }
     return vec3(tilt*gain,foam);
+}
+
+// Rotate the near wake into Tinuviel's frame, then rotate its surface
+// gradients back to lake space. The other lanes remain aligned to X.
+vec3 sailingWake(vec2 p,float footprint){
+    vec4 boat=boatTracks[3];
+    if(yachtCourse==vec2(0.))return boatWake(p,boat,footprint);
+    mat2 axes=mat2(yachtCourse,vec2(-yachtCourse.y,yachtCourse.x));
+    vec3 wash=boatWake((p-boat.xy)*axes,vec4(0.,0.,1.,boat.w),footprint);
+    return vec3(axes*wash.xy,wash.z);
 }
 
 // The splash spreads across the lake even after the floats leave it.

@@ -133,18 +133,22 @@ const fragment=`
    if(st.x< -7.5){
      vec2 uv=vec2(st.y,-8.-st.x);
      vec4 skull=texture2D(nameplate,vec2(.558+.357*uv.x,.344-.32*uv.y));
-     col=mix(col,skull.rgb,skull.a)*(.85+.14*sin(7.*uv.x-clock*6.));
+     col=(col*(1.-skull.a)+skull.rgb)*(.85+.14*sin(7.*uv.x-clock*6.));
    }else
    #endif
    if(st.x< -5.5){
      vec2 uv=vec2(st.y,-6.-st.x);
-     float stripe=cos((uv.y*13.-.5)*3.14159);
-     float edge=max(.04,fwidth(uv.y)*18.);
-     col=mix(vec3(1.),vec3(.82,.1,.14),smoothstep(-edge,edge,stripe));
+     float stripe=sin(uv.y*13.*3.14159);
+     float width=13.*fwidth(uv.y);
+     float edge=max(.04,width*1.57);
+     float red=mix(smoothstep(-edge,edge,stripe),.5,smoothstep(.84,2.,width));
+     col=mix(vec3(1.),vec3(.77,.09,.14),red);
      if(uv.x<.4&&uv.y<7./13.){
-        vec2 star=uv*vec2(14.,9.);
-        star.x+=.5*mod(floor(star.y),2.);
-        col=mix(vec3(.05,.13,.28),vec3(.92),1.-smoothstep(.07,.24,length(fract(star)-.5)));
+        vec2 star=uv*vec2(15.,16.7143);
+        float row=mod(floor(star.y),2.);
+        star.x+=.5*row;
+        float dotMask=(1.-smoothstep(.09,.215,length(fract(star)-.5)))*step(.25,star.x)*step(star.x,5.75+row*.5);
+        col=mix(vec3(.05,.13,.28),vec3(.92),mix(dotMask,.07,smoothstep(.22,.79,width)));
      }
      col*=.86+.25*N.y+.12*sin(7.*uv.x-clock*6.);
    #ifdef HUNTER
@@ -155,18 +159,18 @@ const fragment=`
        uv.x=.559+.25*local.x;
        if(uv.x>.407)uv.x=0.;
      }
-     vec4 art=texture2D(nameplate,uv);
+     vec4 art=texture2D(nameplate,uv,-.38);
      float run=clock*.97+local.x;
      float shimmer=.5+.5*sin(4.*run+2.8*r.y+sin(7.*local.x-clock));
      vec3 ray=r;ray.y+=.011*sin(3.*local.x+clock+shimmer)+.006*sin(5.*h+4.5*local.x);
-     col=mix(paint*vec3(.72,.75,.85),surroundings(ray),.12+.51*rim+.097*max(-r.y,0.));
+     col=mix(paint*vec3(.65,.72,.86),surroundings(ray),.145+.51*rim+.097*max(-r.y,0.));
      col+=vec3(.028,.048,.085)*smoothstep(.86,1.32,local.y);
      col+=vec3(.04,.07,.11)*exp(-6.*abs(h-.21-.151*shimmer))*(.28+.76*shimmer);
-     col=mix(col,art.rgb*(.76+.14*light+.08*ao),art.a)+.17*glint+polish+lakeLight(ray,h);
+     col=col*(1.-art.a)+art.rgb*(.83+.09*light+.08*ao)+.17*glint+polish+lakeLight(ray,h);
    }else if(st.x>=5.){
      vec4 label=texture2D(nameplate,st-vec2(5.,0.));
      if(label.a<.12)discard;
-     col=label.rgb*tint;
+     col=label.rgb*tint/label.a;
    #else
    }else if(st.x>3.5){
      vec4 title=texture2D(nameplate,st-vec2(4.,0.));
@@ -186,8 +190,18 @@ const fragment=`
      col*=vec3(.91,.936,.955)*(.73+.23*abs(dot(N,sun))+.131*N.y+.114*ao);
      col*=1.+.051*tension*exp(-10.*length(vec2(corner,st.y)))*(1.-smoothstep(.014,.087,fwidth(angle)));
      #ifdef HUNTER
-     float fullness=dot(N,sun);
-     col*=.823+.123*fullness*fullness+.032*ao;
+     // Shape the pale fabric with a cooler luff, warm transmitted light
+     // on the belly and fine tension folds running out of each corner.
+     float span=max(.002,1.-(st.y-.002)/.996);
+     float chord=clamp((st.x<2.5?(st.x-2.002)/.496:(2.994-st.x)/.491)/span,0.,1.);
+     float belly=sin(3.14159*chord);
+     float edgeDist=min(chord,1.-chord)*span;
+     float fold=70.*atan(st.y+.014,edgeDist*.47+.018)+.8*sin(12.*st.y+clock*.83);
+     float relief=sin(fold)*(1.-smoothstep(.4,2.,fwidth(fold)));
+     float fullness=abs(dot(N,sun));
+     col*=mix(vec3(.81,.873,.927),vec3(.991,.971,.935),smoothstep(.12,.92,fullness));
+     col*=.925+.065*belly+.048*ao-.102*exp(-17.*chord);
+     col*=1.+.075*relief*exp(-6.2*length(vec2(edgeDist,st.y)));
      #endif
    }else if(abs(st.x+2.)<.2){
      float lens=sin(4.86*local.x+2.16*local.z+.68*local.y);

@@ -13,6 +13,9 @@ import {bindAlbums,albumsView} from './album-covers.js';
 import {stationery,keepStationery} from './stationery.js';
 import {christmasHat,hatScale} from './christmas-hat.js';
 import {piano} from './piano.js';
+import {iMac} from './imac.js';
+import {dockSound} from './dock-sound.js';
+import {sailing} from './sailing.js';
 import {grinchView} from './grinch.js';
 import {dishView} from './hawaii.js';
 import {belizeView} from './belize.js';
@@ -106,7 +109,7 @@ const floats=floatMotion(),{roomView,lakeView}=floats;
 const orbits=['Union Harbor','Tender','Tender bow','Moorage','Waterline','Lakefront','West elevation','North elevation','Bird’s-eye','Lake Union at night'];
 const mid=new T.Vector3(-4.2,2.11,-4.1),lakeY=-.5212;
 let traffic,bathRT,front,rt,renderer,orbitCtrl,ready=false,mode='3d',active='Family room',layer='full',orbit=true,night=false,study=false,sky,water,drag,needFrame=true,dragging=false,failed=false,lastInput=0,staticTime=0,nightOverride=null;
-let bell,collection,tableHit,letter,instrument,celebration,portrait=false,inspection=null,moorageTall=false,contactPass;
+let bell,collection,tableHit,letter,instrument,computer,updateSound,celebration,outing,portrait=false,inspection=null,moorageTall=false,contactPass;
 let doorOpen=false,journey=null,pressedAt=null;
 let previousView=null,zoomFrame=null,manualLens=false;
 let showPreset=false;
@@ -581,11 +584,13 @@ function draw(){
    const threshold=T.MathUtils.smoothstep(z,-4.89,-4.015);
    env.interior.value=T.MathUtils.smoothstep(-x,.065,.672)*threshold;
  }
+ if(outing.aboard)env.interior.value=Number(outing.below);
  camera.updateMatrixWorld();
- floats.views(camera,orbit,instrument?.active);
+ floats.views(camera,orbit||outing.aboard,instrument?.active);
+ outing.locate(layer==='full');
  locateHome();
  const onDock=atDock()||(onApproach()&&x>0);
- inspection?.locate(!orbit&&layer==='full'&&!previousView&&!instrument?.active,active,onDock);
+ inspection?.locate(!orbit&&layer==='full'&&!previousView&&!instrument?.active&&!outing.aboard,active,onDock);
  bathrooms(roomView);
  if(layer==='full'){
    cacheScene();
@@ -617,6 +622,7 @@ function resize(){
  resizeBuffers(w,h);
  camera.aspect=w/h;
  if(instrument?.active)return instrument.resize();
+ if(outing?.aboard){queue();return}
  if(showPreset&&!previousView)showFraming(camera,active==='Space Needle');
  else if(['Christmas tree','Deck tree'].includes(active))camera.zoom=Math.min(.889,Math.max(.586,camera.aspect*1.07));
  else if(orbit){
@@ -699,6 +705,9 @@ function floor(value){
 }
 function focus(name){
  cancelStride();
+ if(name===hunterName||failed)outing?.release();
+ else outing?.reset();
+ computer?.close();
  showPreset=false;
  if(celebration?.active&&boatView(name))name=lakeName;
  traffic?.release();manualLens=false;
@@ -776,6 +785,8 @@ function labels(){
  $('pickPen').hidden=gallery||!atTable;
  $('ringBell').hidden=active!==bellName;
  $('playPiano').hidden=gallery||!['Piano','Family room'].includes(active);
+ $('useMac').hidden=active!=='iMac desk';
+ $('lakeSounds').hidden=!ready||gallery;
  const aerial=isMoorage(),dock=atDock();
  $('newYear').hidden=!ready||gallery||showing;
  $('yearLens').textContent=active==='Downtown at night'?'Close-up':'Lower deck';
@@ -833,6 +844,7 @@ function labels(){
     'Press Esc for the wide view':night||showing?'Lake Union':'Tap a boat to follow it · Yellow flashes signal a seaplane';
  else if(active==='Stamp albums')$('hint').textContent=gallery?'Select Stamp albums to browse the collection':'Tap a book, pen or notepad · Drag to look around';
  else if(!gallery&&active==='School project')$('hint').textContent='Tap the sculpture to pick it up · Drag to look around';
+ else if(active==='iMac desk')$('hint').textContent='Tap the screen to use the iMac';
  else if(!gallery&&active==='Grinch')$('hint').textContent='Tap the Grinch to pick him up · Drag to look around';
  else if(!gallery&&active==='Candy dish')$('hint').textContent='Tap the dish to pick it up · Drag to look around';
  else if(!gallery&&active==='Belize keepsake')$('hint').textContent='Tap the bird to pick it up · Drag to look around';
@@ -1300,6 +1312,9 @@ function photoBellAt(e){
 function pianoAt(e){
  return ready&&!orbit&&mode==='3d'&&!atDock()&&!previousView&&instrument.hit(e);
 }
+function screenAt(e){
+ return ready&&!orbit&&mode==='3d'&&!previousView&&computer.hit(e);
+}
 function landmarkAt(e){
  return ready&&mode==='3d'&&layer==='full'&&!atDock()&&!traffic.following&&landmarkHit(e,lakeView,renderer,front);
 }
@@ -1429,8 +1444,10 @@ function hook(){
  $('nextStop').onclick=()=>skipWalk(1);
  $('exitTour').onclick=()=>stopTour();
  $('ringBell').onclick=ringBell;
- $('photo').onpointermove=e=>{$('photo').style.cursor=photoBellAt(e)?'pointer':'';};
+ const savedMacAt=e=>active==='iMac desk'&&computer.photoHit(e);
+ $('photo').onpointermove=e=>{$('photo').style.cursor=photoBellAt(e)||savedMacAt(e)?'pointer':'';};
  $('photo').onclick=e=>{
+   if(savedMacAt(e))return computer.open();
    if(photoBellAt(e))return ringBell();
    if(!document.body.classList.contains('wide'))return;
    const large=document.body.classList.toggle('enlarged');
@@ -1491,7 +1508,8 @@ function hook(){
  // after pointerup would otherwise land on a stamp in the new dialog.
  let pendingPick=null;
  canvas.onclick=()=>{
-   if(typeof pendingPick==='number')collection.open(pendingPick);
+   if(pendingPick===computer)computer.open();
+   else if(typeof pendingPick==='number')collection.open(pendingPick);
    else if(pendingPick)letter.open(pendingPick);
    pendingPick=null;
  };
@@ -1499,6 +1517,7 @@ function hook(){
    pendingPick=null;
    if(!e.isPrimary||e.button!==0){pressedAt=drag=null;return;}
    finishZoom();
+   outing?.stopTurn();
    pressedAt=[e.clientX,e.clientY];
    if(orbit)return;
    drag=pressedAt;canvas.setPointerCapture(e.pointerId);
@@ -1506,7 +1525,9 @@ function hook(){
  canvas.onpointermove=e=>{
     if(!e.isPrimary)return;
     if(!drag&&!pressedAt){
-       canvas.style.cursor=bellAt(e)||tableAt(e)!=null||pianoAt(e)||inspection?.hit(e)||doorAt(e)?'pointer':
+       if(outing?.aboard){canvas.style.cursor='';return}
+       canvas.style.cursor=bellAt(e)||tableAt(e)!=null||pianoAt(e)||screenAt(e)||inspection?.hit(e)||doorAt(e)?'pointer':
+          !e.buttons&&outing?.hit(e,true)?'pointer':
           !e.buttons&&boatAt(e)>=0?'zoom-in':
           !e.buttons&&landmarkAt(e)?(previousView||active===homeName?'zoom-out':'zoom-in'):'';
        return;
@@ -1525,12 +1546,15 @@ function hook(){
  canvas.onpointerup=e=>{
    if(!e.isPrimary)return;
    if(pressedAt&&Math.hypot(pressedAt[0]-e.clientX,pressedAt[1]-e.clientY)<(e.pointerType==='touch'?10:5)){
+      if(outing.aboard){drag=pressedAt=null;return outing.tap(e)}
       const boat=boatAt(e),landmark=boat<0&&landmarkAt(e);
       const pick=tableAt(e);
       if(bellAt(e))ringBell();
       else if(pick!=null)pendingPick=pick;
       else if(inspection?.hit(e,true))inspection.open();
+      else if(screenAt(e))pendingPick=computer;
       else if(pianoAt(e))instrument.open();
+      else if(outing.hit(e))outing.boardBoat();
       else if(atDock()&&doorHit(e))enterHome();
       else if(boat>=0){
         traffic.watchBoat(boat,camera);canvas.style.cursor='';labels();queue();
@@ -1555,6 +1579,7 @@ function hook(){
  window.addEventListener('blur',holdView);
  window.addEventListener('keydown',e=>{
     if(interrupted&&!failed)return;
+    if(outing?.aboard)return outing.key(e);
     if(stride){
        cancelStride();
        if(e.key==='Escape')return;
@@ -1676,6 +1701,8 @@ function markExplored(){
  if(inWalk()&&!previousView)(tour||journey).explored=true;
 }
 function lookBy(yaw,pitch){
+ if(outing.aboard)return outing.look(yaw,pitch);
+ outing.stopTurn();
  markExplored();
  if(isLandmark()){
     const gain=.174*(camera.fov/8.5)/camera.zoom;
@@ -1719,7 +1746,10 @@ function animate(t){
  const elapsed=Math.max(0,(t-prev)*.001);prev=t;
  const dt=Math.min((tour||journey) ? .19 : .072,elapsed);
  const showing=celebration?.active;
+ updateSound(t,lakeView,env.interior.value,floats.wash,mode==='3d'&&layer==='full',
+    showing||instrument?.active||computer?.active||collection?.active||inspection?.held||letter?.active);
  if(showing&&!document.hidden)celebration.advance(t,lakeView);
+ if(computer.active)return;
  if(inspection?.held||letter?.active){
     if(!document.hidden)(letter?.active?letter:inspection).paint(dt);
     return;
@@ -1742,7 +1772,7 @@ function animate(t){
     if(zoomFrame){
        if(!zoomFrame(t))zoomFrame=null;
        queue();
-    }else if(!document.hidden&&!$('tools').open&&!collection?.active&&!instrument?.active&&!pressedAt&&
+    }else if(!outing.aboard&&!document.hidden&&!$('tools').open&&!collection?.active&&!instrument?.active&&!pressedAt&&
               !$('pickup').matches(':active')&&!$('stops').matches(':is(:open)')){
        const walkState=tour||journey;
        if(atDock()||previousView||!walkState||walkState.paused){
@@ -1754,6 +1784,8 @@ function animate(t){
     moveLeaf(dt);
     if(bell.update(t))queue();
  }
+ if(!document.hidden)outing.update(Math.min(.25,elapsed),mode==='3d'&&layer==='full'&&!orbit&&!previousView&&
+    !instrument.active&&!collection?.active&&!inspection?.held&&!letter?.active&&!isLandmark()&&(!inWalk()||(tour||journey).paused));
  // Start partway up, in clear view from the lake. Use the same position
  // for full redraws, the idle lake pass, and day/night lighting changes.
  env.elevatorHeight.value=elevatorHeight(23+(reduce.matches?0:Math.max(0,t-elevatorStart)*.001));
@@ -1790,6 +1822,8 @@ function fallback(e,message){
  if(failed)return;
  clearTimeout(restoreTimer);
  const view=ready?active:initialView();
+ computer?.close();
+ updateSound?.stop();
  failed=true;
  celebration?.close();
  letter?.close();collection?.close();instrument?.close();inspection?.restore();
@@ -1872,6 +1906,7 @@ function holdView(){
  drag=pressedAt=null;keys.clear();shiftHeld=false;canvas.style.cursor='';
 }
 async function init(){
+ computer=iMac(roomView,meshes,holdView,queue,reduce);
  hook();
  // The albums also work in the saved views on devices without WebGL.
  collection=albums({reduce,stop:holdView});
@@ -1908,7 +1943,11 @@ async function init(){
  build(data,swell,transfer,daylight);
  bell=shipsBell(roomView,meshes);
  tableHit=bindAlbums({scene,meshes,camera:roomView,night:env.isNight});
- instrument=piano({camera,roomView,meshes,queue,resize,sit:holdView});
+ outing=sailing({camera,scene,meshes,traffic,env,floats,level:lakeY,reduce,holdView,queue,labels});
+ instrument=piano({camera,roomView,meshes,queue,resize,sit:holdView,turnAround(){
+   pauseForExploration();markExplored();
+   outing.turnAround();
+ }});
  const shadow=sunMap(renderer,scene,meshes,env.sun.value);
  env.sunDepth.value=shadow.depth;env.sunVP.value=shadow.matrix;
  const harborShadow=sunMap(renderer,scene,meshes,env.sun.value,true);
@@ -1930,6 +1969,7 @@ async function init(){
  orbitCtrl.addEventListener('change',queue);
  celebration=newYear({renderer,env,reduce,changed:celebrationChanged});
  if(typeof CAPTURE!=='undefined')for(const map of sunMaps)map.render();
+ updateSound=dockSound($('lakeSounds'));
  ready=true;routeFromURL();
  present();
  requestAnimationFrame(tick);

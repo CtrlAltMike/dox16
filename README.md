@@ -32,6 +32,12 @@ The boats travel east of the buoy line. Their wakes follow the hulls at a 19.5°
 
 The float home and dock rock gently as a breeze crosses the slips or a boat or seaplane wake arrives. The dock responds faster. From the front door, watch the house move against the fixed piles. On the upper deck, look across the water as the rail rises and falls. Turn on **Reduce Motion** in your system settings for a steady view. Run `node tools/check-float-motion.mjs` to check timing, movement and camera alignment.
 
+After the first tap or keystroke, water laps against the floats while you’re outside. It fades to silence when you step inside and returns on the deck or dock. A stronger wake can make a timber joint creak, with the sound muffled indoors. **Menu → Lake sounds** switches these effects on or off independently of the bell, piano and fireworks.
+
+## Upstairs iMac
+
+Choose **iMac desk** (`#imac-desk`) and tap the computer screen. The simulated Guest User login uses the Seattle wallpaper and local time. Try a made-up password and press **Return** or the arrow. Every guess fails and clears. The tour keeps only dots in the input and never saves or sends guesses. **Back to tour** or **Esc** returns to the desk.
+
 ## New Year’s Eve
 
 Choose **Menu → New Year’s Eve** from anywhere in the 3D walk. The lights switch to night and the countdown starts where you’re standing. A guided walk pauses in place. Walk, drag to look around, change rooms or resume the guide while the show continues. The shortcut `#new-years-eve` starts the show on the lower deck beside the swim ladder.

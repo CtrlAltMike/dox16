@@ -77,10 +77,33 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false)
  root.add(...markers,...boats,plane.group,beacons,mist);
  Object.assign(env,{
    trafficView:{value:upper.texture},trafficMirror:{value:lower.texture},
-   boatTracks:{value:wakes},jetStern:{value:0},floatTrack:{value:new T.Vector4()},
+   boatTracks:{value:wakes},yachtCourse:{value:new T.Vector2()},jetStern:{value:0},floatTrack:{value:new T.Vector4()},
    trail:{value:new T.Vector4()},taxi:{value:new T.Vector2()}
  });
- let state=clock.advance(0),follow=false,tracking=null;
+ let follow=false,tracking=null;
+ const yacht=boats[tinuvielIndex];
+ function tracksAt(dt){
+   const result=clock.advance(dt,follow);
+   // Suppress the passing boat's distant wake while it's alongside.
+   if(yacht.parent!==root)result.boats[tinuvielIndex].power=0;
+   return result;
+ }
+ let state=tracksAt(0);
+ // Move the same hull into the near scene for boarding. It now shares
+ // depth, reflections and window occlusion with the house and dock.
+ function visit(parent){
+   (parent||root).add(yacht);
+   yacht.visible=true;
+   yacht.material.uniforms.fade.value=1;
+   if(parent)state.boats[tinuvielIndex].power=0;
+   else{
+     yacht.setOutfit(false,1);
+     yacht.foam.visible=true;
+     yacht.foam.material.uniforms.drive.value=.59;
+     env.yachtCourse.value.set(0,0);
+   }
+   return yacht;
+ }
  // Use the hull and sail volumes separately. Allow a finger-width margin
  // on touch and prefer the nearer hull when two boats cross in the lens.
  const picker=new T.Raycaster(),point=new T.Vector3(),bounds=new T.Box3();
@@ -89,6 +112,7 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false)
    picker.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),view);
    for(const i of [tinuvielIndex,0,1,2]){
      const m=boats[i];
+     if(m.parent!==root)continue;
      if(!m.visible||m.material.uniforms.fade.value<.5)continue;
      const pad=(pointerType==='touch'?13:4)*2*view.position.distanceTo(m.position)/
        (innerHeight*view.projectionMatrix.elements[5]);
@@ -121,13 +145,13 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false)
    view.zoom=1;
  }
  function sail(view,reverse=false){
-   clock.sail(reverse);state=clock.advance(0);
+   clock.sail(reverse);state=tracksAt(0);
    watchBoat(tinuvielIndex,view);
    tracking.passage=true;
    boatShot(view,false);
  }
  function patrol(view,unit=2){
-   clock.patrol(unit);state=clock.advance(0);
+   clock.patrol(unit);state=tracksAt(0);
    watchBoat(0,view);
    tracking.passage=true;
    boatShot(view,false);
@@ -198,6 +222,11 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false)
    }
    tracks.forEach(({x,z,v,power,visibility},i)=>{
      const m=boats[i],phase=seconds*(1.65+.22*i)+i*4;
+     if(m.parent!==root){
+       const {x,z}=m.position;
+       wakes[i].set(x,z,1,m.foam.material.uniforms.drive.value*day);
+       return;
+     }
      m.visible=!night&&visibility>0;
      m.position.set(x,level+.044*Math.sin(phase),z);
      const heel=i===tinuvielIndex?(-.052-.021*Math.sin(.387*seconds))*Math.sign(v):i===1?.105:i===2?-.083:0;
@@ -230,9 +259,14 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false)
    // The closest traffic lane is 51 m out. Give the float hardware
    // enough depth precision to resolve centimetres across the lake.
    lens.near=8;lens.far=3400;lens.updateProjectionMatrix();
-   const scale=Math.min(1,1920/renderer.domElement.width,1500/renderer.domElement.height);
-   const w=Math.round(renderer.domElement.width*scale),h=Math.round(renderer.domElement.height*scale);
-   upper.setSize(w,h);lower.setSize(Math.ceil(w*.66),Math.ceil(h*.66));
+   const {width,height}=renderer.domElement;
+   const scale=Math.min(1,1920/width,1500/height);
+   // Resolve the shrouds and name at subpixel widths during the featured
+   // pass. Spend the same maximum pixel budget on a portrait or wide lens.
+   const detail=!lightweight&&tracking?.i===tinuvielIndex?
+      Math.min(2,Math.sqrt(1920*1500/(width*height)),renderer.capabilities.maxTextureSize/Math.max(width,height)):scale;
+   upper.setSize(Math.max(1,Math.round(width*detail)),Math.max(1,Math.round(height*detail)));
+   lower.setSize(Math.ceil(width*scale*.66),Math.ceil(height*scale*.66));
    renderer.setClearColor(0,0);
    for(const target of [lower,upper]){
      const mirror=target===lower;
@@ -244,7 +278,7 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false)
    renderer.setRenderTarget(null);
  }
  function advance(dt,view,reduced){
-   state=clock.advance(dt,follow);
+   state=tracksAt(dt);
    if(tracking)return boatShot(view,reduced);
    if(!follow)return;
    const {plane:p,time,departure}=state;
@@ -273,12 +307,13 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false)
    return time<0?'keying':time<3.25?'lights':'tracking';
  }
  function releaseBuffers(){
+   lightweight=true;
    upper.dispose();
    lower.dispose();
    invalidateShadows();
    upper.samples=0;
  }
- return {render,advance,boatAt,watchBoat,sail,changeLens,patrol,releaseBuffers,
+ return {render,advance,boatAt,watchBoat,sail,changeLens,patrol,releaseBuffers,visit,batch,
    get waves(){return state},
    get unit(){return tracking?.i===0?state.boats[0].unit:0},
    returnPass(view){sail(view,state.boats[tinuvielIndex].v>0)},

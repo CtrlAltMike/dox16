@@ -17,18 +17,24 @@ for(const v of [3.32,-3.39]){
   assert.ok(delay>54&&delay<60);
   const pass=t=>f.update(0,{...calm,boats:[{...boat,x:home.x+v*t}]},false);
   pass(0);atRest(f.houseToLake);atRest(f.dockToLake);
+  const dockDelay=-wakeAge(boat,pier);
+  pass(dockDelay);assert.equal(f.wash.wake,0);
+  pass(dockDelay+3);assert.ok(f.wash.wake>.95);
   pass(delay-.1);atRest(f.houseToLake);
   pass(delay+3);
   assert.ok(tilt(f.houseToLake)>.001);
   assert.ok(!f.dockToLake.equals(f.houseToLake));
   pass(delay+20);atRest(f.houseToLake);atRest(f.dockToLake);
+  assert.equal(f.wash.wake,0);
 }
 f.update(0,{...calm,swellAge:119},false);atRest(f.houseToLake);
 f.update(0,{...calm,lastContact:126},false);assert.ok(tilt(f.houseToLake)>.001);
+assert.ok(f.wash.wake>.5);
 
 // Walking coordinates stay immutable and the two view matrices agree on
 // the same physical eye, including on both sides of the short bridge.
 f.update(6,calm,true);
+assert.ok(f.wash.wind>0&&f.wash.wake===0);
 assert.ok(f.moving);
 assert.ok(tilt(f.dockToLake)>tilt(f.houseToLake)&&tilt(f.houseToLake)>0);
 const deck=new T.BufferGeometry();
@@ -50,6 +56,7 @@ camera.position.set(-19,1,14);
 f.views(camera,true,false);
 near(f.lakeView.position,camera.position);
 assert.ok(f.update(6,null));atRest(f.houseToLake);atRest(f.dockToLake);
+assert.deepEqual(f.wash,{wind:0,wake:0});
 assert.ok(!f.moving);
 assert.equal(f.update(7,null),false);
 

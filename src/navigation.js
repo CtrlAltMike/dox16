@@ -62,12 +62,12 @@ export function arrangeActions(){
    local.append($('walk'));
    $('tourActions').append($('newYear'));
  }
- local.prepend($('sailTinuviel'),$('hullDetail'),$('returnPass'),$('watchPatrol'),$('switchPatrol'),$('zoomOut'),$('wideLake'),$('lakeTraffic'),$('landing'),$('takeoff'),$('findHome'),$('door'),$('ringBell'),$('playPiano'),$('browseStamps'),$('pickPen'));
+ local.prepend($('sailTinuviel'),$('hullDetail'),$('returnPass'),$('watchPatrol'),$('switchPatrol'),$('zoomOut'),$('wideLake'),$('lakeTraffic'),$('landing'),$('takeoff'),$('findHome'),$('door'),$('ringBell'),$('playPiano'),$('useMac'),$('browseStamps'),$('pickPen'));
  $('viewActions').append($('mode'));
  if(!arriving&&!$('tools').open){
    const moving=state.contains('touring')&&!state.contains('paused');
    const choices=state.contains('photos')?['mode']:moving?['zoomOut']:
-     ['zoomOut','wideLake','lakeTraffic','landing','takeoff','findHome','door','walk','ringBell','playPiano','browseStamps','newYear'];
+     ['zoomOut','wideLake','lakeTraffic','landing','takeoff','findHome','door','walk','ringBell','playPiano','useMac','browseStamps','newYear'];
    const id=choices.find(id=>!$(id).hidden&&(id!=='newYear'||$(id).classList.contains('featured')));
    if(id)quick.append($(id));
    if($('resumeTour').hidden||innerWidth>620){

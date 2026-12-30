@@ -237,6 +237,39 @@ button{font-weight:500}
  #showClock{min-width:65px}
  #showDate{font-size:8px;letter-spacing:.04em}
 }
+/* The desktop fills the tour viewport, including the area above a phone keyboard. */
+#mac{position:fixed;inset:0;margin:0;width:100%;height:100dvh;max-height:none;max-width:none;
+ padding:0;border:0;overflow:hidden;color:white;background:#394856;
+ font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;text-align:center}
+#mac::backdrop{background:#11202c}
+#macWallpaper{position:absolute;inset:0;background-size:cover;background-position:50% 26%}
+#mac:after{content:"";position:absolute;inset:0;background:linear-gradient(#1a23385c,transparent 37%,transparent 54%,#0c192fb8 100%)}
+#macView{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;height:100%;
+ padding:clamp(65px,10vh,128px) 12px max(6vh,env(safe-area-inset-bottom));text-shadow:0 1px 4px #08182d70,0 2px 14px #08182d61}
+#macBack{position:absolute;top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));
+ display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500;border-radius:30px;
+ background:#141b2857;border:1px solid #ffffff40;backdrop-filter:blur(14px);padding:10px 16px 10px 12px}
+#macBack:hover{background:#0b172790}
+#macDay{font-size:clamp(20px,3.5vh,30px);font-weight:500;letter-spacing:-.03em}
+#macTime{font-size:min(29vw,16vh,148px);font-weight:600;letter-spacing:-.06em;line-height:1.04}
+#macAvatar{width:clamp(64px,10.5vh,102px);aspect-ratio:1;margin-top:auto;border-radius:50%;
+ box-shadow:0 3px 12px #07152d55;border:1px solid #fffa}
+#macUser{font-weight:600;font-size:20px;letter-spacing:-.02em;margin:11px 0 16px}
+#macEntry{display:flex;align-items:center;gap:4px;border-radius:30px;background:#eaf5ff36;border:1px solid #fff5;
+ box-shadow:0 1px 6px #08192c26;backdrop-filter:blur(18px) saturate(1.45);padding-left:17px;width:min(246px,87vw)}
+#macEntry:focus-within{outline:2px solid #a6dbffcc;outline-offset:2px}
+#macGuess{background:transparent;outline:0;border:0;font:inherit;font-size:16px;color:white;caret-color:white;
+ padding:0;width:100%;min-width:0;text-shadow:0 1px 3px #00142c4d;letter-spacing:2px}
+#macGuess::placeholder{color:#ffffffe6;letter-spacing:0;font-size:15px}
+#macTry{display:grid;place-items:center;flex:none;width:42px;height:42px;padding:0;border-radius:50%}
+#macTry:hover{background:#ffffff26}
+#macResult{margin:15px 0 0;min-height:36px;font-size:14px;font-weight:500}
+#macView.compact{padding:8px 12px 14px;justify-content:center;overflow:auto}
+#macView.compact :is(#macDay,#macTime){display:none}
+#macView.compact #macAvatar{margin-top:0;width:58px}
+#macView.compact #macUser{margin:6px 0 12px;font-size:17px}
+#macView.compact #macResult{margin-top:10px;min-height:25px}
+@media(max-width:480px){#macBack{padding:9px 11px 9px 6px;font-size:13px}}
 </style>
 <style>#pickup{position:fixed;z-index:1;color:#fffaf1;border:1px solid #ffffff77;background:#123947ed;box-shadow:0 2px 14px #0f181e55;border-radius:30px;transform:translate(-50%,-100%);padding:9px 14px;font-size:13px;letter-spacing:.01em}
 #pickup:hover,#pickup:focus-visible{background:#1e5566}
@@ -507,6 +540,39 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 }
 @media(max-width:390px){#resumeTour svg{display:none}#topBar button,#resumeTour{font-size:12px;padding-inline:7px}}
 @media(max-width:355px){header:has(#resumeTour:not([hidden])) #quick{display:none}}
+/* The hull is the boarding target. Only keyboard navigation needs a focus marker. */
+#board,#passage{position:absolute;pointer-events:auto}
+#board,#castOff{background:#123c4a;color:#fffaf1;display:flex;gap:8px;align-items:center;
+ font-weight:500;justify-content:center;border-radius:10px}
+#board{left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;pointer-events:none}
+#board:focus-visible{opacity:1}
+#castOff:hover{background:#205869}
+#navigation:has(#board:not([hidden])) #hint{display:none}
+.aboard #navigation>header,.aboard #navigation>footer,.aboard #guide,.aboard #pad,.aboard #pickup,
+.aboard #greeting,.aboard #board,.photos #board,.playing #board,.holding #board{display:none}
+#passage{inset:0;pointer-events:none}
+#vesselBar{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;
+ padding:max(16px,env(safe-area-inset-top)) 22px 34px;align-items:flex-start;
+ background:linear-gradient(#06172694,transparent);color:white}
+#vesselBar h2{font:italic 26px Georgia,serif;margin:0;letter-spacing:-.5px}
+#shipLog{font-size:13px;margin-top:3px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+#vesselBar>div{text-shadow:0 1px 6px #031a29}
+#stepOff{border-radius:24px;border:1px solid #fff8;background:#102d37ab;
+ backdrop-filter:blur(12px);pointer-events:auto}
+#stepOff:hover{background:#113442}
+#shipControls{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%)}
+#shipControls button{min-height:41px}
+#nextView,#aftView{font-size:24px;line-height:1;padding:6px 13px}
+#shipControls label{position:relative}
+#aboardView{background:transparent;border:0;padding:12px 22px 12px 8px;text-align:center}
+#shipControls label:after{content:"";position:absolute;right:9px;top:44%;width:5px;height:5px;
+ border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg);pointer-events:none}
+#castOff{margin-left:5px;min-width:90px}
+@media(max-width:399px){
+ #vesselBar{padding-inline:13px}
+ #shipControls button{padding-inline:10px}
+ #castOff{min-width:73px}
+}
 </style>
 </head>
 <body>
@@ -515,6 +581,19 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 <div id="photoWrap"><img id="photo" alt="Rendered view of Dox #16"></div><div id="veil"></div>
 <div id="loading"><div class="panel"><h1>Dox #16</h1><div id="status" role="status">Opening the houseboat…</div><a id="fallback" href="assets/views/lakefront.jpg" hidden>Open the lakefront view</a></div></div>
 <main id="navigation" hidden>
+<button id="board" aria-label="Board Tinuviel" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M11 3 3 15h8zm2-2v14h8zM1 17h22l-4 4H5z"/></svg></button>
+<section id="passage" hidden aria-label="Aboard Tinuviel">
+  <div id="vesselBar">
+    <div><h2>Tinuviel</h2><div id="shipLog">At the dock</div></div>
+    <button id="stepOff" title="Return to the houseboat (Esc)">Step ashore</button>
+  </div>
+  <div id="shipControls" class="pill">
+    <button id="aftView" aria-label="Previous spot on board">‹</button>
+    <label><select id="aboardView" aria-label="Explore Tinuviel"></select></label>
+    <button id="nextView" aria-label="Next spot on board">›</button>
+    <button id="castOff">Set sail</button>
+  </div>
+</section>
 <div id="greeting" role="status"></div>
 <header>
   <section id="midnight" aria-label="New Year’s Eve at the Space Needle" hidden>
@@ -591,6 +670,7 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
       <button id="pickPen" hidden aria-haspopup="dialog">Pick up pen</button>
       <button id="ringBell" hidden>Ring bell</button>
       <button id="playPiano" hidden aria-haspopup="dialog">Play piano</button>
+      <button id="useMac" hidden aria-haspopup="dialog">Use iMac</button>
       <button id="zoomOut" hidden>Zoom out</button>
       <button id="sailTinuviel" hidden>Watch Tinuviel</button>
       <button id="watchPatrol" hidden>Harbor Patrol</button>
@@ -622,13 +702,38 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
     </div>
   </section>
   <section id="settings">
-    <h3>View</h3>
+    <h3>View &amp; sound</h3>
     <div class="options" id="viewActions">
       <button id="time">Night</button><button id="reset">Reset view</button>
+      <button id="lakeSounds" aria-pressed="true">Lake sounds on</button>
       <button id="mode" aria-pressed="false">Saved views</button>
       <button id="study" hidden>Original photo</button><button id="portrait" hidden>Tree portrait</button>
     </div>
   </section>
+</dialog>
+<dialog id="mac" aria-label="Dox 16 iMac · Simulated login">
+  <div id="macWallpaper"></div>
+  <div id="macView">
+    <button id="macBack"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20"><path d="M13 3 6 10l7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Back to tour</button>
+    <div id="macDay"></div><div id="macTime"></div>
+    <svg id="macAvatar" viewBox="0 0 96 96" aria-hidden="true">
+      <defs><linearGradient id="macSky" x2="0" y2="1"><stop stop-color="#528ea9"/><stop offset=".62" stop-color="#ffcf93"/><stop offset="1" stop-color="#e87653"/></linearGradient></defs>
+      <rect width="96" height="96" fill="url(#macSky)"/>
+      <circle cx="70" cy="47" r="13" fill="#fff4cc"/>
+      <path fill="#477185" d="M0 53l16-9 12 9 14-5 17 12 21-6 16-11v53H0z"/>
+      <path fill="#173954" d="M0 56l23 6 34 3 39-8v39H0z"/>
+      <path fill="#4f92a5" d="M0 66h96v30H0z"/>
+      <path d="M0 72l41 3-36 1m29 4 58-4-15 3-41 3m-17 5 28-2 19 1-36 3" fill="#96c2c0"/>
+      <path d="M44 14v46L17 65z" fill="#fff5cc"/><path d="M48 8v51l28-4z" fill="#fffef1"/>
+      <path d="m14 67 66-5-8 9-49 1z" fill="#101d34"/><path d="M26 66h35l-7-4H36z" fill="#f2e7d1"/>
+    </svg>
+    <h2 id="macUser">Guest User</h2>
+    <div id="macEntry">
+      <input id="macGuess" autofocus type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="64" enterkeyhint="go" placeholder="Enter Password" aria-label="Password" aria-describedby="macResult">
+      <button id="macTry" aria-label="Try password"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="10"/><path d="M7 12h10m-5-5 5 5-5 5"/></svg></button>
+    </div>
+    <div id="macResult" role="status"></div>
+  </div>
 </dialog>
 <button id="pickup" data-place="above" hidden aria-haspopup="dialog">Pick up Buddha</button>
 <dialog id="note" aria-label="Handwritten note" aria-describedby="noteText">
@@ -668,7 +773,7 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 <dialog id="instrument" aria-labelledby="pianoTitle" aria-describedby="playHint">
   <div id="keybed" tabindex="0" role="application" aria-label="Piano keys. Play A W S E D F T G Y H U J K. Z and X change octave. Hold space to sustain."></div>
   <div id="pianoCaption">
-    <h2 id="pianoTitle">Upright piano</h2>
+    <h2 id="pianoTitle">Remember any tunes?</h2>
     <div id="playHint">Tap the keys<span class="typing"> or type the letters · Hold Space to sustain</span><span class="sliding"> or slide across them</span></div>
   </div>
   <div id="pedals" class="pill">
@@ -695,6 +800,6 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 </dialog>
 
 <script src="scene.js"></script>
-<script src="tour.js?v=f93b54e3b6fa"></script>
+<script src="tour.js?v=60a504ade302"></script>
 </body>
 </html>

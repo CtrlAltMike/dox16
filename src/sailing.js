@@ -1,0 +1,249 @@
+import * as T from 'three';
+import {passage,slip} from './passage.mjs';
+import {fender} from './deck-hardware.js';
+import {plotter} from './plotter.js';
+import {saloon} from './saloon.js';
+
+const $=id=>document.getElementById(id);
+const {clamp,smoothstep,degToRad,radToDeg}=T.MathUtils;
+// Eye points in the boat's frame. The companionway and the canvas
+// enclosure make a straight-line camera tween through the cockpit unsafe.
+const stations=[
+  ['Helm',-4.85,2.56,.11,8,-15,80],
+  ['Cockpit',-3.02,2.44,-.96,140,-18,81],
+  ['Port deck',-2.04,2.89,-1.72,6,-16,78],
+  ['Bow',4.92,3.02,0,180,-10,81],
+  ['Starboard',1.29,2.98,1.52,151,-18,79],
+  ['Stern',-5.12,2.46,-.58,162,-24,78],
+  ['Saloon',-1.52,1.45,.04,-3,-13,82],
+  ['Galley',.61,1.27,.19,204,-13,81],
+  ['Alongside',0,0,0,112,-13,54]
+];
+const outside=stations.length-1;
+function dockGear(batch){
+ const b=batch();
+ for(const [x,z] of [[-2.35,-2.10],[-.48,-2.14],[1.39,-2.02]])
+   fender(b,x,.85,z,.94,[x,2.04,z+.24],0xe7ecec);
+ // Two breast lines and a spring, led to the cleats on Dox's west deck.
+ for(const [x,z,cleat] of [[-4.72,-1.45,-8.7],[-.35,-1.84,-1.6],[4.89,-.44,-3.4]]){
+   const start=new T.Vector3(x,1.48+.21*(x>4),z);
+   const end=new T.Vector3(cleat-slip.x,.60,.92-slip.z);
+   b.tube(t=>{
+     const p=start.clone().lerp(end,t);
+     p.y-=.155*Math.sin(t*Math.PI);
+     return p.toArray();
+   },18,.017,0x26364a,7);
+ }
+ // The dark UV strip wraps around the rolled headsail.
+ b.rod([5.55,1.83,0],[1.46,17.06,0],.083,0x15253f,.046,12);
+ return b.finish();
+}
+
+export function sailing({camera,scene,meshes,traffic,env,floats,level,reduce,holdView,queue,labels}){
+ const mount=new T.Group();
+ mount.matrixAutoUpdate=false;
+ mount.renderOrder=-1;
+ scene.add(mount);
+ const advance=passage(),point=new T.Vector3(),eye=new T.Vector3();
+ const ray=new T.Raycaster(),coords=new T.Vector2();
+ const obstacles=meshes.filter(m=>m.isMesh&&m.userData.group<=10&&!m.material.transparent);
+ const hull=new T.Box3(new T.Vector3(-6.3,0,-2.15),new T.Vector3(6.3,3.3,2.15));
+ const local=new T.Ray(),inverse=new T.Matrix4();
+ const rail=$('passage'),board=$('board'),select=$('aboardView');
+ for(const [name] of stations)select.append(new Option(name,name));
+ let boat,gear,instruments,cabin,station=0,yaw,pitch,ashore,turn,atSea=false,clock=0,reach=0;
+ const below=()=>!!ashore&&['Saloon','Galley'].includes(stations[station][0]);
+ const fade=()=>{
+   if(!reduce.matches)$('veil').animate([{opacity:.9},{opacity:0}],{duration:390,easing:'ease-out'});
+ };
+ function turnAround(){
+   holdView();
+   if(!boat){
+     boat=traffic.visit(mount);
+     gear??=dockGear(traffic.batch);
+     instruments??=plotter();
+     boat.add(gear,instruments.mesh);
+     boat.setTack(1);
+     boat.setOutfit(true,0);
+   }
+   turn={time:0,from:camera.position.clone(),fov:camera.fov,pitch:camera.rotation.x};
+   camera.zoom=1;
+   queue();
+ }
+ function change(index){
+   station=(index+stations.length)%stations.length;
+   select.selectedIndex=station;
+   yaw=degToRad(stations[station][4]);
+   pitch=degToRad(stations[station][5]);
+   camera.zoom=1;
+   fade();queue();
+ }
+ function boardBoat(){
+   if(!boat||ashore)return;
+   holdView();
+   turn=null;
+   ashore=camera.clone();
+   board.hidden=true;
+   rail.hidden=false;
+   document.body.classList.add('aboard');
+   change(2);
+   $('castOff').focus({preventScroll:true});
+ }
+ function trip(on){
+   atSea=on;
+   $('castOff').textContent=on?'Dock':'Set sail';
+   $('stepOff').textContent=on?'Back to house':'Step ashore';
+   if(!on)fade();
+   queue();
+ }
+ function leave(){
+   if(!ashore)return;
+   holdView();
+   const aspect=camera.aspect;
+   camera.copy(ashore);camera.aspect=aspect;camera.updateProjectionMatrix();
+   ashore=null;
+   document.body.classList.remove('aboard');
+   rail.hidden=true;
+   trip(false);labels();
+ }
+ function reset(){
+   leave();
+   turn=null;
+   board.hidden=true;
+ }
+ function release(){
+   reset();
+   if(!boat)return;
+   gear.removeFromParent();instruments.mesh.removeFromParent();
+   if(cabin)cabin.visible=false;
+   traffic.visit(null);boat=null;
+ }
+ function look(dx,dy){
+   yaw-=dx;
+   pitch=clamp(pitch+dy,station===outside?-1.32:-1.46,station===outside?-.07:1.46);
+   queue();
+ }
+ function frame(){
+   const [,x,y,z,,,fov]=stations[station];
+   camera.fov=fov;
+   if(station===outside){
+     if(boat.position.z<15)yaw=clamp(T.MathUtils.euclideanModulo(yaw,2*Math.PI),.24,Math.PI-.24);
+     const distance=Math.max(13+14*reach,14/camera.aspect);
+     const height=1.6+7.2*reach;
+     eye.set(distance*Math.cos(pitch)*Math.cos(yaw),-distance*Math.sin(pitch),
+       distance*Math.cos(pitch)*Math.sin(yaw));
+     eye.y+=height;
+     eye.applyAxisAngle(camera.up,boat.rotation.y);
+     camera.position.copy(eye).add(boat.position);
+     point.copy(boat.position);point.y+=height;
+     camera.lookAt(point);
+   }else{
+     camera.position.set(x,y,z).applyQuaternion(boat.quaternion).add(boat.position);
+     camera.rotation.set(pitch,-Math.PI/2-yaw,0,'YXZ');
+     camera.quaternion.premultiply(boat.quaternion);
+   }
+   camera.updateProjectionMatrix();
+ }
+ function update(dt,canBoard){
+   if(!boat)return;
+   if(turn!=null){
+     // Rise from the keys before looking across the room.
+     turn.time=reduce.matches?1:Math.min(1,turn.time+dt/1.82);
+     const rise=smoothstep(turn.time,0,.48),pan=smoothstep(turn.time,.13,1);
+     camera.position.set(-3.54,1.49,-3.06).lerp(turn.from,1-rise);
+     camera.rotation.set(T.MathUtils.lerp(turn.pitch,-.16,rise)+.12*pan,Math.PI*pan,0,'YXZ');
+     camera.fov=T.MathUtils.lerp(turn.fov,66,rise)+pan*(clamp(84/camera.aspect,59,95)-66);
+     camera.updateProjectionMatrix();
+     if(turn.time===1)turn=null;
+     queue();
+   }
+   const route=advance(dt,atSea);
+   const {speed,position,course,spread}=route;
+   reach=atSea?Math.min(1,reach+dt*.21):0;
+   if(!reduce.matches)clock+=dt;
+   const roll=reduce.matches?0:Math.sin(1.55*clock)*.009;
+   const heave=reduce.matches?0:.022*Math.sin(1.97*clock)+.031*speed*Math.sin(1.26*clock);
+   const tack=route.heading.x>=0?1:-1;
+   boat.setTack(tack);
+   boat.setOutfit(true,spread);
+   boat.position.set(position.x,level+heave,position.z);
+   boat.rotation.set(roll-.053*spread*route.heading.x,-course,roll*.6,'YZX');
+   boat.visible=!below();
+   if(below()){
+     if(!cabin){cabin=saloon(env.isNight);mount.add(cabin)}
+     cabin.visible=true;
+     cabin.position.copy(boat.position);
+     cabin.quaternion.copy(boat.quaternion);
+   }else if(cabin)cabin.visible=false;
+   boat.foam.visible=speed>.05;
+   boat.foam.material.uniforms.drive.value=.21*speed;
+   gear.visible=!atSea;
+   env.yachtCourse.value.set(route.heading.x,route.heading.z);
+   if(ashore){
+     frame();
+     if(atSea||!reduce.matches)queue();
+     const heading=Math.round(180+radToDeg(course))%360;
+     const degrees=String(heading).padStart(3,'0')+'°',knots=(speed*1.94384).toFixed(1);
+     if(station===0)instruments.paint(route,degrees,knots,performance.now()/1000);
+     const log=atSea?degrees+'  ·  '+knots+' kn':'At the dock';
+     if($('shipLog').textContent!==log)$('shipLog').textContent=log;
+   }
+   const {x,y,z}=camera.position;
+   const near=x> -10&&x<.4&&z> -4.12&&z<1.4;
+   const facing=camera.getWorldDirection(point).z>.42;
+   board.hidden=!!ashore||!canBoard||turn!=null||!near||!facing;
+ }
+ function locate(full){
+   mount.visible=full&&!!boat;
+   if(!mount.visible)return;
+   mount.matrix.copy(floats.lakeToHouse);
+   mount.matrixWorldNeedsUpdate=true;
+   boat.prepareShadow();
+ }
+ function aim(event,view){
+   ray.setFromCamera(coords.set(2*event.clientX/innerWidth-1,1-2*event.clientY/innerHeight),view);
+ }
+ function hit(event,hover=false){
+   if(board.hidden||!boat||!mount.visible)return false;
+   aim(event,floats.roomView);
+   // Keep the high-resolution hull out of the pointer-move hot path.
+   local.copy(ray.ray).applyMatrix4(inverse.copy(boat.matrixWorld).invert());
+   if(!local.intersectBox(hull,point))return false;
+   const distance=hover?local.origin.distanceTo(point):ray.intersectObject(boat,false)[0]?.distance;
+   if(distance==null)return false;
+   ray.far=distance;
+   const clear=!ray.intersectObjects(obstacles,false).length;
+   ray.far=Infinity;
+   return clear;
+ }
+ function tap(event){
+   if(station===outside)return change(0);
+   if(below())return change(station===6?7:1);
+   aim(event,floats.roomView);
+   const hit=ray.intersectObject(boat,false)[0];
+   if(!hit)return;
+   const v=boat.worldToLocal(hit.point);
+   const next=v.x>1.9?3:v.x< -4.9?5:v.x< -3.66?0:
+     Math.abs(v.x+2.67)<.2&&Math.abs(v.z)<.45&&v.y<2.08?6:v.x< -2.55?1:v.z<0?2:4;
+   if(next!==station)change(next);
+ }
+ function key(e){
+   if(e.key==='Escape'){e.preventDefault();leave();return}
+   if(e.target===select||e.altKey||e.metaKey||e.ctrlKey)return;
+   const k=e.key.toLowerCase();
+   if(['arrowleft','arrowright','a','d'].includes(k)){
+     e.preventDefault();look(k==='a'||k==='arrowleft'?.11:-.11,0);
+   }else if(['arrowup','w','arrowdown','s'].includes(k)){
+     e.preventDefault();if(!e.repeat)change(station+(k==='w'||k==='arrowup'?1:-1));
+   }
+ }
+ board.onclick=boardBoat;
+ $('stepOff').onclick=leave;
+ $('castOff').onclick=()=>trip(!atSea);
+ $('aftView').onclick=()=>change(station-1);
+ $('nextView').onclick=()=>change(station+1);
+ select.onchange=()=>{change(select.selectedIndex);select.blur()};
+ return {turnAround,update,locate,reset,release,boardBoat,hit,tap,look,key,
+   stopTurn(){turn=null},
+   get aboard(){return !!ashore},get below(){return below()}};
+}

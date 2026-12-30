@@ -25,7 +25,7 @@ function paintMap(w,h,paint){
 // Hand-drawn uncial lettering. Keep it reading left to right on both
 // quarters, with the three silver scrolls always aft of the name.
 function insignia(g){
- g.fillStyle=g.strokeStyle='#d2dbe1';
+ g.fillStyle='#eff4f9';
  const path=d=>g.fill(new Path2D(d));
  path('M0 9 Q6 2 14 2 Q46 6 79 1 Q69 11 49 12 L29 11 Q13 43 33 67 Q51 88 81 70 Q53 101 22 78 Q-1 55 19 11 Z');
  function i(x){
@@ -44,7 +44,7 @@ function insignia(g){
 function artwork(g){
  // Upper strip is 4 m of topsides, 512 texels per metre.
  g.save();g.beginPath();g.rect(0,0,2048,640);g.clip();
- g.strokeStyle='#c1cddb';g.lineWidth=20;g.lineCap='round';
+ g.strokeStyle='#d0dce6';g.lineWidth=22;g.lineCap='round';
  // Stop the upper curl short of the lower pair and turn both lower
  // tails under the boot stripe. Leave a full coil's gap between strokes.
  for(const [x,y,offset,end] of [[1241,276,.47,455],[1016,624,1.93,500],[1466,624,1.93,500]]){
@@ -56,7 +56,7 @@ function artwork(g){
    g.stroke();
  }
  g.restore();
- g.save();g.translate(41,236);g.scale(2.81,2.81);insignia(g);g.restore();
+ g.save();g.translate(32,227);g.scale(2.91,2.91);insignia(g);g.restore();
  g.fillStyle='#1b304b';g.textAlign='center';g.font='bold 93px Arial';
  g.fillText('SEATTLE, WA',430,771);
  g.font='italic bold 77px Arial';g.fillText('LIFESLING',425,921);
@@ -90,8 +90,16 @@ function panels(g){
    for(let i=0;i<=15;i++){
      const y=i*140;
      const end=jib?y*.67+585:y-145;
-     stitch(0,y,1024,end);stitch(0,y+4,1024,end+4,2,'#ffffffbf');
+     // Raised double seams with a soft shadow along the folded edge.
+     stitch(0,y,1024,end,6,'#6d7e891d');
+     stitch(0,y,1024,end,1.8,'#54647a75');
+     stitch(0,y+4,1024,end+4,2,'#ffffffbf');
    }
+   const luff=jib?1020:4;
+   stitch(luff,0,luff,2048,8,'#5a6b8180');
+   stitch(luff,0,1024-luff,2048,11,'#76879a48');
+   stitch(luff,0,1024-luff,2048,3,'#fffef1');
+   stitch(0,2036,1024,2036,5,'#7484904d');
    for(const [x,y] of [[1024,2048],[0,2048],[jib?1024:0,0]]){
      for(let i=0;i<10;i++)stitch(x,y,x+(x?-1:1)*(40+i*29),y+(y?-1:1)*(430-i*45),2,'#47586833');
      for(let i=1;i<=4;i++){
@@ -102,7 +110,7 @@ function panels(g){
    if(!jib){
      stitch(16,0,16,2048,13,'#97a9b96e');
      for(const j of [1,2,3,4])stitch(j*200,2048,j*200-22,0,2,'#7790a960');
-     g.fillStyle='#0e57a4';g.beginPath();g.ellipse(116,476,33,26,0,0,2*pi);g.fill();
+     g.fillStyle='#145495';g.beginPath();g.ellipse(116,476,34,27,0,0,2*pi);g.fill();
      g.fillStyle='white';g.fill(new Path2D('M98 491 L119 456 L115 487 Z M120 488 L123 470 L136 484 Z'));
      g.fillStyle='#264767';g.font='italic bold 39px Georgia';g.textAlign='center';g.fillText('H 41',117,550);
    }
@@ -110,7 +118,10 @@ function panels(g){
  }
 }
 export function tinuvielMaps(){
- return {nameplate:paintMap(2048,1024,artwork),sailcloth:paintMap(2048,2048,panels)};
+ const nameplate=paintMap(2048,1024,artwork);
+ // Filter the silver strokes with their coverage only once at a distance.
+ nameplate.value.premultiplyAlpha=true;
+ return {nameplate,sailcloth:paintMap(2048,2048,panels)};
 }
 
 // Cubic station interpolation, measured off the deck hardware plan.
@@ -149,7 +160,7 @@ function shell(b){
  const section=(u,y,s)=>sideAt(mix(stern(y),5.645,u),y,s);
  b.waterline=section;
  for(const s of ends){
-   const bands=[[-.52,.094,0x11222e],[.094,.182,0xeaf4f7],[.182,1.30,0x070f21],
+   const bands=[[-.52,.094,0x11222e],[.094,.204,0xeaf4f7],[.204,1.30,0x070f21],
      [1.30,1.345,0xfafaf7],[1.345,1.377,metal],[1.377,1.4,deck]];
    for(const [lo,hi,col] of bands){
      const point=(u,v)=>{
@@ -306,9 +317,44 @@ function deckGear(b){
  for(let i=0;i<15;i++)b.box(4.917+.045*i,1.738-.0016*i,0,.031,.038,.054,metal);
 }
 
-function cockpit(b,panes,helm,ensign){
+// Keep the line of sight through the dodger clear of the instrument pod.
+// Positive Z is the starboard side of the console.
+function pedestal(b){
+ const x=-3.92,y=2.125;
+ const p=(a,r,h=0)=>[x+h,y+r*Math.cos(a),r*Math.sin(a)];
+ const shaft=(h,r,c,d)=>b.rod([x+h,y,0],[x+h+d,y,0],r,c,r,28);
+ for(let i=0;i<8;i++){
+   const a=i*pi/4;
+   b.rod(p(a,.04),p(a,.45),.008,metal,.009,10);
+   b.rod(p(a,.395),p(a,.45),.013,metal);
+ }
+ b.tube(t=>p(t*2*pi,.45),88,.018,0x251f1b,10);
+ for(const a of [0,pi])b.tube(t=>p(a+(t-.5)*.095,.45),8,.019,0xe8c18d,10);
+ shaft(-.041,.063,metal,.225);shaft(-.054,.055,black,.014);shaft(-.06,.035,metal,.01);
+ b.rod([-3.76,1.423,0],[-3.76,2.26,0],.118,white,.107,24);
+ b.rod([-3.76,1.426,0],[-3.76,1.475,0],.164,metal,.127,24);
+ b.rod([-3.76,2.221,0],[-3.76,2.255,0],.111,black,.113,24);
+ b.ball(-3.76,2.253,0,.088,.074,.088,port);
+ for(const s of ends){
+   b.rod([-3.76,1.425,s*.192],[-3.76,2.317,s*.192],.018,metal);
+   b.rod([-3.76,2.31,s*.192],[-3.76,2.354,s*.146],.018,metal);
+   b.rod([-3.76,2.354,s*.146],[-3.76,2.354,0],.018,metal);
+ }
+ b.rod([-3.76,2.21,.19],[-3.76,2.21,.536],.019,metal);
+ b.rod([-3.76,2.21,.536],[-3.76,2.304,.536],.022,metal);
+ b.box(-3.737,2.39,.536,.112,.295,.446,white);
+ b.box(-3.802,2.39,.536,.023,.252,.411,black);
+ b.box(-3.815,2.39,.514,.009,.207,.333,0x28475a);
+ for(let i=0;i<4;i++)b.box(-3.82,2.471-.036*i,.71,.012,.023,.026,alloy);
+ b.rod([-3.814,2.309,.71],[-3.83,2.309,.71],.019,alloy);
+ for(const z of [.39,.65])b.rod([-3.674,2.276,z],[-3.674,2.472,z],.008,alloy);
+ b.rod([-3.76,1.975,-.19],[-3.703,2.274,-.298],.014,metal);
+ b.ball(-3.703,2.274,-.298,.036,.04,.036,black);
+}
+function cockpit(b,panes,ensign){
  // Coamings and recessed cockpit under the bimini.
- b.box(-3.695,1.417,0,2.186,.041,1.55,0xa58667);
+ b.box(-3.695,1.417,0,2.186,.041,1.55,0x3c3125);
+ for(let i=-9;i<=9;i++)b.box(-3.695,1.44,.081*i,2.17,.012,.077,i%3?0x5ac7951:0x5ba8862);
  for(const s of ends){
    b.box(-3.615,1.571,s*1.04,2.052,.306,.557,deck);
    b.box(-3.608,1.746,s*.924,1.997,.084,.407,blue);
@@ -367,10 +413,7 @@ function cockpit(b,panes,helm,ensign){
  b.skin((u,v)=>lerp(screen(v*2-1,1),canopy(1,v*2-1),u),6,14,shade);
  b.box(-4.46,1.578,.018,.46,.32,.809,deck);
  b.box(-4.441,1.757,.018,.443,.073,.79,blue);
- helm(b,-4.42,1.832,-.086);
- b.box(-3.84,2.398,0,.175,.302,.438,white);
- b.box(-3.94,2.408,0,.037,.235,.371,black);
- b.box(-3.961,2.408,0,.01,.192,.327,0x506f7e);
+ pedestal(b);
  railGear(b,edge);
  ensign(b,-5.16,1.432,.425);
 }
@@ -385,7 +428,15 @@ function rig(b){
  },.026,line,19);
  b.rod(mast(air-.056),mast(air+.12),.062,white);
  b.rod(mast(air+.12),mast(air+.416),.013,metal,.006);
- b.rod(mast(air+.304),[1.06,air+.333,-.054],.021,redCloth);
+ // Masthead vane, wind indicator and the light on the mast's forward face.
+ const vane=mast(air+.31);
+ b.rod(vane,[vane[0]-.37,air+.326,0],.012,line);
+ b.tri([vane[0]-.23,air+.315,0],[vane[0]-.376,air+.403,0],[vane[0]-.376,air+.30,0],redCloth);
+ b.rod(mast(air+.025),mast(air+.09),.081,alloy);
+ const [step]=mast(8.03);
+ b.box(step+.124,8.03,0,.115,.217,.138,line);
+ b.ball(step+.182,8.07,0,.049,.048,.061,white);
+ b.rod([step+.147,7.953,0],[step+.153,7.922,0],.079,alloy,.059);
  // Reverse diagonals and two sets of swept spreaders on the B&R rig.
  for(const s of ends){
    const low=[.69,7.128,1.526*s],high=[.826,12.103,1.144*s];
@@ -393,6 +444,9 @@ function rig(b){
    for(const tip of [low,high]){
      b.rod(mast(tip[1]-.066),tip,.048,alloy,.023);
      b.ball(...tip,.041,.044,.05,white);
+     const root=mast(tip[1]-.066);
+     b.rod(root,lerp(root,tip,.14),.081,metal,.061);
+     b.rod(lerp(root,tip,.926),tip,.032,line);
    }
    wire(b,[chain,low,high,mast(17.437)],.011,line);
    for(const [a,d] of [[chain,mast(7.067)],[low,mast(12.036)],[low,mast(2.228)],[high,mast(7.28)]])
@@ -420,15 +474,14 @@ function rig(b){
  // follows the sloping aluminium boom, with increasing twist aloft.
  const yaw=.185;
  function main(u,v){
-   const span=E*(1-v)+.109*v,angle=yaw+.178*v;
+   const span=E*(1-v)+.109*v+.115*Math.sin(pi*v),angle=yaw+.178*v;
    const h=base+P*v;
-   const belly=.117*Math.sin(pi*Math.pow(u,.838))*(.57+.43*Math.sin(pi*v));
+   const belly=.126*Math.sin(pi*Math.pow(u,.838))*(.57+.43*Math.sin(pi*v));
    return [mast(h)[0]-.139-span*u*Math.cos(angle),h+(.412-.071*Math.sin(pi*u))*u*(1-v),
      -span*(Math.sin(angle)*u+belly)];
  }
- b.skin(main,36,48,0xfffcf4,(u,v)=>[2.002+.496*u*(1-v),.002+.996*v]);
- for(const u of [0,1])rail(b,v=>main(u,v),.018,alloy,24);
- rail(b,u=>main(u,0),.018,white,21);
+ b.rod(mast(base-.116),main(0,0),.067,metal);
+ b.rod(mast(base-.232),mast(base-.014),.132,alloy);
  const clew=main(1,0);
  const boom=u=>[mix(mast(base)[0]-.028,clew[0]-.2,u),base-.123+.422*u,mix(0,clew[2]-.042,u)];
  b.loft([0,.97,1].map(u=>{
@@ -460,14 +513,26 @@ function rig(b){
  // Furler, tack swivel, dark UV protection on leech and foot, sheets.
  const head=mast(1.465+I),tack=[5.552,1.688,0];
  cable(tack,head,.021,line);
+ b.rod(lerp(tack,head,.976),lerp(tack,head,.987),.055,alloy);
+ b.rod(lerp(tack,head,.986),head,.031,line);
  b.rod(tack,lerp(tack,head,.026),.068,metal,.048);
  b.rod(tack,lerp(tack,head,.008),.113,blue);
  const jib=(u,v)=>{
    const [x,y]=lerp(lerp(tack,head,.014),lerp(tack,head,.984),v);
-   const span=3.895*(1-v)+.026;
+   const span=3.895*(1-v)+.026-.095*Math.sin(pi*v);
    return [x-span*u,y+.997*u*(1-v)-.053*Math.sin(u*pi)*(1-v),
      -span*((.24+.174*v)*u+.113*Math.sin(pi*Math.pow(u,.82)))];
  };
+ // Keep all the canvas at the end of the batch. The boom, forestay
+ // and furling drum remain on deck while tied up.
+ const cloth=b.count;
+ b.skin(main,36,48,0xfffcf4,(u,v)=>[2.002+.496*u*(1-v),.002+.996*v]);
+ for(const u of [0,1])rail(b,v=>main(u,v),.018,alloy,24);
+ rail(b,u=>main(u,0),.018,white,21);
+ // Headboard, halyard shackle and the gooseneck pivot at the foot.
+ b.rod(main(0,1),mast(air-.105),.013,rope);
+ b.box(...main(.47,.993),.178,.116,.035,alloy);
+ const foresail=b.count;
  // Split at the protective strips so that their edges are flush even
  // when viewed from the reverse side or in the water reflection.
  const split=v=>Math.max(.28,1-.043/(1.02-v));
@@ -492,10 +557,12 @@ function rig(b){
  }
  b.ball(...jib(.973,.008),.057,.057,.039,metal);
  for(const s of ends)wire(b,[jib(1,0),[-.668,1.561,1.683*s],[-2.92,1.953,1.405*s]],.012,rope);
+ return {cloth,foresail};
 }
 const redCloth=0xcd3c34;
-export function tinuviel(b,panes,helm,ensign){
- shell(b);deckhouse(b);deckGear(b);cockpit(b,panes,helm,ensign);
- const rigStart=b.count;
- rig(b);return rigStart;
+export function tinuviel(b,panes,ensign,skipper){
+ shell(b);deckhouse(b);deckGear(b);cockpit(b,panes,ensign);
+ const ranges={start:b.count,...rig(b),crew:b.count};
+ skipper(b,-4.42,1.832,0);
+ return ranges;
 }

@@ -31,7 +31,8 @@ vec3 lake(vec3 dir, vec3 backdrop){
     float footprint=min(4.,depth*depth/(max(.12,above)*float(textureSize(trafficView,0).y))*0.12);
     vec3 motion=vec3(0.);
     if(isNight<.5){
-        for(int i=0;i<4;i++)motion+=boatWake(spot.xz,boatTracks[i],footprint);
+        for(int i=0;i<3;i++)motion+=boatWake(spot.xz,boatTracks[i],footprint);
+        motion+=sailingWake(spot.xz,footprint);
         motion.z+=floats(spot.xz,footprint);
         if(depth<190.)motion.xy+=airplaneSwell(spot.xz,trail.z)+airplaneSwell(spot.xz,trail.w);
     }

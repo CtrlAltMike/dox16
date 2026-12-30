@@ -51,30 +51,34 @@ function breeze(t,p){
 
 // A short run of swell, followed by two or three progressively smaller
 // oscillations. The broad timber float filters out the faster waves.
-function response(p,t,traffic,night,out){
+function response(p,t,traffic,night,out,wash){
  const dock=p===pier;
  out.set(0,0,0);
  function train(age,strength,direction,period,duration=13){
    const lag=dock ? .32 : .92;
    const u=age-lag;
-   if(u<=0||u>=duration)return;
+   if(u<=0||u>=duration)return 0;
    const phase=tau*u/(period*(dock ? .78 : 1));
    const gain=strength*smooth(0,2.6,u)*(1-smooth(3,duration,u));
    out.y+=gain*(dock ? .028 : .017)*Math.sin(phase);
    out.x+=gain*(dock ? .00052 : .0035)*Math.cos(phase-.35);
    out.z+=gain*direction*(dock ? .008 : .0022)*Math.cos(.88*phase+.55);
+   return gain;
  }
  const [age,power]=breeze(t,p);
- train(age,power,1,4.65+.53*power,9);
+ const wind=train(age,power,1,4.65+.53*power,9);
+ let wake=0;
  if(!night){
    for(const boat of traffic.boats){
      const fade=1-smooth(460,690,Math.abs(boat.x-p.x));
-     train(wakeAge(boat,p),boat.power*fade,Math.sign(boat.v),boat.power>.9?3.85:4.35);
+     wake+=train(wakeAge(boat,p),boat.power*fade,Math.sign(boat.v),boat.power>.9?3.85:4.35);
    }
    // Match airplaneSwell's 2.6 m/s expanding front from the water runway.
    const delay=Math.hypot(p.x-T.MathUtils.clamp(p.x,-6,137),315-p.z)/2.6;
-   for(const age of [traffic.swellAge,traffic.lastContact])train(age-delay,.61,-.4,4.1);
+   for(const age of [traffic.swellAge,traffic.lastContact])wake+=train(age-delay,.61,-.4,4.1);
  }
+ // Share the envelope with the sound mix, including the dock's response lag.
+ if(dock){wash.wind=wind;wash.wake=Math.min(1,wake)}
 }
 
 export function floatMotion(){
@@ -82,9 +86,10 @@ export function floatMotion(){
  const roomView=new T.PerspectiveCamera(),lakeView=new T.PerspectiveCamera();
  const motion=new T.Vector3(),offset=new T.Vector3(),angles=new T.Euler();
  const turn=new T.Quaternion(),dockTurn=new T.Quaternion(),identity=new T.Quaternion();
+ const wash={wind:0,wake:0};
  let moving=false;
  function pose(p,matrix,t,traffic,night){
-   if(traffic)response(p,t,traffic,night,motion);
+   if(traffic)response(p,t,traffic,night,motion,wash);
    else motion.set(0,0,0);
    if(!motion.lengthSq()){matrix.identity();return false}
    matrix.makeRotationFromEuler(angles.set(motion.x,0,motion.z));
@@ -95,6 +100,7 @@ export function floatMotion(){
  }
  function update(t,traffic,night){
    const wasMoving=moving;
+   wash.wind=wash.wake=0;
    const rocking=pose(home,houseToLake,t,traffic,night);
    const bobbing=pose(pier,dockToLake,t,traffic,night);
    moving=rocking||bobbing;
@@ -124,5 +130,5 @@ export function floatMotion(){
    roomView.copy(lakeView).applyMatrix4(lakeToHouse);
    roomView.updateMatrixWorld();
  }
- return {update,views,get moving(){return moving},houseToLake,lakeToHouse,dockToLake,dockToHouse,roomView,lakeView};
+ return {update,views,wash,get moving(){return moving},houseToLake,lakeToHouse,dockToLake,dockToHouse,roomView,lakeView};
 }

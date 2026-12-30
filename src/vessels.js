@@ -104,14 +104,18 @@ function ensign(b,x,y,z){
    z+.12*Math.sin(9*u+v*.9)*u];
  b.skin(wave,18,10,white,(u,v)=>[-6-v,u]);
 }
-// A seated helmsman looking along the course, hands on the rim.
 function helm(b,x,y,z){
+ b.rod(p(.53,-.78,0),p(.53,.23,0),.083,ivory);
+ hoop(b,x+.5,y+.31,z,.46,.017,steel);
+ for(let i=0;i<8;i++)b.rod(p(.5,.31,0),p(.5,.31+.46*Math.cos(i*pi/4),.46*Math.sin(i*pi/4)),.01,steel);
+ function p(dx,dy,dz){return [x+dx,y+dy,z+dz]}
+ skipper(b,x,y,z);
+}
+// A seated helmsman looking along the course, hands on the rim.
+function skipper(b,x,y,z){
  const skin=0xc88c64,denim=0x263547,jacket=0x8d251b,hat=0xf6e6b9;
  const p=(dx,dy,dz)=>[x+dx,y+dy,z+dz];
  const limb=(a,d,r,c,top)=>b.rod(p(...a),p(...d),r,c,top);
- b.rod(p(.53,-.78,0),p(.53,.23,0),.083,ivory);
- hoop(b,x+.5,y+.31,z,.46,.017,steel);
- for(let i=0;i<8;i++)limb([.5,.31,0],[.5,.31+.46*Math.cos(i*pi/4),.46*Math.sin(i*pi/4)],.01,steel);
  b.ball(...p(0,0,0),.18,.135,.20,denim);
  b.ball(...p(.042,.31,0),.152,.335,.221,jacket);
  for(const s of sides){
@@ -422,9 +426,9 @@ export function fleet(batch,renderer,skyMap,clock,ripples){
  function makeBoat(id,unit=0){
    const hunter=id===tinuvielIndex;
    const b=batch(),windows=id===0||hunter?batch():null;
-   let rigStart;
+   let rig;
    if(unit)patrolBoat(b,windows,unit,ensign);
-   else if(hunter)rigStart=tinuviel(b,windows,helm,ensign);
+   else if(hunter)rig=tinuviel(b,windows,ensign,skipper);
    else if(windows)trawler(b,windows);
    else sailboat(b,id);
    const m=b.finish();
@@ -461,16 +465,42 @@ export function fleet(batch,renderer,skyMap,clock,ripples){
        if(direction===tack)return;
        tack=direction;
        for(const a of [m.geometry.attributes.position,m.geometry.attributes.normal]){
-         for(let j=rigStart*3+2;j<a.array.length;j+=3)a.array[j]=-a.array[j];
+         for(let j=rig.start*3+2;j<rig.crew*3;j+=3)a.array[j]=-a.array[j];
+         a.clearUpdateRanges();
+         a.addUpdateRange(3*rig.start,3*(rig.crew-rig.start));
          a.needsUpdate=true;
        }
+       dirty=true;
+     };
+     // The shadow caster uses the same geometry, so the sails and crew
+     // disappear from the deck shadows as well as the reflected view.
+     let canvas,unfurled=1;
+     m.setOutfit=(aboard,spread)=>{
+       const count=aboard?(spread?rig.crew:rig.cloth):Infinity;
+       if(count===m.geometry.drawRange.count&&(!spread||spread===unfurled))return;
+       if(spread&&spread!==unfurled){
+         const p=m.geometry.attributes.position;
+         canvas??=p.array.slice(3*rig.cloth,3*rig.crew);
+         for(let i=rig.cloth;i<rig.crew;i++){
+           const j=(i-rig.cloth)*3;
+           const h=canvas[j+1],jib=i>=rig.foresail;
+           const luff=jib?5.552-(h-1.688)*.268:1.60-.014*(h-1.45);
+           p.setX(i,T.MathUtils.lerp(luff,canvas[j],spread));
+           p.setZ(i,canvas[j+2]*spread);
+         }
+         p.addUpdateRange(3*rig.cloth,canvas.length);
+         p.needsUpdate=true;
+         unfurled=spread;
+       }
+       m.geometry.setDrawRange(0,count);
        dirty=true;
      };
    }
    m.material.defines=hunter?{VESSEL:1,HUNTER:1}:{VESSEL:1};
    Object.assign(m.material.uniforms,hunter?tinuvielMaps():{sailcloth,nameplate:unit?graphics:nameplate},{skyMap,clock,boatDepth:{value:depth},
      sunView:{value:sunView},ripples});
-   m.add(bowWater(b.waterline,id===0,m.material.uniforms));
+   m.foam=bowWater(b.waterline,id===0,m.material.uniforms);
+   m.add(m.foam);
    if(windows){
      const panes=windows.finish();
      panes.material.uniforms=m.material.uniforms;
