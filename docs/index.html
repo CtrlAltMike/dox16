@@ -28,6 +28,7 @@ canvas:active{cursor:grabbing}
 .photos #photo{display:block}
 .photos #floors,.photos #reset,.photos #exterior{display:none}
 #navigation,#loading{position:fixed;inset:0;pointer-events:none}
+#navigation{z-index:2}
 header,footer{position:absolute;display:flex;justify-content:space-between;align-items:center;gap:10px;left:24px;right:24px}
 header{top:24px}footer{bottom:24px}
 .panel,.pill,.actions{background:rgba(252,250,245,.95);box-shadow:0 3px 20px #10293418;backdrop-filter:blur(15px);border:1px solid #fff9;border-radius:13px;pointer-events:auto}
@@ -66,23 +67,6 @@ html,body{height:100%;background:#1f343e}
 #loading .panel:after{content:"";display:block;height:2px;border-radius:3px;background:linear-gradient(90deg,#143e4a15,#143e4a,#143e4a15);background-size:200%;animation:sweep 1.75s linear infinite;margin:16px 0 0}
 @keyframes sweep{to{background-position:200%}}
 button{font-weight:500}
-#family,#study{background:#774433;color:#fff}
-#family:hover,#study:hover{background:#603728}
-#navigation header button{padding:11px 12px}
-@media(max-width:1010px){#navigation header .panel{display:none} #navigation header{justify-content:center} #navigation header .actions{max-width:100%;flex-wrap:wrap;justify-content:center}}
-@media(max-width:510px){#navigation header .actions button{font-size:11.3px;padding:9px 5px}}
-#door{background:#855439;color:#fff}
-#door:hover{background:#653d26}
-@media(max-width:830px){
-#navigation .panel{display:none}
-#navigation header{justify-content:center}
-#navigation header .actions{max-width:100%;justify-content:center;flex-wrap:wrap}
-}
-@media(max-width:510px){
-#navigation header .actions{gap:2px}
-#navigation header button{flex:1 0 27%;white-space:nowrap}
-#navigation header button{padding:10px 7px;font-size:11.5px}
-}
 #view{cursor:pointer;background:linear-gradient(45deg,transparent 50%,#204651 50%) right 10px center/5px 5px no-repeat,linear-gradient(135deg,#204651 50%,transparent 50%) right 5px center/5px 5px no-repeat}
 #front,#walk,#exterior{background:#e3ece9}
 #error{position:fixed;top:120px;left:24px;background:#f5f5f0;pointer-events:auto;max-width:320px;padding:12px 14px;border-radius:12px;font-size:14px}
@@ -97,25 +81,19 @@ button{font-weight:500}
 #hint{display:none}
 }
 @media(max-width:650px){
-#navigation header{justify-content:center}
-header .panel{display:none}
-button{padding:11px 8px}
-#floors{bottom:74px}
-#navigation footer{justify-content:center}
-#navigation header .actions{max-width:100%;flex-wrap:wrap;justify-content:center}
+ #floors{bottom:74px}
+ #navigation footer{justify-content:center}
 }
-@media(max-height:485px){header .panel{display:none}#navigation header{justify-content:flex-end}#floors{position:static;transform:none}#pad{bottom:68px}}
+@media(max-height:485px){header .panel{display:none}#floors{position:static;transform:none}#pad{bottom:68px}}
 
 #dockWelcome{position:absolute;bottom:max(2.9vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;padding:9px 9px 9px 18px;gap:20px;box-shadow:0 5px 24px #071c2840}
 #invitation h1{font:normal 22px/1.1 Georgia,serif;letter-spacing:-.35px}
 #invitation small{margin:4px 0 0;letter-spacing:0;color:#425966}
 #dockActions{display:flex;gap:6px}
 #dockActions button{padding:14px 17px;font-size:14px;min-height:44px}
-#dockActions #walk{background:#143e4a;color:white}
-#dockActions #walk:hover{background:#215768}
 #dockActions #exterior,#pierWalk{background:#deeae7}
 #dockActions #exterior:hover,#pierWalk:hover{background:#c6dbd7}
-.moorage #navigation header,.moorage #navigation footer{display:none}
+.moorage #navigation footer{display:none}
 #homePin{pointer-events:auto;position:absolute;transform:translate(-100%,-50%);margin-left:-20px;box-shadow:0 2px 10px #071c2840;background:#143e4a;color:white;padding:10px 14px;border-radius:99px;border:1px solid #fff9;font-size:14px}
 #homePin:hover,#homePin:focus-visible{background:#215768}
 #homePin:after,#homePin:before{content:"";position:absolute;background:white;top:50%;box-shadow:0 1px 4px #071c2855}
@@ -144,20 +122,13 @@ button{padding:11px 8px}
 #portrait{background:#315a46;color:white}
 .verticalPhoto #photo{inset:9vh 0 9vh;height:82dvh}
 @media(max-width:600px){.verticalPhoto #photo{inset:17vh 0 11vh;height:72dvh}}
-#tree{color:white;background:#315a46}
-#tree:hover{background:#254834}
-#kitchen,#upstairs,#hall{background:#e3ece9}
-#kitchen:hover,#hall:hover,#upstairs:hover,#front:hover,#exterior:hover{background:#c8dcd8}
-#navigation header button{padding:11px 10px;font-size:13px}
-#navigation header .actions{flex-wrap:wrap;justify-content:center;max-width:calc(100% - 196px)}
-#navigation header .panel{flex-shrink:0}
 #photoWrap{display:none;position:fixed;inset:0;background:#152731}
 .photos #photoWrap{display:block}
 .wide #photo{cursor:zoom-in}
 .wide.enlarged #photoWrap{overflow:auto;overscroll-behavior:contain}
 .wide.enlarged #photo{cursor:zoom-out;position:static;max-width:none;height:100dvh;width:auto;min-width:100%;display:block;touch-action:pan-x;object-fit:contain}
 #veil{position:fixed;inset:0;background:#172125;opacity:0;pointer-events:none}
-.touring #navigation header,.touring #navigation footer,.touring #pad{display:none}
+.touring #navigation footer,.touring:not(.paused) #pad{display:none}
 #guide{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:96%;overflow:hidden;padding:9px 10px 10px 18px;gap:26px;box-shadow:0 6px 28px #081a2345}
 #chapter{min-width:175px}
 #chapter small{font-size:11px;font-weight:500;margin:0 0 3px;letter-spacing:.08em;text-transform:uppercase}
@@ -167,20 +138,8 @@ button{padding:11px 8px}
 #transport #backStop,#transport #exitTour{font-size:24px;line-height:20px}
 #transport button:disabled{opacity:.3}
 #transport #pause{min-width:85px}
-/* Keep room-specific controls within reach and tuck the rest into More. */
-#tools:not(.expanded)>button:is(#tour,#tree,#kitchen,#upstairs,#family,#reset,#mode,#time){display:none}
-#navigation header #more{background:#143e4a;color:white;flex:0 0 auto}
-#navigation header #more:hover{background:#215768}
-.photos #tools:not(.expanded)>button#mode{display:block}
-@media(max-width:520px){
- #navigation header #tools:not(.expanded)>button{flex:0 1 auto;padding:11px 9px}
-}
 #duration{position:absolute;bottom:0;left:0;height:3px;width:100%;background:#a26539;transform-origin:left}
-@media(max-width:1310px){#navigation header .panel{display:none}#navigation header{justify-content:center}#navigation header .actions{max-width:100%}}
-@media(max-width:1090px){#navigation header button{font-size:12px;padding:10px 8px}#navigation header .actions{max-width:780px}}
-@media(max-width:766px){#navigation header .actions{max-width:100%}#navigation header button{font-size:12px;padding:10px 7px}}
 @media(max-width:520px){
- #navigation header button{font-size:11.7px;padding:9px 4px;flex:1 0 28%}
  #guide{padding:8px 7px 10px 12px;gap:5px;width:94%}
  #chapter{min-width:0;flex:1}
  #chapter small{font-size:10px}
@@ -193,7 +152,7 @@ button{padding:11px 8px}
 #newYear{background:#192a46;color:#fff8df;display:flex;align-items:center;justify-content:center;gap:7px}
 #newYear svg{width:17px;height:17px;color:#ffcf7c}
 #newYear:hover{background:#29456c}
-#tools:not(.expanded) #newYear:not(.featured){display:none}
+
 @media(max-width:690px){
  #dockWelcome{flex-direction:column;gap:8px;padding:8px}
  #invitation{text-align:center}
@@ -203,9 +162,6 @@ button{padding:11px 8px}
  #dockActions{gap:3px}
  #dockActions button{padding:10px 6px}
  #newYear svg{display:none}
-}
-@media(max-width:440px){
- #tools:not(.expanded):has(#newYear.featured) #exterior{display:none}
 }
 .celebrating #navigation,.celebrating #veil,.celebrating #photo,.celebrating #pickup{display:none}
 #midnight{position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;max-width:none;height:100dvh;max-height:none;background:transparent;color:white;overflow:hidden}
@@ -251,7 +207,7 @@ button{padding:11px 8px}
 #pickup[data-place=side]:after{top:50%;left:-14px;width:14px;height:1px}
 #pickup[data-place=below]{transform:translate(-50%,-31%)}
 #pickup[data-place=below]:after{top:-14px}
-.photos #pickup,.holding #navigation,.touring:not(.atDock) #pickup{display:none}
+.photos #pickup,.holding #navigation,.playing #pickup{display:none}
 #inspect{position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;border:none;padding:0;margin:0;color:#fffaf2;background:transparent;overflow:hidden;user-select:none}
 #inspect::backdrop{background:transparent}
 #caption,#objectActions{position:absolute;left:50%;transform:translateX(-50%);opacity:var(--held,0)}
@@ -421,17 +377,98 @@ button{padding:11px 8px}
 #putNoteBack{background:#143e4a;color:white}
 #putNoteBack:hover{background:#215768}
 #noteText{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-#tools:not(.expanded)>#pickPen:not(.featured){display:none}
-@media(max-width:460px){
- #tools:not(.expanded)>#pickPen.featured~#exterior{display:none}
-}
-@media(max-width:355px){
- #tools:not(.expanded)>#pickPen.featured~#front{display:none}
-}
 @media(max-height:460px){
  #noteActions{bottom:6px;padding:3px}
  #noteActions button{min-height:36px;padding:7px 12px}
 }
+</style>
+<style>
+/* Keep room controls on the edge of the view, with the full menu in one place. */
+#navigation header{align-items:flex-start;justify-content:flex-end;flex-wrap:nowrap;z-index:2;top:max(16px,env(safe-area-inset-top))}
+#topBar,#quick,#more,#resumeTour,#dockTour{display:flex;align-items:center}
+#topBar{gap:5px;margin-left:auto}
+#topBar:has(#quick[hidden]){padding:0;border-width:0;background:transparent}
+#topBar button,#resumeTour{font-size:14px;min-height:42px;padding:10px 15px}
+#more,#resumeTour,#dockTour{gap:8px}
+#more,#resumeTour,#dockTour,#tour,#continueWalk{background:#143e4a;color:#fff}
+#more:hover,#resumeTour:hover,#dockTour:hover,#tour:hover,#continueWalk:hover{background:#215768}
+#resumeTour{padding:9px 16px;text-align:left;gap:11px;box-shadow:0 3px 18px #071c2838}
+#resumeAt{color:#c5dedf;letter-spacing:0;margin:2px 0 0}
+#quick button:not(#newYear){background:transparent;color:#17323e}
+#quick button:not(#newYear):hover{background:#dceae7}
+#dockActions #walk{color:#163c47;background:#deebe8}
+#dockActions #walk:hover{background:#c8dfda}
+#dockTour{justify-content:center}
+#view,#jump{font-weight:500}
+#navigation :focus-visible,#tools :focus-visible{outline:3px solid #c7823d;outline-offset:0}
+#tools{position:fixed;inset:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) auto auto;
+ margin:0;padding:15px 20px 20px;width:min(365px,calc(100vw - 24px));max-width:none;
+ max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)));
+ overflow:auto;overscroll-behavior:contain;border:1px solid #fffc;border-radius:18px;
+ background:#faf9f4fa;color:#17323e;box-shadow:0 12px 42px #081d2a47;backdrop-filter:blur(16px)}
+#tools::backdrop{background:#081e2a38}
+body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
+#menuTop{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#menuTitle{font:normal 25px/1 Georgia,serif;letter-spacing:-.5px;margin:0}
+#closeMenu{font-size:25px;width:42px;height:42px;padding:0;margin-right:-6px}
+#tools section{margin-top:16px}
+#tools section:not(:has(button:not([hidden]))){display:none}
+#tools h3{margin:0 0 7px 2px;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#49636b}
+#jump{width:100%;border:1px solid #cedad9;border-radius:9px;padding:13px 32px 13px 12px;color:#183844;
+ background:linear-gradient(45deg,transparent 50%,#204651 50%) right 18px center/5px 5px no-repeat,linear-gradient(135deg,#204651 50%,transparent 50%) right 13px center/5px 5px no-repeat,#fff}
+.options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#tools .options button{padding:9px 5px;min-height:42px;font-size:14px;white-space:normal}
+.options button:not(#tour,#newYear,#continueWalk,[aria-pressed=true]),#continueWalk:not([hidden])+#tour{background:#e7eeeb;color:#173944}
+.options button:not(#tour,#newYear,#continueWalk,[aria-pressed=true]):hover,#continueWalk:not([hidden])+#tour:hover{background:#d4e4de}
+.options button:nth-child(odd of :not([hidden])):not(:has(~ button:not([hidden]))){grid-column:1/-1}
+#chapter{position:relative}
+#chapter:has(select:not([hidden])){padding-right:22px}
+#chapter:has(select:not([hidden])):after{position:absolute;content:"";right:3px;top:45%;width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;border-width:0 1.7px 1.7px 0;pointer-events:none}
+#chapter:focus-within{outline:2px solid #c7823d;border-radius:6px}
+#stops{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+#stopCount{margin-left:4px;font-variant-numeric:tabular-nums}
+#pause:before{display:inline-block;content:"";width:4px;height:10px;border-inline:3px solid currentColor;margin-right:7px;vertical-align:0}
+.paused #pause:before{width:0;height:0;border:5px solid transparent;border-left:8px solid currentColor;margin-right:2px}
+#transport button{min-height:42px}
+#transport #pause{min-width:99px}
+#transport #exitTour{color:#425d67}
+#transport #backStop,#transport #exitTour{min-width:40px}
+#hint{background:#122f3ac9}
+@media(max-width:760px){
+ #tools{right:12px;padding:12px 15px 15px}
+ #topBar button,#resumeTour{padding:9px 11px;font-size:13px;min-height:40px}
+ #dockActions{display:grid;grid-template-columns:1fr 1fr}
+ #dockActions button{font-size:13px}
+ #dockWelcome{width:min(380px,94vw);padding:10px;gap:9px;flex-direction:column}
+ #invitation{text-align:center}
+ #dockActions{width:100%}
+ #dockActions button:nth-child(odd of :not([hidden])):not(:has(~ button:not([hidden]))){grid-column:1/-1}
+ #resumeAt{display:none}
+ #resumeTour{margin:0 auto 0 0}
+ #guide{gap:8px;bottom:max(12px,env(safe-area-inset-bottom))}
+ #transport #pause{min-width:76px;padding-inline:9px}
+ #pad{bottom:max(110px,calc(98px + env(safe-area-inset-bottom)));right:12px}
+}
+@media(max-height:500px) and (min-width:540px){
+ #dockWelcome{flex-direction:row;width:max-content}
+ #dockActions{display:flex}
+ #invitation{display:none}
+ #pad{bottom:76px}
+}
+@media(max-width:510px){
+ #guide{flex-direction:column;padding:9px 10px 10px;gap:6px;width:min(355px,94vw)}
+ #chapter{width:100%;text-align:center;padding-left:20px}
+ #chapter small{margin:0 0 3px}
+ #transport{width:100%;justify-content:space-between;gap:4px}
+ #transport #pause{flex:1;max-width:116px}
+ #transport #nextStop{flex:1;max-width:100px;background:#e2ebe8}
+ #transport button{font-size:14px}
+ .touring #pad{bottom:calc(140px + env(safe-area-inset-bottom))}
+ #topBar button,#resumeTour{padding-inline:9px}
+ #resumeTour{gap:4px}
+}
+@media(max-width:390px){#resumeTour svg{display:none}#topBar button,#resumeTour{font-size:12px;padding-inline:7px}}
+@media(max-width:355px){header:has(#resumeTour:not([hidden])) #quick{display:none}}
 </style>
 </head>
 <body>
@@ -440,8 +477,13 @@ button{padding:11px 8px}
 <div id="loading"><div class="panel"><h1>Dox #16</h1><div id="status" role="status">Opening the houseboat…</div><a id="fallback" href="assets/views/lakefront.jpg" hidden>Open the lakefront view</a></div></div>
 <main id="navigation" hidden>
 <header>
-<div class="panel"><h1>Dox #16</h1><small>Family home · Lake Union</small></div>
-<div id="tools" class="actions"><button id="browseStamps" hidden aria-haspopup="dialog">Stamp albums</button><button id="pickPen" hidden aria-haspopup="dialog">Pick up pen</button><button id="ringBell" hidden>Ring bell</button><button id="playPiano" hidden>Play piano</button><button id="zoomOut" hidden>Zoom out</button><button id="tour">▶ &nbsp;Home tour</button><button hidden id="portrait">Tree portrait</button><button id="tree">Christmas tree</button><button id="kitchen">Kitchen</button><button id="hall" hidden>Walk the hall</button><button id="upstairs">Upstairs</button><button id="family">Family room</button><button id="front">Front door</button><button id="door" hidden>Open door</button><button id="walk">Walk Inside</button><button id="exterior">Outside</button><button id="newYear" hidden aria-haspopup="dialog" aria-controls="midnight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><path d="M11 2v5m0 7v2m0 3v3M1 11h5m10 0h5M4 4l3 3m8 8 3 3M4 18l3-3m8-8 3-3M11 10v2m-1-1h2M20 1v2m-1-1h2"/></svg>New Year’s Eve</button><button id="time">Night</button><button id="reset">Reset view</button><button id="study" hidden>AI-enhanced view</button><button id="mode" aria-pressed="false">Rendered views</button><button id="more" aria-controls="tools" aria-expanded="false">More</button></div>
+  <button id="resumeTour" class="pill" hidden><svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M4 2.9a1 1 0 011.5-.9L16 8.1a1 1 0 010 1.8L5.5 16a1 1 0 01-1.5-.9z" fill="currentColor"/></svg><span><span id="resumeLabel">Resume tour</span><small id="resumeAt"></small></span></button>
+  <div class="actions" id="topBar">
+    <div id="quick" hidden></div>
+    <button id="more" aria-controls="tools" aria-haspopup="dialog" aria-expanded="false">
+      <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.65" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16"/></svg>Menu
+    </button>
+  </div>
 </header>
 <footer>
 <div class="pill"><button id="prior" aria-label="Previous view">‹</button><select aria-label="View" id="view"></select><button id="next" aria-label="Next view">›</button></div>
@@ -452,18 +494,62 @@ button{padding:11px 8px}
 <button id="homePin" hidden title="Return to the front door" aria-label="Dox #16, front door">Dox #16</button>
 <section id="dockWelcome" class="pill" aria-label="Explore Dox #16" hidden>
   <div id="invitation"><h1 id="dockTitle">Dox #16</h1><small id="dockHint">Drag to pan · Tap the door to enter</small></div>
-  <div id="dockActions"><button id="pierWalk" hidden>Walk the dock</button></div>
+  <div id="dockActions"><button id="dockTour"><svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M4 2.9a1 1 0 011.5-.9L16 8.1a1 1 0 010 1.8L5.5 16a1 1 0 01-1.5-.9z" fill="currentColor"/></svg>Guided tour</button><button id="pierWalk" hidden>Walk the dock</button></div>
 </section>
-<section id="guide" class="pill" hidden aria-label="Home tour controls">
-  <div id="chapter" aria-live="polite"><small>Home tour &nbsp; <span id="stopCount"></span></small><span id="stopName"></span></div>
+<section id="guide" class="pill" hidden aria-label="Tour controls">
+  <div id="chapter">
+    <div aria-live="polite"><small><span id="walkName">Home tour</span> <span id="stopCount"></span></small><span id="stopName"></span></div>
+    <select id="stops" aria-label="Jump to a tour stop" hidden></select>
+  </div>
   <div id="transport">
-  <button id="backStop" aria-label="Previous stop">‹</button>
-  <button id="pause">Pause</button><button id="nextStop">Next</button>
-  <button id="exitTour" aria-label="Exit tour" title="Explore from here">×</button>
+    <button id="backStop" aria-label="Previous stop" title="Previous stop">‹</button>
+    <button id="pause">Pause</button><button id="nextStop">Next</button>
+    <button id="exitTour" aria-label="Leave tour and explore here" title="Explore from here">×</button>
   </div>
   <div id="duration"></div>
 </section>
-<div id="pad" hidden class="actions"><button data-move="up" aria-label="Forward">↑</button><button data-move="left" aria-label="Left">←</button><button data-move="down" aria-label="Backward">↓</button><button data-move="right" aria-label="Right">→</button></div><div id="error" hidden>3D is unavailable in this browser. You can still browse the rendered views. Open the tour in a current version of Safari or Chrome with WebGL enabled for the walkthrough.</div></main><button id="pickup" data-place="above" hidden aria-haspopup="dialog">Pick up Buddha</button>
+<div id="pad" hidden class="actions"><button data-move="up" aria-label="Forward">↑</button><button data-move="left" aria-label="Left">←</button><button data-move="down" aria-label="Backward">↓</button><button data-move="right" aria-label="Right">→</button></div><div id="error" hidden>3D is unavailable in this browser. You can still browse the rendered views. Open the tour in a current version of Safari or Chrome with WebGL enabled for the walkthrough.</div></main>
+<dialog id="tools" aria-labelledby="menuTitle">
+  <div id="menuTop"><h2 id="menuTitle">Dox #16</h2><button id="closeMenu" aria-label="Close menu" autofocus>×</button></div>
+  <select id="jump" aria-label="Go to a room or view"><option disabled selected value="">Go to a room or view…</option></select>
+  <section id="here">
+    <h3 id="hereName">In this room</h3>
+    <div class="options" id="localActions">
+      <button id="browseStamps" hidden aria-haspopup="dialog">Stamp albums</button>
+      <button id="pickPen" hidden aria-haspopup="dialog">Pick up pen</button>
+      <button id="ringBell" hidden>Ring bell</button>
+      <button id="playPiano" hidden aria-haspopup="dialog">Play piano</button>
+      <button id="zoomOut" hidden>Zoom out</button>
+      <button id="findHome" hidden title="Zoom in on the floating home">Sleepless in Seattle</button>
+      <button id="door" hidden>Open door</button><button id="walk">Walk inside</button>
+    </div>
+  </section>
+  <section>
+    <h3>Walks &amp; events</h3>
+    <div class="options" id="tourActions">
+      <button id="continueWalk" hidden>Resume tour</button><button id="tour">Guided tour</button>
+      <button id="hall" hidden>Walk the hall</button>
+      <button id="newYear" hidden aria-haspopup="dialog" aria-controls="midnight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><path d="M11 2v5m0 7v2m0 3v3M1 11h5m10 0h5M4 4l3 3m8 8 3 3M4 18l3-3m8-8 3-3M11 10v2m-1-1h2M20 1v2m-1-1h2"/></svg>New Year’s Eve</button>
+    </div>
+  </section>
+  <section>
+    <h3>Quick stops</h3>
+    <div class="options">
+      <button id="front">Front door</button><button id="exterior">Moorage</button>
+      <button id="family">Family room</button><button id="kitchen">Kitchen</button>
+      <button id="upstairs">Upstairs</button><button id="tree">Christmas tree</button>
+    </div>
+  </section>
+  <section id="settings">
+    <h3>View</h3>
+    <div class="options" id="viewActions">
+      <button id="time">Night</button><button id="reset">Reset view</button>
+      <button id="mode" aria-pressed="false">Saved views</button>
+      <button id="study" hidden>Original photo</button><button id="portrait" hidden>Tree portrait</button>
+    </div>
+  </section>
+</dialog>
+<button id="pickup" data-place="above" hidden aria-haspopup="dialog">Pick up Buddha</button>
 <dialog id="midnight" aria-label="New Year’s Eve at the Space Needle">
   <div id="showTools">
     <div id="showClock" role="timer"><span id="showDate">December 31</span><div><span id="showTime">11:59:45</span> <span id="meridiem">PM</span></div></div>
@@ -544,6 +630,6 @@ button{padding:11px 8px}
 </dialog>
 
 <script src="scene.js"></script>
-<script src="tour.js?v=727d23e00008"></script>
+<script src="tour.js?v=01daa62c9f49"></script>
 </body>
 </html>

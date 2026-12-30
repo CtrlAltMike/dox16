@@ -60,6 +60,19 @@ function needleHit(e,camera){
 // Match the low mound, tall pair, shorter train and the south lawn separately.
 const parkCenter=new T.Vector3(-652.3-4.17,15.5-.5212,288-4.46);
 const texels=16384/(2*Math.PI);
+// Same azimuth, range and angular elevation as the west shore atlas.
+const shorePoint=(column,row,range)=>{
+   const angle=(column-16384)/texels;
+   return new T.Vector3(range*Math.sin(angle)-4.17,range*Math.tan(row/texels)-.5212,-range*Math.cos(angle)-4.46);
+};
+const homeCenter=shorePoint(8901,12,754);
+export const homeName='Sleepless in Seattle';
+export const westViews={
+   'Queen Anne Hill':position=>deckView(position,shorePoint(7270,157,660),14.8),
+   'Westlake marinas':position=>deckView(position,shorePoint(8650,99,704),10.6),
+   [homeName]:position=>deckView(position,homeCenter,1.03)
+};
+const homeBands=[[8873,8919,13],[8887,8911,19],[8898,8909,24]];
 const ray=new T.Vector3();
 // Horizontal extents and height above the water in the 16K shoreline.
 const parkBands=[
@@ -90,16 +103,17 @@ function shoreHit(e,camera){
    if(ray.x>=0||ray.z<=0)return false;
    const x=camera.position.x+4.17,z=camera.position.z+4.46;
    const length=Math.hypot(ray.x,ray.z),dx=ray.x/length,dz=ray.z/length;
-   // The park and bridge occupy disjoint arcs, even with touch padding.
+   // Assign the three disjoint arcs to their respective shoreline ranges.
+   const home=dz> -dx*2.85;
    const bridge=dz> -dx*.92;
-   const radius=bridge?1468:705;
+   const radius=home?754:bridge?1468:705;
    const along=x*dx+z*dz,across=x*dz-z*dx;
    const run=Math.sqrt(radius*radius-across*across)-along;
    const column=16384+texels*Math.atan2(x+dx*run,-z-dz*run);
    const row=texels*Math.atan2(camera.position.y+.5212+run*ray.y/length,radius);
    const pad=(e.pointerType==='touch'?21:8)*2*texels/(h*camera.projectionMatrix.elements[5]);
-   const bands=bridge?bridgeBands:parkBands;
-   if(column<bands[0][0]-pad||column>bands.at(-1)[1]+pad||row< -pad||row>132+pad)return false;
+   const bands=home?homeBands:bridge?bridgeBands:parkBands;
+   if(column<bands[0][0]-pad||column>(home?8919:bands.at(-1)[1])+pad||row< -pad||row>132+pad)return false;
    let best=Infinity,u,v;
    for(const [left,right,top,bottom=1] of bands){
       const a=T.MathUtils.clamp(column,left,right),b=T.MathUtils.clamp(row,bottom,top);
@@ -113,7 +127,7 @@ function shoreHit(e,camera){
    const y=radius*Math.tan(v/texels);
    ray.set(radius*Math.sin(az)-4.17,y-.5212,-radius*Math.cos(az)-4.46);
    if(!project(camera,ray,nearest))return false;
-   return bridge?'Aurora Bridge':'Gas Works Park';
+   return home?homeName:bridge?'Aurora Bridge':'Gas Works Park';
 }
 
 export function landmarkHit(e,camera,renderer,front){
@@ -144,12 +158,15 @@ export function landmarkLens(camera,name){
    const start=camera.quaternion.clone(),initial=camera.getEffectiveFOV();
    const park=name==='Gas Works Park';
    const bridge=name==='Aurora Bridge';
-   const fov=bridge?Math.min(Math.max(4.55,9.85/camera.aspect),initial*.51):
+   const home=name===homeName;
+   const fit=home?Math.min(1,camera.aspect/1.25):1;
+   const fov=home?1.03:
+             bridge?Math.min(Math.max(4.55,9.85/camera.aspect),initial*.51):
              park?Math.min(Math.max(4.35,4.55/camera.aspect),initial*.64):Math.min(6.4,initial*.48);
    // Keep the visible elevator run above the bottom of the close-up.
    const height=Math.min(69+2501.22*Math.tan(T.MathUtils.degToRad(fov/2)),
       T.MathUtils.lerp(192,145,T.MathUtils.smoothstep(fov,2.8,6.4)));
-   const look=new T.Matrix4().lookAt(camera.position,bridge?bridgeCenter:park?parkCenter:landmark(height),camera.up);
+   const look=new T.Matrix4().lookAt(camera.position,home?homeCenter:bridge?bridgeCenter:park?parkCenter:landmark(height),camera.up);
    const end=new T.Quaternion().setFromRotationMatrix(look);
    const initialZoom=Math.tan(T.MathUtils.degToRad(fov/2))/Math.tan(T.MathUtils.degToRad(initial/2));
    const began=performance.now();
@@ -157,7 +174,7 @@ export function landmarkLens(camera,name){
       const t=T.MathUtils.smoothstep(time-began,0,510);
       camera.quaternion.slerpQuaternions(start,end,1-(1-t)**2);
       camera.fov=fov;
-      camera.zoom=initialZoom**(1-t);
+      camera.zoom=initialZoom**(1-t)*fit**t;
       camera.updateProjectionMatrix();
       return t<1;
    };

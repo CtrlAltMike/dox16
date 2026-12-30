@@ -4,6 +4,20 @@ uniform mat4 harborVP;
 uniform sampler2D buildings;
 uniform mat4 mirrorVP;
 varying vec2 coords;
+// Beyond the end of the near water mesh, ripple the reflected image under
+// the piers in shoreline coordinates. Keep hulls and the waterline pinned.
+vec2 westRipple(vec2 pos){
+    float d=-pos.y;
+    float az=pos.x*(2.*PI/16384.);
+    vec2 direction=vec2(sin(az),-cos(az));
+    vec2 p=direction*bankDistance(direction);
+    float breeze=lakeBreeze(p);
+    vec2 wave=vec2(pos.x-8192.,d);
+    float swell=skyGrain(wave*vec2(.25,1.35)-timer*vec2(.26,1.12))-.5;
+    float chop=skyGrain(wave*vec2(.84,4.52)+timer*vec2(-.54,1.63))-.5;
+    return vec2(swell*.52+chop*.22,swell+chop*.42)*smoothstep(0.,3.,d)
+        *(1.-smoothstep(27.,61.,d))*(.38+.92*breeze);
+}
 float slabDistance(vec2 point,vec2 center,vec2 halfSize){
     vec2 d=abs(point-center)-halfSize;
     return max(d.x,d.y);

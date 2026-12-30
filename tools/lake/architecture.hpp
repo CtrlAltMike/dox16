@@ -3,7 +3,8 @@
 constexpr vec up={0,0,1},east={1,0,0},north={0,1,0};
 constexpr rgb trim={228,227,218},ink={23,33,41},gold={785,527,281};
 bool customFootprint(float x,float y){
-    return (abs(x+666)<24 && abs(y+1018)<19) || // AGC
+    return (abs(x+752)<7 && abs(y-217)<6) || // End float on the 2460 dock
+           (abs(x+666)<24 && abs(y+1018)<19) || // AGC
            (abs(x+948)<29 && abs(y+2488)<29) || // Insignia
            (abs(x+107)<11 && abs(y+3198)<11) || // Two Union Square
            (abs(x+4)<12 && abs(y+3848)<21) || // Columbia Center
@@ -106,6 +107,7 @@ void tower(vec center,float w,float d,float summit,Facade style,float angle=0){
     for(int i=0;i<4;i++)style.face(q[i],q[(i+1)%4],summit);
     box(vec{center.x,center.y,summit},w+.25f,d+.25f,.34f,style.wall,a);
 }
+#include "queenanne.hpp"
 void architecture(){
     // Read contiguous rings in survey order. Anchor colour and noise to the
     // building itself so turning the lights on doesn't move the roof detail.
@@ -127,6 +129,9 @@ void architecture(){
         vec delta=hi-lo;
         float size=max(delta.x,delta.y),depth=min(delta.x,delta.y);
         float height=h-base;
+        bool hill=x< -713&&x> -2130&&y> -1340&&y<660&&base>2.5f;
+        bool floating=x< -715&&x> -880&&y>120&&y<284&&base<1;
+        if(floating)box(vec{x,y,.03f},delta.x+.87f,delta.y+1,.68f,ink);
         bool isTower=height>28,small=size<24&&height<14;
         bool shed=base<1.4f&&height<10&&size>21;
         float pitch=small&&depth>3&&id>.18f?min(3.2f,min(height*.32f,depth*.214f)):0;
@@ -135,6 +140,7 @@ void architecture(){
         rgb paint[]={{210,192,161},vec{202,197,190},vec{234,235,225},vec{156,142,121},vec{142,68,44},
             {228,206,173},vec{225,218,207},vec{157,173,182},vec{80,94,103},vec{168,127,90},vec{237,230,202},vec{209,215,218}};
         rgb body=paint[int(id*1139)%12];
+        if(hill||floating)body=anne::paint(body,id,small,floating);
         Facade::Type type=small?Facade::house:Facade::block;
         if(height>11&&height<38&&size>14&&id<.55f)type=Facade::condo;
         if(isTower){
@@ -151,15 +157,26 @@ void architecture(){
         if(x>212&&x<260&&y<-860&&y>-930){body=vec{159,86,54};type=Facade::block;}
         if(abs(x+680)<25&&abs(y+604)<30){body=vec{156,141,119};type=Facade::banded;}
         Facade f={body,isTower?3.43f:3.07f,isTower?2.35f:3.18f,id,type};
+        if(hill&&!small){
+            f.span=2.16f+1.86f*fract(id*328);
+            f.floor=2.91f+.41f*fract(id*54);
+            if(id>.79f)f.type=Facade::banded;
+        }
         rgb roof=lerp(vec{48,55,63},vec{126,111,99},fract(id*58));
         if(shed)roof=trim*.78f;
         vec axis={-along.y,along.x,0};
+        if((hill||floating)&&small&&depth>4&&height>3.1f&&id>.065f){
+            anne::cottage(ring,along,base,h,id,body,roof,floating);
+            return;
+        }
         auto ridge=[&](vec p){
             return vec{p.x,p.y,eave+pitch*max(0.f,1-2*abs(simd_dot(p-center,axis))/max(2.f,depth))};
         };
         for(size_t i=0;i<ring.size();++i){
             vec a=ring[i],b=ring[(i+1)%ring.size()];
             f.face(a,b,eave);
+            if(hill&&!small&&simd_length(a-b)>5.4f)
+                anne::front(a,b,base,eave,f);
             vec u={a.x,a.y,eave},v={b.x,b.y,eave};
             if(pitch>0){
                 vec peak=ridge((a+b)*.5f);
@@ -174,7 +191,7 @@ void architecture(){
                 tri(vec{x,y,eave},u,v,[&](vec){return roof;});
                 if(base<10||height>18)beam(u,v,isTower?.38f:.16f,trim*.84f);
             }
-            if(type==Facade::condo&&simd_length(b-a)>8){
+            if(!hill&&type==Facade::condo&&simd_length(b-a)>8){
                 for(float z=eave-3.f;z>base+2.f;z-=f.floor){
                     vec side=simd_normalize(b-a);
                     vec out=vec{-side.y,side.x,0};

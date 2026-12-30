@@ -15,8 +15,9 @@ import {grinchView} from './grinch.js';
 import {dishView} from './hawaii.js';
 import {belizeView} from './belize.js';
 import {schoolProjectView} from './school-project.js';
+import {spots,bindNavigation,arrangeActions} from './navigation.js';
 import {welcome} from './welcome.js';
-import {elevatorHeight,frameNeedle,landmarkHit,landmarkLens,parkView,bridgeView} from './landmarks.js';
+import {elevatorHeight,frameNeedle,landmarkHit,landmarkLens,parkView,bridgeView,westViews,homeName} from './landmarks.js';
 import common from './boat.glsl';
 import reflections from './reflection.glsl';
 import {rooms} from './rooms.js';
@@ -73,14 +74,17 @@ compact.cams['Gas Works Park']=parkView(compact.cams.Terrace[0]);
 frames['Gas Works Park']=window.parkView||'assets/views/gas-works-park.jpg';
 compact.cams['Aurora Bridge']=bridgeView(compact.cams.Terrace[0]);
 frames['Aurora Bridge']=window.auroraView||'assets/views/aurora-bridge.jpg';
-const isLandmark=()=>active==='Space Needle'||active==='Gas Works Park'||active==='Aurora Bridge';
+for(const [name,view] of Object.entries(westViews)){
+ compact.cams[name]=view(compact.cams.Terrace[0]);
+ frames[name]=window.westFrames?.[name]||'assets/views/'+name.toLowerCase().replaceAll(' ','-')+'.jpg';
+}
+const isLandmark=()=>active==='Space Needle'||active==='Gas Works Park'||active==='Aurora Bridge'||active in westViews;
 studies['Kitchen passage']=studies.Kitchen;
 studies['Boat at the window']=studies.Kitchen;
 studies['Deck tree']=studies['Christmas tree'];
 studies.Upstairs=studies['Bedroom windows'];
 studies['Picture window']=studies.Kitchen;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.025,800),mirror=new T.PerspectiveCamera();
-const spots=['Family room','Piano','Belize keepsake','Window sofa','Living room','Grinch','Stamp albums','Lake windows','Entry hall','Front door','Buddha','Moorage','Dock connections','Fairview dock','Dock approach','Waterline','Lakefront','Dining room','Candy dish','Kitchen','Homework note',bellName,'Kitchen passage','Galley','Refrigerator magnets','Picture window','Boat at the window','Marina','Union Harbor close-up','Union Harbor','Christmas tree','Deck tree','Downstairs hall','Main bath','Office','Landing bookcase','Stair landing','Upstairs','Primary bedroom','Bedroom windows','Bedroom closet','Office bedroom','Living room overlook','iMac desk','School project','Upper bath','Shower','Terrace','Deck to downtown','Space Needle','Gas Works Park','Aurora Bridge','Tender','Tender bow','North elevation','West elevation','Bird’s-eye','Lake Union at night','Downtown at night'];
 const orbits=['Union Harbor','Tender','Tender bow','Moorage','Waterline','Lakefront','West elevation','North elevation','Bird’s-eye','Lake Union at night'];
 const mid=new T.Vector3(-4.2,2.11,-4.1),lakeY=-.5212;
 let bathRT,front,rt,renderer,orbitCtrl,ready=false,mode='3d',active='Family room',layer='full',orbit=true,night=false,study=false,sky,water,drag,needFrame=true,dragging=false,failed=false,lastInput=0,staticTime=0,nightOverride=null;
@@ -103,6 +107,7 @@ const env={blueHour:{value:0},
  elevatorHeight:{value:elevatorHeight(23)},
  parkDetail:{value:null},
  auroraDetail:{value:null},
+ westDetail:{value:null},
  sunDepth:{value:null},sunVP:{value:null},
  harborDepth:{value:null},harborVP:{value:null},
  rooms:{value:null},bounds:{value:new Float32Array(rooms.flat(2))},
@@ -110,12 +115,11 @@ const env={blueHour:{value:0},
  illumination:{value:null},ripples:{value:null},buildings:{value:null},reflections:{value:null},mirrorVP:{value:new T.Matrix4()},timer:{value:0}
 };
 const loadTexture=async (name,data)=>{
- if(['day','night','aurora'].includes(name)&&data.startsWith('assets/'))data+='?v=aurora1';
- if(name==='needle'&&data.startsWith('assets/'))data+='?v=needle3';
+ if(['day','night','aurora','needle','west'].includes(name)&&data.startsWith('assets/'))data+='?v=westlake2';
  const texture=await new T.TextureLoader().loadAsync(data);
  texture.flipY=false;
  texture.wrapS=texture.wrapT=T.RepeatWrapping;
- if(['needle','park','aurora'].includes(name)){
+ if(['needle','park','aurora','west'].includes(name)){
   texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;
   texture.anisotropy=4;
   env[name+'Detail'].value=texture;
@@ -394,7 +398,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  const map=new T.DataTexture(swell,512,512,T.RGFormat);
  map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.anisotropy=4;map.needsUpdate=true;
  env.ripples.value=map;
- water=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:env,vertexShader:`
+ water=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:env,defines:{WEST_WATER:1},vertexShader:`
  uniform mat4 rayTransform;
  varying vec2 coords;varying vec3 wp;
  void main(){
@@ -530,7 +534,8 @@ function draw(){
  }
  camera.updateMatrixWorld();
  locateHome();
- inspection?.locate(!orbit&&layer==='full'&&(!tour||atDock())&&!journey,active,atDock());
+ const onDock=atDock()||(onApproach()&&x>0);
+ inspection?.locate(!orbit&&layer==='full'&&!previousView&&!instrument?.active,active,onDock);
  bathrooms();
  if(layer==='full'){
    cacheScene(camera);
@@ -572,6 +577,7 @@ function resize(){
    }
  }
  else if(active==='Aurora Bridge'&&!previousView)camera.zoom=Math.min(1,camera.aspect/.80);
+ else if(active===homeName&&!zoomFrame)camera.zoom=Math.min(1,camera.aspect/1.25);
  else if(active==='Dock connections')camera.zoom=Math.min(1,camera.aspect/1.228);
  else if(['Fairview dock','Dock approach'].includes(active))camera.zoom=Math.min(1,camera.aspect/.99);
  else if(['Kitchen','Kitchen passage','Galley','Downstairs hall','Main bath','Office','Upstairs','Office bedroom','Living room overlook','iMac desk','Primary bedroom','Bedroom windows','Terrace','Boat at the window','Upper bath','Shower','Bedroom closet','Marina','Stair landing'].includes(active))camera.zoom=roomFit(active);
@@ -666,45 +672,46 @@ function focus(name){
  }
  labels();
 }
-function expandTools(open){
- $('tools').classList.toggle('expanded',open);
- $('more').textContent=open?'Less':'More';
- $('more').setAttribute('aria-expanded',String(open));
- queue();
-}
 function labels(){
- expandTools(false);
+ const walking=inWalk(),paused=Boolean((tour||journey)?.paused);
+ document.body.classList.toggle('touring',walking||atDock());
+ document.body.classList.toggle('paused',paused);
+ document.body.classList.toggle('atDock',atDock());
+ $('guide').hidden=!walking||!!previousView;
+ $('pause').textContent=paused?'Resume':'Pause';
+ $('resumeTour').hidden=!bookmark||walking||failed||!!previousView;
+ if(bookmark){
+    $('resumeAt').textContent=viewLabel(bookmark.destination);
+    $('resumeLabel').textContent=bookmark.journey||bookmark.tour.shortcut||bookmark.tour.hallOnly?'Resume walk':'Resume tour';
+ }
+ $('continueWalk').hidden=failed||!!previousView||(!walking&&!bookmark);
+ $('continueWalk').textContent=walking?(paused?'Resume walk':'Continue walk'):$('resumeLabel').textContent;
+ $('tour').textContent=walking||bookmark?'Restart from dock':'Guided tour';
  const gallery=mode==='gallery';
- $('zoomOut').hidden=!previousView||gallery;
- $('browseStamps').hidden=!['Stamp albums','Living room','Window sofa','Family room'].includes(active);
- $('pickPen').classList.toggle('featured',active==='Stamp albums');
- $('pickPen').hidden=gallery||!['Stamp albums','Living room','Window sofa','Family room'].includes(active);
+ $('zoomOut').hidden=(!previousView&&active!==homeName)||gallery;
+ $('findHome').hidden=gallery||!!previousView||!['Westlake marinas','Queen Anne Hill'].includes(active);
+ const atTable=['Stamp albums','Living room','Window sofa','Family room'].includes(active)&&!onApproach();
+ $('browseStamps').hidden=!atTable;
+ $('pickPen').hidden=gallery||!atTable;
  $('ringBell').hidden=active!==bellName;
  $('playPiano').hidden=gallery||!['Piano','Family room'].includes(active);
  const aerial=isMoorage(),dock=atDock();
  $('newYear').hidden=!ready||gallery;
  $('newYear').classList.toggle('featured',['Space Needle','Deck to downtown','Downtown at night','Terrace'].includes(active));
- const panel=$('dockActions');
  document.body.classList.toggle('moorage',aerial);
  $('homePin').hidden=!aerial;
  $('dockWelcome').hidden=!(dock||aerial);
  $('pierWalk').hidden=!aerial;
- if(dock||aerial){
-    // Share the existing buttons across the arrival, moorage and room views.
-    panel.prepend($('walk'),$('exterior'));
-    panel.append($('newYear'));
-    $('dockTitle').textContent=aerial?'Eastlake · Fairview Ave E':'Dox #16';
-    $('dockHint').textContent=aerial?'16 homes on the dock · Drag to orbit':'Drag to pan · Tap the door to enter';
- }else if(panel.contains($('walk'))){
-    $('time').before($('walk'),$('exterior'),$('newYear'));
- }
+ $('dockTour').hidden=!dock;
+ $('dockTitle').textContent=aerial?'Eastlake · Fairview Ave E':'Dox #16';
+ $('dockHint').textContent=aerial?'16 homes on the dock · Drag to orbit':'Drag to look · Tap the door to enter';
  if(gallery)$('pickup').hidden=true;
  $('tree').hidden=gallery||active==='Christmas tree';
  $('portrait').hidden=active!=='Christmas tree'&&active!=='Deck tree';
  $('portrait').textContent=portrait?'Wide view':'Tree portrait';
  document.body.classList.toggle('verticalPhoto',gallery&&(portrait||study&&['Deck tree','Christmas tree'].includes(active)));
  $('tour').hidden=failed;
- $('hall').hidden=failed||gallery||!['Kitchen passage','Kitchen','Family room','Downstairs hall','Main bath','Office'].includes(active);
+ $('hall').hidden=failed||gallery||tour?.hallOnly===true;
  $('upstairs').hidden=active==='Upstairs'||gallery;
  $('kitchen').hidden=active==='Kitchen'||gallery;
  const wide=gallery&&study&&studies[active]===studies.Kitchen;
@@ -717,21 +724,23 @@ function labels(){
  $('study').hidden=!studies[active];
  $('study').textContent=study?'Blender render':'Original photo';
  $('front').hidden=gallery||isEntrance();
- $('door').hidden=gallery||!isEntrance()||!!journey;
+ $('door').hidden=gallery||!isEntrance()||!!journey||dock;
  $('door').disabled=!!journey;
  $('door').textContent=doorOpen?'Close door':'Open door';
  $('door').setAttribute('aria-pressed',String(doorOpen));
  const deckStart=bedroomViews.includes(active),galleyStart=kitchenViews.includes(active);
- $('walk').hidden=gallery||(!deckStart&&!galleyStart&&!orbit&&!isEntrance()&&active!=='Buddha'&&!['Dock approach','Fairview dock'].includes(active));
- $('walk').textContent=deckStart?'Walk onto deck':galleyStart?'Walk into kitchen':journey?'Stop walking':'Walk Inside';
- $('exterior').hidden=orbit||gallery;
+ $('walk').hidden=gallery||walking||(!deckStart&&!galleyStart&&!orbit&&!isEntrance()&&active!=='Buddha'&&!['Dock approach','Fairview dock'].includes(active));
+ $('walk').textContent=deckStart?'Walk onto deck':galleyStart?'Walk into kitchen':'Walk inside';
+ $('exterior').hidden=aerial||gallery;
  $('exterior').textContent='Moorage';
  $('mode').hidden=failed;
- $('mode').textContent=gallery?'Explore in 3D':'Rendered views';
+ $('mode').textContent=gallery?'Back to 3D':'Saved views';
  $('time').hidden=gallery;
- $('reset').hidden=gallery;
+ $('reset').hidden=gallery||walking||dock;
+ $('hereName').textContent=viewLabel(active);
+ arrangeActions();
  $('pad').hidden=gallery||orbit;
- $('hint').textContent=journey?'Drag to look around and take over':isEntrance()&&!gallery?'Click the door to open or close · WASD to walk · Hold Shift to pan':gallery?(study?(wide?'Tap the panorama to enlarge':active==='Family room'?'Family photograph':'Reference photograph'):'Blender render'):(layer!=='full'?'Double-click a room to enter':orbit?'Drag to orbit · Scroll to zoom':'Drag to look · WASD or arrows to walk · Hold Shift to pan');
+ $('hint').textContent=isEntrance()&&!gallery?'Click the door to open or close · WASD to walk · Hold Shift to pan':gallery?(study?(wide?'Tap the panorama to enlarge':active==='Family room'?'Family photograph':'Reference photograph'):'Blender render'):(layer!=='full'?'Double-click a room to enter':orbit?'Drag to orbit · Scroll to zoom':'Drag to look · WASD or arrows to walk · Hold Shift to pan');
  if(!gallery&&previousView)$('hint').textContent='Drag to pan · Click again or press Esc to zoom out';
  else if(active==='Stamp albums')$('hint').textContent=gallery?'Select Stamp albums to browse the collection':'Tap a book, pen or notepad · Drag to look around';
  else if(!gallery&&active==='School project')$('hint').textContent='Tap the sculpture to pick it up · Drag to look around';
@@ -742,6 +751,8 @@ function labels(){
  else if(!gallery&&active==='Piano')$('hint').textContent='Select the piano to play · Drag to look around';
  else if(!gallery&&active==='Aurora Bridge')$('hint').textContent='Click the Aurora Bridge to zoom in · Drag to look';
  else if(!gallery&&active==='Gas Works Park')$('hint').textContent='Click Gas Works Park to zoom in · Drag to look';
+ else if(!gallery&&active===homeName)$('hint').textContent='Floating home on Westlake · Tap the house to zoom out';
+ else if(!gallery&&active in westViews)$('hint').textContent='Drag to explore the shore · Scroll to zoom';
  else if(!gallery&&['Deck to downtown','Downtown at night','Space Needle'].includes(active))
     $('hint').textContent='Click the Space Needle to zoom in · Drag to look';
  if(gallery){
@@ -788,8 +799,8 @@ function walkPier(){
  const path=new T.CatmullRomCurve3([camera.position.clone(),...pierCenterline(),
    positionAt(-4.68,27.7,4.99),positionAt(-3.89,26.48,4.77),positionAt(x,y,h)]);
  const look=new T.Quaternion().setFromEuler(new T.Euler(T.MathUtils.degToRad(pitch),T.MathUtils.degToRad(yaw),0,'YXZ'));
- journey={start:performance.now(),path,arrival:{initial:camera.quaternion.clone(),look,fov,startFov:camera.fov}};
- labels();queue();
+ journey={elapsed:0,path,arrival:{initial:camera.quaternion.clone(),look,fov,startFov:camera.fov}};
+ guideWalk();labels();queue();
 }
 function approachDoor(ms){
  if(ms>=44000||reduce.matches)return beginTour(false,true);
@@ -805,7 +816,6 @@ function approachDoor(ms){
  camera.updateProjectionMatrix();queue();
 }
 function stepInside(){
- if(journey){journey=null;labels();return;}
  // From the covered porch, across the threshold, then left through the arch.
  const angle=hingeAngle.value;
  const fromShore=active==='Fairview dock';
@@ -816,13 +826,16 @@ function stepInside(){
  const bridge=dock?[positionAt(-5.04,22.30,4.96),positionAt(-4.94,19.14,4.87),positionAt(-4.37,17.43,4.78),positionAt(-2.80,16.776,4.69),positionAt(-.04,16.785,4.62),positionAt(1.85,16.87,4.55)]:[];
  if(fromShore)bridge.unshift(...pierCenterline(),positionAt(-5.15,26.25,5.12));
  const path=new T.CatmullRomCurve3([initial,...bridge,positionAt(2.965,16.605,4.45),positionAt(3.16,14.884,4.66),positionAt(3.23,13.3,4.72),positionAt(3.655,12.57,4.74),positionAt(4.45,12.33,4.75),positionAt(5.9,12.32,4.75),positionAt(7.33,12.11,4.76),positionAt(8.48,11.21,4.76)]);
- journey={start:performance.now(),path,fov:camera.fov,initialZoom:camera.zoom,dock,fromShore,offset:fromShore?(252.89-26.25)*.3048/path.getLength():0};
+ journey={elapsed:0,path,fov:camera.fov,initialZoom:camera.zoom,dock,fromShore,offset:fromShore?(252.89-26.25)*.3048/path.getLength():0};
  doorOpen=!dock||angle>.5;
- labels();queue();
+ guideWalk();labels();queue();
 }
-function enter(t){
+function enter(dt,skip=false){
  const {dock,fromShore,offset}=journey;
- const ms=Math.max(0,t-journey.start-260);
+ journey.elapsed+=dt*1000;
+ const duration=journey.arrival?44000:fromShore?55400:dock?11400:5600;
+ const ms=skip?duration:Math.max(0,journey.elapsed-260);
+ $('duration').style.transform='scaleX('+Math.min(ms/duration,1)+')';
  if(journey.arrival)return approachDoor(ms);
  const approach=fromShore?44000:0;
  const u=reduce.matches?1:T.MathUtils.clamp((ms-approach)/(dock?11400:5600),0,1);
@@ -960,12 +973,19 @@ function sampleChapter(c,t){
  }
  return a.map((q,j)=>j===0?t:q+(b[j]-q)*u*u*(3-2*u)+dt*u*(1-u)*((1-u)*tangent(i,j)-u*tangent(i+1,j)));
 }
-let tour=null;
+// A temporary activity freezes the walk clock. Manual exploration pauses it
+// until Resume. Visiting another view keeps the route as a one-click bookmark.
+let tour=null,bookmark=null;
 const atDock=()=>!!tour?.chapters[tour.index]?.dock;
+const inWalk=()=>!!journey||!!(tour&&!atDock());
+const onApproach=()=>tour?.chapters[tour.index]?.entry&&tour.time<10.5;
+const destination=()=>journey?(journey.arrival?'Front door':'Living room'):tour.chapters[tour.index].name;
 // Keep the carving clear of the controls on narrow phones and short screens.
 const dockZoom=()=>Math.min(1,Math.max(.58,camera.aspect/.65),innerHeight<480?.85:1);
-function enterHome(){
+function enterHome(guided=false){
  if(!atDock()||inspection?.held)return;
+ tour.walkOnly=!guided;
+ if(guided)bookmark=null;
  // Ease back from the visitor's current view along the shortest arc.
  const [start,next]=tour.chapters[1].keys;
  const look=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');
@@ -975,33 +995,92 @@ function enterHome(){
  start[6]=camera.getEffectiveFOV();
  keys.clear();drag=pressedAt=null;
  canvas.style.cursor='';
- if(tour.walkOnly){
-    // Walk Inside uses the dock's path around the piling, then gives
-    // control back in the living room. The full guided tour stays optional.
-    tour.shortcut=true;
-    tour.chapters[1].total=tour.chapters[1].duration;
- }
  chapter(1,false);
 }
-function stopTour(){
- if(!tour)return;
- tour=null;
+function stopTour(remember=true){
+ if(!tour&&!journey)return;
+ // Keep the original route if a side trip itself includes a short walk.
+ if(remember&&!atDock()&&!bookmark){
+    bookmark={tour,journey,active,destination:destination()};
+ }
+ tour=journey=null;
+ keys.clear();drag=pressedAt=null;
  canvas.style.cursor='';
  $('veil').style.opacity=0;
- $('guide').hidden=true;
- $('dockWelcome').hidden=true;
- document.body.classList.remove('touring','atDock');
  labels();queue();
 }
+function resumeTour(){
+ if(!bookmark||!ready)return;
+ const saved=bookmark;
+ bookmark=null;
+ mode='3d';
+ focus(saved.active);
+ if(saved.journey){
+   journey=saved.journey;
+   journey.paused=journey.explored=false;
+   guideWalk();labels();enter(0);
+ }else{
+   tour=saved.tour;
+   tour.paused=tour.walkOnly=false;
+   chapter(tour.index,false,tour.time);
+ }
+}
+function pauseForExploration(){
+ const walk=tour||journey;
+ if(!inWalk()||walk.paused||previousView)return;
+ walk.paused=true;
+ $('veil').style.opacity=0;
+ labels();
+}
 function playPause(){
- if(!tour)return;
- tour.paused=!tour.paused;
- if(tour.paused)$('veil').style.opacity=0;
- $('pause').textContent=tour.paused?'Resume':'Pause';
+ if(!inWalk())return;
+ const walk=tour||journey;
+ if(!walk.paused)return pauseForExploration();
+ keys.clear();drag=pressedAt=null;
+ walk.paused=false;
+ labels();
+ // A visitor can walk away from the route while paused. Crossfade back
+ // rather than interpolating the camera through a wall.
+ if(walk.explored&&!reduce.matches){
+   $('veil').animate([{opacity:1},{opacity:0}],{duration:330,easing:'ease-out'});
+ }
+ walk.explored=false;
+ queue();
+}
+function guideWalk(){
+ const trip=journey||tour;
+ const single=!!journey||trip.shortcut||trip.walkOnly;
+ $('walkName').textContent=single?'Walking to':trip.hallOnly?'Hall walk':'Home tour';
+ $('stopCount').textContent=single?'':(trip.index+1)+' / '+trip.chapters.length;
+ $('stopName').textContent=viewLabel(destination());
+ $('backStop').hidden=single;
+ $('backStop').disabled=trip.index===0;
+ $('nextStop').textContent=single?'Skip walk':trip.index===trip.chapters.length-1?'Finish':'Next';
+ const list=$('stops');
+ list.hidden=single;
+ if(!single){
+   list.replaceChildren(...trip.chapters.map((c,i)=>new Option((i+1)+' · '+viewLabel(c.name),i)));
+   list.value=trip.index;
+ }
+ $('duration').style.transform='scaleX(0)';
+}
+function skipWalk(dir){
+ if(journey){
+   if(dir<0)return;
+   enter(0,true);
+ }else if(tour?.shortcut){
+   if(dir>0){
+     const end=tour.chapters.at(-1).name;
+     stopTour(false);focus(end);
+   }
+ }else if(tour?.walkOnly&&dir>0){
+   chapter(1,true);
+ }else if(tour)chapter(tour.index+dir,true);
 }
 // Reuse the home tour's validated approaches from the matching camera.
 function walkToRoom(){
  if(!ready)return;
+ stopTour();
  const kitchen=kitchenViews.includes(active);
  const target=kitchen?'Galley':'Terrace';
  if(reduce.matches)return focus(target);
@@ -1015,41 +1094,38 @@ function beginTour(hallOnly=false,walkOnly=false){
  if(!ready)return;
  mode='3d';focus(hallOnly?'Kitchen passage':'Front door');
  const route=homeRoute();
- const chapters=hallOnly?route.filter(c=>['Downstairs hall','Main bath','Office'].includes(c.name)):walkOnly?route.slice(0,2):route;
- tour={index:0,chapters,time:0,paused:false,walkOnly};
- document.body.classList.add('touring');
- $('pause').textContent='Pause';
+ const chapters=hallOnly?route.filter(c=>['Downstairs hall','Main bath','Office'].includes(c.name)):route;
+ if(!walkOnly&&!hallOnly)bookmark=null;
+ tour={index:0,chapters,time:0,paused:false,walkOnly,hallOnly};
  chapter(0,false);
 }
-function chapter(i,skip){
- if(i>=tour.chapters.length){stopTour();return}
+function chapter(i,skip,elapsed){
+ if(i>=tour.chapters.length){stopTour(false);return}
  tour.index=Math.max(i,0);
  const c=tour.chapters[tour.index];
  active=c.name;select.value=active;
- $('dockWelcome').hidden=!c.dock;
- $('guide').hidden=!!(c.dock||tour.shortcut);
- document.body.classList.toggle('atDock',!!c.dock);
+ keys.clear();drag=pressedAt=null;
  if(c.dock){
     tour.paused=false;
-    $('pause').textContent='Pause';
     hingeAngle.value=0;doorOpen=false;
-    keys.clear();drag=pressedAt=null;
  }
  night=c.name==='Christmas tree'||nightOverride===true;lighting();
- tour.time=(skip||reduce.matches)?c.duration:0;
- $('stopName').textContent=viewLabel(c.name);
- $('stopCount').textContent=(tour.index+1)+' / '+tour.chapters.length;
- $('backStop').disabled=tour.index===0;
- $('nextStop').textContent=tour.index===tour.chapters.length-1?'Finish':'Next';
+ tour.time=elapsed??((skip||reduce.matches)?c.duration:0);
+ tour.explored=false;
+ if(!c.dock)guideWalk();
  labels();
  tourFrame(0);
 }
 function tourFrame(dt){
  const c=tour.chapters[tour.index];
  if(c.dock&&dt>0)return;
+ const outside=onApproach();
  tour.time+=dt;
+ if(outside&&!onApproach())labels();
+ const arrived=tour.walkOnly&&c.entry&&tour.time>=c.duration;
+ if(arrived)tour.time=c.duration;
  if(!c.dock&&tour.time>=c.total){
-    if(tour.shortcut&&tour.index===tour.chapters.length-1){stopTour();focus(c.name);return}
+    if(tour.shortcut&&tour.index===tour.chapters.length-1){stopTour(false);focus(c.name);return}
     return chapter(tour.index+1,false);
  }
  const [,x,y,h,yaw,pitch,fov]=sampleChapter(c,tour.time);
@@ -1064,7 +1140,10 @@ function tourFrame(dt){
  const fadeIn=c.cut?1-T.MathUtils.smoothstep(tour.time,0,.43):0;
  const fadeOut=tour.chapters[tour.index+1]?.cut?T.MathUtils.smoothstep(tour.time,c.total-.37,c.total):0;
  $('veil').style.opacity=reduce.matches||tour.paused?0:Math.max(fadeIn,fadeOut);
- $('duration').style.transform='scaleX('+((tour.index+(c.dock?0:tour.time/c.total))/tour.chapters.length)+')';
+ const progress=tour.walkOnly&&!c.dock?tour.time/c.duration:(tour.index+(c.dock?0:tour.time/c.total))/tour.chapters.length;
+ $('duration').style.transform='scaleX('+progress+')';
+ // Walk inside stops at the sofa. Offer the rest of this route from here.
+ if(arrived)stopTour();
  queue();
 }
 function routeFromURL(){
@@ -1088,8 +1167,7 @@ function moveLeaf(dt){
        if($('door').textContent!==title)$('door').textContent=title;
     }
  }
- const entering=tour?.chapters[tour.index]?.entry&&tour.time<10.5;
- const target=doorOpen||passage||entering?1.58825:0;
+ const target=doorOpen||passage||onApproach()?1.58825:0;
  if(Math.abs(target-hingeAngle.value)<.00001)return;
  const step=dt*2.77;
  hingeAngle.value=reduce.matches?target:hingeAngle.value+T.MathUtils.clamp(target-hingeAngle.value,-step,step);
@@ -1105,10 +1183,10 @@ function doorHit(e){
  return point&&point.x> -1.396&&point.x< -.573&&point.y>.018&&point.y<2.13;
 }
 function tableAt(e){
- return ready&&!orbit&&mode==='3d'&&!journey&&!atDock()&&!previousView?tableHit(e,letter.sheet):null;
+ return ready&&!orbit&&mode==='3d'&&!atDock()&&!previousView?tableHit(e,letter.sheet):null;
 }
 function bellAt(e){
- return ready&&!orbit&&mode==='3d'&&!journey&&!atDock()&&!previousView&&bell.hit(e);
+ return ready&&!orbit&&mode==='3d'&&!atDock()&&!previousView&&bell.hit(e);
 }
 function ringBell(){
  if(mode==='3d'&&!reduce.matches)bell.swing();
@@ -1120,12 +1198,13 @@ function photoBellAt(e){
  return !study&&[bellName,'Homework note',...kitchenViews].includes(active)&&savedBellHit(e,$('photo'),compact.cams[active]);
 }
 function pianoAt(e){
- return ready&&!orbit&&mode==='3d'&&!journey&&!atDock()&&!previousView&&instrument.hit(e);
+ return ready&&!orbit&&mode==='3d'&&!atDock()&&!previousView&&instrument.hit(e);
 }
 function landmarkAt(e){
  return ready&&mode==='3d'&&layer==='full'&&!atDock()&&landmarkHit(e,camera,renderer,front);
 }
 function toggleLandmark(name){
+ if(!previousView&&active===homeName&&(!name||name===homeName))return focus('Westlake marinas');
  // Keep the viewer at the same window or deck, including at night.
  keys.clear();canvas.style.cursor='';
  if(previousView){
@@ -1156,25 +1235,36 @@ function finishZoom(){
 function openCelebration(){
  finishZoom();
  keys.clear();drag=pressedAt=null;
- expandTools(false);
  celebration.open();
 }
 function hook(){
  $('newYear').onclick=openCelebration;
  $('zoomOut').onclick=()=>toggleLandmark();
- $('more').onclick=()=>expandTools(!$('tools').classList.contains('expanded'));
- canvas.addEventListener('pointerdown',()=>{if($('tools').classList.contains('expanded'))expandTools(false)});
+ $('findHome').onclick=()=>toggleLandmark(homeName);
+ bindNavigation(viewLabel,focus,holdView);
+ $('dockTour').onclick=()=>enterHome(true);
+ $('resumeTour').onclick=resumeTour;
+ $('continueWalk').onclick=()=>{
+    if(!inWalk())resumeTour();
+    else if((tour||journey).paused)playPause();
+ };
+ $('stops').onchange=()=>{
+    const list=$('stops');
+    const index=Number(list.value);
+    list.blur();
+    chapter(index,true);
+ };
  $('tree').onclick=()=>focus('Christmas tree');
- $('tour').onclick=()=>{beginTour();enterHome()};
+ $('tour').onclick=()=>{if(!atDock())beginTour();enterHome(true)};
  $('homePin').onclick=()=>beginTour(false,true);
  $('pierWalk').onclick=walkPier;
  $('hall').onclick=()=>beginTour(true);
  $('upstairs').onclick=()=>focus('Upstairs');
  $('kitchen').onclick=()=>focus('Kitchen');
  $('pause').onclick=playPause;
- $('backStop').onclick=()=>chapter(tour.index-1,true);
- $('nextStop').onclick=()=>chapter(tour.index+1,true);
- $('exitTour').onclick=stopTour;
+ $('backStop').onclick=()=>skipWalk(-1);
+ $('nextStop').onclick=()=>skipWalk(1);
+ $('exitTour').onclick=()=>stopTour();
  $('ringBell').onclick=ringBell;
  $('photo').onpointermove=e=>{$('photo').style.cursor=photoBellAt(e)?'pointer':'';};
  $('photo').onclick=e=>{
@@ -1184,8 +1274,6 @@ function hook(){
    $('photoWrap').scrollLeft=large?$('photo').width*(active==='Kitchen passage'?.64:active==='Kitchen'?.515:.191)-innerWidth/2:0;
    $('hint').textContent=large?'Scroll sideways · Tap to fit':'Tap the panorama to enlarge';
  };
- for(const n of spots)select.add(new Option(viewLabel(n),n));
- select.onchange=()=>{focus(select.value);select.blur()};
  $('next').onclick=()=>step(1);$('prior').onclick=()=>step(-1);
  $('exterior').onclick=()=>focus('Moorage');
  $('front').onclick=()=>beginTour(false,true);
@@ -1218,7 +1306,7 @@ function hook(){
  $('time').onclick=()=>{night=!night;nightOverride=night;lighting()};
  document.querySelectorAll('[data-floor]').forEach(b=>b.onclick=()=>floor(b.dataset.floor));
  document.querySelectorAll('[data-move]').forEach(b=>{
-    b.onpointerdown=e=>{stopTour();if(journey){journey=null;labels();}b.setPointerCapture(e.pointerId);keys.add(b.dataset.move);};
+    b.onpointerdown=e=>{pauseForExploration();b.setPointerCapture(e.pointerId);keys.add(b.dataset.move);};
     b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(b.dataset.move);
  });
  canvas.ondblclick=jumpToPlan;
@@ -1236,15 +1324,13 @@ function hook(){
    finishZoom();
    pressedAt=[e.clientX,e.clientY];
    if(orbit)return;
-   if(!atDock())stopTour();
-   if(journey){journey=null;labels();}
    drag=pressedAt;canvas.setPointerCapture(e.pointerId);
  };
  canvas.onpointermove=e=>{
     if(!e.isPrimary)return;
     if(!drag&&!pressedAt){
        canvas.style.cursor=bellAt(e)||tableAt(e)!=null||pianoAt(e)||inspection?.hit(e)||(atDock()&&doorHit(e))?'pointer':
-          !e.buttons&&landmarkAt(e)?(previousView?'zoom-out':'zoom-in'):'';
+          !e.buttons&&landmarkAt(e)?(previousView||active===homeName?'zoom-out':'zoom-in'):'';
        return;
     }
     if(pressedAt){
@@ -1254,6 +1340,7 @@ function hook(){
        pressedAt=null;canvas.style.cursor='';
     }
     if(!drag||orbit)return;
+    pauseForExploration();
     lookBy((drag[0]-e.clientX)*.0035,(drag[1]-e.clientY)*.0035);
     drag=[e.clientX,e.clientY];
  };
@@ -1274,8 +1361,9 @@ function hook(){
  };
  canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(e.isPrimary)pressedAt=drag=null;};
  canvas.addEventListener('wheel',e=>{
-    if(!atDock())stopTour();
     if(orbit)return;
+    pauseForExploration();
+    markExplored();
     finishZoom();
     camera.zoom=T.MathUtils.clamp(camera.zoom*Math.exp(-e.deltaY*.001),atDock()?.52:.72,3);
     camera.updateProjectionMatrix();queue();
@@ -1283,12 +1371,11 @@ function hook(){
  window.addEventListener('resize',resize);
  window.addEventListener('blur',()=>{keys.clear();shiftHeld=false;drag=pressedAt=null;});
  window.addEventListener('keydown',e=>{
-    if(celebration?.active)return;
+    if(celebration?.active||$('tools').open)return;
     shiftHeld=e.shiftKey;
-    if(letter?.active||collection?.active||instrument?.active||e.defaultPrevented||inspection?.held||e.target===select||e.metaKey||e.ctrlKey||e.altKey)return;
-    if(e.key==='Escape'&&$('tools').classList.contains('expanded')){expandTools(false);$('more').focus();return}
-    if(e.key==='Escape'&&previousView)return toggleLandmark();
-    if(tour){
+    if(letter?.active||collection?.active||instrument?.active||e.defaultPrevented||inspection?.held||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.key==='Escape'&&(previousView||active===homeName)&&mode==='3d')return toggleLandmark();
+    if(tour||journey){
       if(e.key==='Escape'){stopTour();return}
       if(atDock()){
          if(e.key==='PageDown'||(['Enter',' '].includes(e.key)&&e.target.tagName!=='BUTTON')){
@@ -1301,14 +1388,17 @@ function hook(){
          }
       }
       if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();playPause();return}
-      if(e.key==='PageDown'||e.key==='PageUp'){chapter(tour.index+(e.key==='PageDown'?1:-1),true);return}
-      if(keyMap[e.key.toLowerCase()])stopTour();
+      if(e.key==='PageDown'||e.key==='PageUp'){e.preventDefault();skipWalk(e.key==='PageDown'?1:-1);return}
+      if(keyMap[e.key.toLowerCase()]){if(atDock())stopTour();else pauseForExploration();}
     }
-    if(e.key==='Escape'){if(isMoorage())return beginTour(false,true);if(mode==='gallery'&&!failed)$('mode').click();else focus('Family room');}
+    if(e.key==='Escape'){
+       if(isMoorage())return beginTour(false,true);
+       if(mode==='gallery'&&!failed)$('mode').click();
+       return;
+    }
     if(e.key==='PageDown'||e.key==='PageUp')step(e.key==='PageDown'?1:-1);
     const k=keyMap[e.key.toLowerCase()];
     if(!orbit&&mode==='3d'&&k){
-       if(journey){journey=null;labels();}
        e.preventDefault();keys.add(k);
     }
  });
@@ -1395,7 +1485,11 @@ const stairHeight=(x,z)=>{
 };
 let level=0;
 let shiftHeld=false;
+function markExplored(){
+ if(inWalk()&&!previousView)(tour||journey).explored=true;
+}
 function lookBy(yaw,pitch){
+ markExplored();
  if(isLandmark()){
     const gain=.174*(camera.fov/8.5)/camera.zoom;
     yaw*=gain;pitch*=gain;
@@ -1415,6 +1509,7 @@ function walk(dt,panOnly=false){
    const angle=1.25*dt/(Math.hypot(x,y)*(isLandmark()?1:Math.max(1,camera.zoom)));
    return lookBy(-x*angle,y*angle);
  }
+ markExplored();
  if(camera.near>.025){camera.near=.025;camera.updateProjectionMatrix();}
  const forward=camera.getWorldDirection(new T.Vector3());forward.y=0;forward.normalize();
  const side=new T.Vector3().crossVectors(forward,camera.up);
@@ -1438,7 +1533,7 @@ const reduce=matchMedia("(prefers-reduced-motion: reduce)");
 let prev=performance.now(),lastWater=0;
 function tick(t){
  if(failed)return;
- let dt=Math.min(tour?.19:.072,(t-prev)*.001);prev=t;
+ const dt=Math.min((tour||journey) ? .19 : .072,Math.max(0,(t-prev)*.001));prev=t;
  if(celebration?.active){
     if(!document.hidden)celebration.paint(t);
     requestAnimationFrame(tick);return;
@@ -1451,11 +1546,14 @@ function tick(t){
     if(zoomFrame){
        if(!zoomFrame(t))zoomFrame=null;
        queue();
-    }else if(atDock()){
-       if(keys.size&&!document.hidden)walk(Math.min(.072,dt),true);
-    }else if(tour){if(!tour.paused&&!document.hidden)tourFrame(Math.min(.19,Math.max(0,dt)));}
-    else if(journey)enter(t);
-    else if(keys.size&&!orbit)walk(dt,!!previousView);
+    }else if(!document.hidden&&!$('tools').open&&!collection?.active&&!instrument?.active&&!pressedAt&&
+              !$('pickup').matches(':active')&&!$('stops').matches(':is(:open)')){
+       const walkState=tour||journey;
+       if(atDock()||previousView||!walkState||walkState.paused){
+          if(keys.size&&!orbit)walk(Math.min(.072,dt),atDock()||!!previousView);
+       }else if(tour)tourFrame(dt);
+       else enter(dt);
+    }
     moveLeaf(dt);
     if(bell.update(t))queue();
  }
@@ -1480,13 +1578,13 @@ function fallback(e){
  mode='gallery';$('loading').hidden=true;$('navigation').hidden=false;
  $('error').hidden=false;focus(active);
 }
+function holdView(){
+ drag=pressedAt=null;keys.clear();shiftHeld=false;canvas.style.cursor='';
+}
 async function init(){
  hook();
- const pauseWalk=()=>{
-   stopTour();journey=drag=pressedAt=null;keys.clear();canvas.style.cursor='';labels();
- };
  // The albums also work in the saved views on devices without WebGL.
- collection=albums({reduce,stop:pauseWalk});
+ collection=albums({reduce,stop:holdView});
  $('browseStamps').onclick=()=>collection.open();
  renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false});
  renderer.debug.onShaderError=(gl,p,v,f)=>{throw new Error('GL shader: '+gl.getShaderInfoLog(v)+' '+gl.getShaderInfoLog(f))};
@@ -1495,6 +1593,7 @@ async function init(){
  const tasks=Object.entries({...images,lights:compact.lights,needle:window.needleDetail||'assets/textures/needle.png',
     magnetFaces:window.magnetFaces||'assets/textures/magnets.jpg',
     park:window.parkDetail||'assets/textures/gas-works.jpg',
+    west:window.westDetail||'assets/textures/westlake.jpg',
     aurora:window.auroraDetail||'assets/textures/aurora.jpg'}).map(([i,url])=>loadTexture(i,url));
  if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms',window.roomAtlas||'assets/rooms.jpg?v=daylight'));
  const [data,swell,transfer,daylight]=await Promise.all([decode(),resource(window.swell),resource(window.transferMap||'assets/transfer.bin',true),
@@ -1504,7 +1603,7 @@ async function init(){
  build(data,swell,transfer,daylight);
  bell=shipsBell(camera,meshes);
  tableHit=bindAlbums({scene,meshes,camera,night:env.isNight});
- instrument=piano({camera,meshes,queue,resize,sit:pauseWalk});
+ instrument=piano({camera,meshes,queue,resize,sit:holdView});
  const shadow=sunMap(renderer,scene,meshes,env.sun.value);
  env.sunDepth.value=shadow.depth;env.sunVP.value=shadow.matrix;
  const harborShadow=sunMap(renderer,scene,meshes,env.sun.value,true);
@@ -1513,13 +1612,10 @@ async function init(){
    draw();renderer.setRenderTarget(target);
    renderer.render(water,camera);renderer.setRenderTarget(null);
  };
- letter=note({camera,renderer,meshes,stop:pauseWalk,freeze,queue,reduce,night:env.isNight});
+ letter=note({camera,renderer,meshes,stop:holdView,freeze,queue,reduce,night:env.isNight});
  inspection=await welcome({scene,meshes,camera,renderer,night:env.isNight,reduce,data:compact.carving,canvas,
     repaint:queue,
-    stopMoving(){
-       if(!atDock())stopTour();
-       journey=null;keys.clear();drag=pressedAt=null;labels();
-    },
+    stopMoving:holdView,
     freeze
  });
  orbitCtrl=new OrbitControls(camera,canvas);orbitCtrl.enablePan=false;orbitCtrl.maxPolarAngle=Math.PI*.505;

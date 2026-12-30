@@ -133,6 +133,14 @@ void post(float x,float y,float z,float top,float r,float rt,rgb col,int n=14){
 }
 void crown(array<float,6> t){
     float x=t[0],y=t[1],z=t[2],h=t[3]*.82f,r=t[4]*.85f,c=t[5];
+    // Let the houses show through on the eastern slope. Keep the taller
+    // Douglas firs and vary the height of neighbouring broadleaf crowns.
+    bool hill=x< -710&&x> -2110&&y> -1360&&y<680;
+    if(hill&&c>=.095f){
+        float gap=worldHash(int(x),int(y));
+        h*=.53f+gap*.55f;
+        r*=.63f+.38f*gap;
+    }
     vec p=project(vec{x,y,z+h*.69f});
     if(p.y>NY+150)return;
     auto& dst=*target;
@@ -143,6 +151,11 @@ void crown(array<float,6> t){
     vec dark=conifer?rgb{14,31,29}:rgb{20,39,31};
     vec lit=conifer?rgb{62,93,81}:lerp(rgb{69,121,85},rgb{170,161,80},rnd());
     if(c>.89)lit=rgb{145,142,67};
+    if(hill){
+        if(c>.83f&&c<.865f)lit=rgb{151,84,53};
+        if(conifer){lit=rgb{45,83,65};dark=rgb{9,24,22};}
+        else lit*=rgb{1.04f,1.03f,.93f};
+    }
     float illumination=light(vec{x,y,z+.95f*h});
     int layers=conifer?8:7;
     float seed=rnd();

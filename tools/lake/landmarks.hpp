@@ -95,8 +95,25 @@ void westlake(){
     for(int j=0;j<7;j++)box(o+vec{15.3f,0,3.45f*j},1.9f,48,.42f,trim);
     box(o+up*24.5f,14,21,2.3f,vec{153,155,144});
     // China Harbor on the long curved frontage of Westlake.
-    tower(vec{-690,-196,.6f},27,51,11.4f,{vec{136,80,58},3.58f,3.4f,.67f,Facade::banded},.156f);
-    box(vec{-690,-196,11.4f},28,52,1.28f,vec{125,49,36},vec{.988f,.156f,0});
+    vec shore={-690,-196,0},out={.98786f,.15537f,0},along={-out.y,out.x,0};
+    tower(shore+up*.6f,27,51,11.4f,{vec{52,50,52},3.58f,3.4f,.67f,Facade::banded},.156f);
+    box(shore+up*11.4f,28,52,.71f,ink,out);
+    box(shore+up*12.11f,8,14,1.48f,rgb{91,85,84},out);
+    vec terrace=shore+out*14;
+    rgb red={161,54,41};
+    for(float h:{.76f,4.14f,7.72f,11.4f}){
+        box(terrace+up*h,2.34f,52,.25f,red,out);
+        box(terrace+up*h-up*.11f,2.41f,52,.12f,trim*.81f,out);
+    }
+    for(int i=-9;i<=9;i++){
+        vec a=terrace+along*(i*2.8f);
+        beam(a,a+up*11.53f,.14f,ink);
+        beam(a+out*.95f,a+out*.95f+up*1.72f,.19f,ink);
+        if(i%2==0){
+            vec lantern=a+out*.54f+up*7.19f;
+            beam(lantern,lantern-up*.51f,.24f,afterDark?rgb{570,116,32}:red);
+        }
+    }
     // Six replica flues on the old Lake Union Steam Plant, Fairview side.
     for(int i=0;i<6;i++){
         vec p={211.f+i*6.94f,-856.f-i*7.2f,24};

@@ -72,6 +72,7 @@ rgb atmosphere(float az,float el){
 #include "needle.hpp"
 #include "parkdetail.hpp"
 #include "auroradetail.hpp"
+#include "westdetail.hpp"
 // Night reflections sample neighboring columns. Finish every skyline
 // column before the water pass so each read sees this frame's sky.
 void meridian(void* water,size_t i){
@@ -166,6 +167,7 @@ void renderWorld(){
     needle::render();
     park::render();
     aurora::render();
+    west::render();
     dispatch_apply_f(W,q,&world,meridian);
 }
 int main(){
@@ -186,4 +188,5 @@ int main(){
     needle::detail.write("Needle.png",true);
     park::atlas.write("GasWorks.jpg");
     aurora::atlas.write("Aurora.jpg");
+    west::atlas.write("Westlake.jpg");
 }

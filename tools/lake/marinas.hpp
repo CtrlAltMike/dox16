@@ -1,9 +1,18 @@
 // Shore plan traced against the public USDA NAIP mosaic. Slips are placed
 // along the measured piers. Individual craft and occupancy are representative.
+#include "westlake.hpp"
+#include "sleepless.hpp"
 void boat(vec p,vec dir,float len,bool sail,bool large=false){
     vec side={dir.y,-dir.x,0},rise=up*len;
     float style=rnd();
     vec hull=style<.10f?vec{24,50,74}:style<.16f?vec{119,39,33}:trim*randf(.80f,1.21f);
+    if(p.x< -530&&p.x> -1120&&p.y<600){
+        float mast=sail?randf(1.12f,1.52f):0;
+        float cloth=sail?rnd():worldHash(int(p.x),int(p.y));
+        if(style>.16f&&style<.31f)hull=vec{43,79,91};
+        west::craft(p,dir,len,sail,style,hull,mast,cloth);
+        return;
+    }
     vec shade=style<.3f?vec{31,56,66}:vec{34,47,64};
     vec a=p-dir*len*.49f,b=p+dir*len*.52f;
     vec half=side*min(len*.164f,5.3f);
@@ -112,6 +121,13 @@ void berths(vec a,vec b,int side,float sailing=.39f,float maxLength=16){
     int n=int(simd_length(a-b)/(maxLength*.359f));
     for(int i=0;i<n;i++){
         vec p=lerp(a,b,(i+.5f)/n);
+        if(p.x< -530&&p.x> -1120&&p.y<600&&i%2==0){
+            vec start=lerp(a,b,i/float(n)),end=start+perp*maxLength*.72f;
+            box(.5f*(start+end),maxLength*.72f,.89f,.56f,west::wood,perp);
+            beam(end,end+up*2.18f,.152f,ink);
+            beam(end+up*2.18f,end+up*2.47f,.169f,trim);
+            if(afterDark)beam(end+up*.81f,end+up*1.13f,.114f,gold);
+        }
         if(rnd()<.11f)continue;
         float l=randf(.57f,1.f)*maxLength;
         boat(p+perp*(l*.51f+1),perp*(rnd()>.34f?1:-1),l,rnd()<sailing);
@@ -166,6 +182,7 @@ void marinas(){
         berths(pt(x,y),pt(u,v),s,sail,l);
     };
     // Westlake, running north from Kenmore and AGC. Leave the launch lanes clear.
+    west::frontage();
     for(int y:{1525,1479,1442,1380})row(565,y,608,y,1,.26f);
     row(524,1377,606,1377,-1,.18f,19);
     row(525,1262,602,1262,1,.12f);
@@ -194,9 +211,28 @@ void marinas(){
     cover(pt(466,678),pt(527,678),13,6.15f);
     row(461,665,519,665,1,.53f);
     // The short Westlake houseboat docks sit between two working marinas.
-    floats(pt(453,639),pt(516,639));
-    floats(pt(438,597),pt(505,597));
-    floats(pt(424,566),pt(495,566));
+    west::docks();
+    west::floatingHome();
+    auto beforeSlips=rng;
+    rng.seed(2460);
+    row(460,653,515,653,-1,.78f,13);
+    row(424,613,487,613,1,.72f,14);
+    row(430,548,485,548,-1,.67f,12);
+    // Additional finger piers and double-loaded pontoons on the long
+    // commercial frontage. Keep the runs to open water between rows.
+    for(int y:{1180,1056,893,834})row(555,y,607,y,-1,.72f,15);
+    row(544,944,606,944,1,.64f,15);
+    row(556,1106,588,1106,-1,.79f);
+    row(509,711,564,711,-1,.78f);
+    row(537,922,606,922,1,.68f);
+    row(527,768,567,768,-1,.77f);
+    for(auto anchor:{vec{-650,-177,.02f},vec{-675,-119,.02f},vec{-763,71,.02f},vec{-838,305,.02f}}){
+        vec dir=simd_normalize(vec{.36f,-1,0});
+        pier(anchor-dir*17,anchor+dir*16);
+        boat(anchor+east*4.86f+dir*6.6f,dir,17.9f,false);
+        boat(anchor+east*3.88f-dir*9.6f,-dir,10.75f,true);
+    }
+    rng=beforeSlips;
     row(411,536,478,536,1,.62f);
     row(399,492,462,492,1,.23f,19);
     for(int i=0;i<4;i++)row(340+9*i,396+16*i,397+13*i,368+15*i,1,.28f,18);

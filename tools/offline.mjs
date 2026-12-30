@@ -39,6 +39,12 @@ const payload=`<script>{
  window.needleView=${embed("assets/views/space-needle.jpg")};
  window.auroraDetail=${embed("assets/textures/aurora.jpg")};
  window.auroraView=${embed("assets/views/aurora-bridge.jpg")};
+ window.westDetail=${embed("assets/textures/westlake.jpg")};
+ window.westFrames={
+    "Queen Anne Hill":${embed("assets/views/queen-anne-hill.jpg")},
+    "Westlake marinas":${embed("assets/views/westlake-marinas.jpg")},
+    "Sleepless in Seattle":${embed("assets/views/sleepless-in-seattle.jpg")}
+ };
  window.parkDetail=${embed("assets/textures/gas-works.jpg")};
  window.parkView=${embed("assets/views/gas-works-park.jpg")};
  window.transferMap=${embed("assets/transfer.bin")};

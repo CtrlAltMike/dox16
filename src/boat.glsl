@@ -6,6 +6,7 @@ uniform float seconds;
 #endif
 uniform sampler2D parkDetail;
 uniform sampler2D auroraDetail;
+uniform sampler2D westDetail;
 uniform float isNight;
 uniform float blueHour;
 uniform float interior;
@@ -58,6 +59,34 @@ vec3 bankDetail(sampler2D atlas,vec3 base,vec2 pos,vec2 dx,vec2 dy,float halfCor
                *smoothstep(0.,23.,height-pos.y);
     return mix(base,detail,fade);
 }
+#ifdef WEST_WATER
+vec2 westRipple(vec2 pos);
+#endif
+// The two reaches overlap by 48 skyline columns. Sample both there so
+// filtering across their edges never pulls the opposite shore into view.
+vec3 westBank(vec3 base,vec2 pos,vec2 dx,vec2 dy){
+    #ifdef WEST_WATER
+    if(pos.y<0.)pos+=westRipple(pos);
+    #endif
+    vec2 p=vec2(pos.x-5392.,320.-pos.y);
+    vec2 uv=p*2.+vec2(0.,isNight*1536.);
+    vec2 ddx=dx*vec2(8.,.46875),ddy=dy*vec2(8.,.46875);
+    vec3 bank=base;
+    if(p.x<2040.)bank=textureGrad(westDetail,uv/4096.,ddx,ddy).rgb;
+    if(p.x>2008.){
+        vec3 north=textureGrad(westDetail,(uv+vec2(-4000.,768.))/4096.,ddx,ddy).rgb;
+        bank=p.x>=2040.?north:mix(bank,north,smoothstep(2008.,2040.,p.x));
+    }
+    float fade=smoothstep(0.,68.,min(p.x,4048.-p.x))*smoothstep(0.,39.,p.y)*smoothstep(0.,28.,384.-p.y);
+    vec2 home=vec2(pos.x-8838.,42.-pos.y);
+    vec2 edge=min(home,vec2(128.,64.)-home);
+    if(min(edge.x,edge.y)>0.){
+        vec2 detail=(home*16.+vec2(2048.*isNight,3072.))/4096.;
+        vec3 dock=textureGrad(westDetail,detail,8.*ddx,8.*ddy).rgb;
+        bank=mix(bank,dock,smoothstep(0.,14.,edge.x)*smoothstep(0.,8.,edge.y));
+    }
+    return mix(base,bank,fade);
+}
 // Use the short angular distance across the panorama wrap. An unwrapped
 // gradient at the seam would select the coarsest mip in a two-pixel strip.
 vec3 skylineSample(vec2 st,vec3 d,float elevation,vec2 horizontal,vec2 offset,float forward,vec2 across){
@@ -76,6 +105,9 @@ vec3 skylineSample(vec2 st,vec3 d,float elevation,vec2 horizontal,vec2 offset,fl
     // surrounding neighborhood at 2x horizontally. Both day/night pairs
     // include the shore seen through the structures and the first ripples.
     float column=fract(st.x)*16384.;
+    float level=640.-st.y*960.;
+    if(column>5392.&&column<9440.&&level<320.&&level> -64.)
+        base=westBank(base,vec2(column,level),dx,dy);
     vec2 bridge=vec2(column-9688.,st.y*960.-480.);
     if(abs(bridge.x)<448.&&bridge.y>0.&&bridge.y<240.){
         return bankDetail(auroraDetail,base,bridge,dx,dy,192.,448.,240.);
@@ -167,6 +199,7 @@ float bankDistance(vec2 dir){
     r-=490.*smoothstep(214.,227.,az);
     r-=326.*smoothstep(227.,244.,az);
     r+=315.*smoothstep(250.,269.,az);
+    r=mix(r,754.,smoothstep(190.,194.,az)*(1.-smoothstep(197.,200.,az)));
     r=mix(r,1468.,smoothstep(198.,203.,az)*(1.-smoothstep(223.,229.,az)));
     r=mix(r,705.,smoothstep(230.,234.,az)*(1.-smoothstep(258.,264.,az)));
     return mix(r,550.,smoothstep(276.,311.,az));

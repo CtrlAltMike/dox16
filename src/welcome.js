@@ -175,9 +175,9 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     visible=true;
     const nearby=current===bird||current===dish ? true : current===art ? name==='iMac desk'||name==='School project'||eye.distanceTo(anchor)<1.56 :
       current===doll ? name==='Grinch' :
-      name==='Front door'||name==='Buddha'||eye.distanceTo(anchor)<=1.82;
+      dock||name==='Front door'||name==='Buddha'||eye.distanceTo(anchor)<=1.82;
     if(!nearby)return;
-    pickup.textContent=current.pickup;
+    if(pickup.textContent!==current.pickup)pickup.textContent=current.pickup;
     const cx=(x+1)*innerWidth*.5, cy=(1-y)*innerHeight*.5;
     projected.copy(anchor);projected.y+=current===doll ? .254 : current===carving ? .144 : .106;projected.project(camera);
     let crown=(1-projected.y)*innerHeight*.5;

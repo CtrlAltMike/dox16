@@ -2,11 +2,18 @@
 
 [Visit the floating home on Lake Union](https://dox16.hendrick.net/)
 
-From the dock, drag to look around, pick up the Buddha or select **Walk Inside**. Use the arrow keys or WASD to walk. Hold Shift while moving to pan. **Moorage** looks back along the pier. Inside, **More** opens the guided tour and saved views.
+From the dock, tap the door or choose **Walk inside** to stop in the living room. **Guided tour** takes you through the house to the upper deck. **Moorage** looks back along the pier.
+
+## Exploring the house
+
+- Tap an object during a walk. The walk waits while you examine it, play the piano, browse stamps or read the note. When you finish, a running walk continues and a paused walk stays paused.
+- Drag to look around or use the arrow keys, WASD or touch arrows to walk. Hold Shift while moving to pan. These controls pause the guide. **Resume** takes you back to the route.
+- Select the room name in the tour bar to jump to another stop. **Page Up** and **Page Down** also move between stops. **Skip walk** goes straight to the destination on a short walk.
+- Open **Menu** for nearby activities, room shortcuts, saved views and lighting. Choose a different room or close the tour bar to explore independently. **Resume tour** returns to your place, even after a side trip. This bookmark lasts until you finish, start a new guided tour or reload the page.
 
 ## New Year’s Eve
 
-Choose **New Year’s Eve** at the dock, from the Space Needle view or under **More**. The shortcut `#new-years-eve` opens the show directly. You start on the lower deck beside the swim ladder, looking across Lake Union. Use **Close-up** and **Deck view** to switch perspectives without interrupting the show.
+Choose **New Year’s Eve** at the dock, from the Space Needle view or under **Menu**. The shortcut `#new-years-eve` opens the show directly. You start on the lower deck beside the swim ladder, looking across Lake Union. Use **Close-up** and **Deck view** to switch perspectives without interrupting the show.
 
 The simulated clock starts on December 31 at 11:59:45 PM. At midnight the Space Needle launches a display lasting about 43 seconds. If your browser waits for a tap, choose **Enable sound**. The first boom reaches the deck about 7½ seconds after midnight. The last echoes continue as the sky clears. **Mute** quiets the show. **Replay** restarts the countdown. **Done** or **Esc** stops the sound and returns to the previous view.
 
@@ -116,6 +123,14 @@ The gold elevator facing the lake runs automatically, with lit windows at night.
 
 The renderer in `tools/lake/needle.hpp` projects the tower at six times the city resolution. Keep the tower separate from the city sky so that walking moves the two layers at different rates. The first two quarters of `needle.png` store premultiplied daylight and night colors, respectively. The third stores tower coverage in red and foreground occlusion in green and blue. The latter channels span 192 and 768 skyline pixels around column 5616. The fourth stores the visible front, side and trim of the elevator along the guides. Keep this layout and the 2,501 m radius in sync with `src/boat.glsl`. The fallback still at `docs/assets/views/space-needle.jpg` is a daylight capture of the interactive view with controls hidden.
 
+### Queen Anne Hill and Westlake
+
+Choose **Queen Anne Hill** (`#queen-anne-hill`) to see the ridge and broadcast towers from the upper deck, or **Westlake marinas** (`#westlake-marinas`) for the slips and floating homes. Both views have a **Sleepless in Seattle** button. Tap the house itself from any clear view to zoom in. Tap it again, choose **Zoom out**, or press **Esc** to return. Opening **Sleepless in Seattle** directly (`#sleepless-in-seattle`) returns to the marinas on zoom out.
+
+[Lake Life Seattle’s dock guide](https://lake-life-seattle.com/lake-union/westlake/2460-dock/) identifies the end float. [Brian Teutsch’s 2006 photograph](https://commons.wikimedia.org/wiki/File:%22Sleepless_in_Seattle%22_houseboat_%28217224278%29.jpg) and [a more recent view from the lake](https://lake-life-seattle.com/sleepless-in-seattle-floating-home/) informed the asymmetric gable, shingles, trim and deck. The model combines details from different years. The position follows the survey footprint. Boats, lighting and furnishings are estimates.
+
+The hillside uses the original lot orientations, roof heights and canopy. `tools/lake/westdetail.hpp` renders overlapping stretches of shore at twice the skyline resolution and the end float at 16 times the resolution. The daylight and night views share a 4,096 × 4,096 image. Keep the 754 m reference distance and column 8,901 aligned with `src/boat.glsl` and `src/landmarks.js`.
+
 ### Gas Works Park
 
 Choose **Gas Works Park** in the view menu to look northwest from the upper deck. Click or tap the park from any unobstructed view to zoom in on the generators. Click again, choose **Zoom out** or press **Esc** to restore the previous framing. The light stays the same throughout.
@@ -154,6 +169,7 @@ The regular build uses the finished images in `docs/assets/textures` and the Eas
     cp Needle.png "$root/docs/assets/textures/needle.png"
     cp GasWorks.jpg "$root/docs/assets/textures/gas-works.jpg"
     cp Aurora.jpg "$root/docs/assets/textures/aurora.jpg"
+    cp Westlake.jpg "$root/docs/assets/textures/westlake.jpg"
     cd "$root"
     npm run build
     node tools/offline.mjs
