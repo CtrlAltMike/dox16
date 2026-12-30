@@ -2,6 +2,7 @@
 // Patrol 2 is the 37'8" Jensen/Kvichak fire & rescue boat. Patrol 9 is the
 // 45' RB-M C. The lines and fittings are reconstructed from fleet photographs.
 import * as T from 'three';
+import {coiledLine} from './deck-hardware.js';
 
 const white=0xf9faf9,aluminum=0xb9c2c6,metal=0x3c3c9cd,deck=0x858d96,
   rubber=0x20232a,gasket=0x11151a,windowTint=0x2213c4c,navy=0x142236,
@@ -83,6 +84,7 @@ function hull(b,large){
    return [mix(stern,bow,u)-(large?1.34:.91)*d*u**4.5,y,
      s*width(u)*(1-(.044+.36*u**3)*d-.47*Math.max(0,chine-y))];
  };
+ b.waterline=station;
  const rim=(u,s,dy=0,inset=0)=>[mix(stern,bow,u),height(u)+dy,s*(width(u)-inset)];
  const edge=(x,s,dy=0,inset=0)=>rim(at(x),s,dy,inset);
  const water=u=>.095+.37*u**5;
@@ -127,6 +129,14 @@ function hull(b,large){
    b.skin(profile,80,14,rubber);
    b.skin((u,v)=>between(profile(0,u),station(0,profile(0,u)[1],s*.945),v),14,1,rubber);
    for(const v of [.22,.49,.82])rail(b,t=>profile(t,v),large?.012:.007,0x30333a,44);
+   // Clamp strips and recessed stainless fasteners at the fender joints.
+   for(let j=1;j<9;j++){
+     const u=j/9;
+     for(const v of [.145,.863]){
+       const [x,y,z]=profile(u,v);
+       b.rod([x,y,z],[x,y,z+s*.014],large?.024:.015,metal);
+     }
+   }
    for(let j=1;j<9;j++)rail(b,t=>profile(j/9,t),.009,gasket,8);
    if(large){
      b.skin((u,v)=>rim(u,s,.016,Math.min(.126,width(u))*v),66,1,white);
@@ -138,8 +148,10 @@ function hull(b,large){
    }else{
      for(const x of [-4.366,-3.938,-1.662]){
        const [cx,y,z]=station(at(x),.596,s);
+       b.ball(cx,y,z,.103,.046,.013,metal);
        b.ball(cx,y,z,.083,.03,.017,rubber);
      }
+     rail(b,t=>station(mix(.024,.992,t),height(mix(.024,.992,t))-.172,s),.012,aluminum,46);
      b.rod(edge(-4.476,s,-.034,-.061),edge(-4.476,s,-.349,-.023),.014,rope);
    }
    for(const x of large?[-5.59,-2.46,1.03,4.92]:[-4.59,-1.75,1.06,4.45])cleat(b,...edge(x,s,.024,.091));
@@ -158,6 +170,12 @@ function hull(b,large){
    b.rod([end+.224,.068,.955*s],[end+.051,.048,.955*s],.193,metal,.158,16);
    b.rod([end+.052,.048,.955*s],[end+.042,.048,.955*s],.135,rubber,.135,16);
    b.rod([end,low+.019,s*1.704],[stern,low+.02,s*1.704],.036,metal);
+   for(const dz of [-.237,.237]){
+     const z=.955*s+dz;
+     b.rod([stern-.026,low-.126,z],[end+.127,.111,z],.028,metal);
+     b.rod([end+.237,.188,z],[end+.112,.096,z],.042,rubber);
+   }
+   for(let i=0;i<6;i++)b.box((end+stern)*.5,low+.013,s*(.31+.061*i),.421,.026,.025,rubber);
    const z=large?1.092:1.19;
    label(b,s>0?'stern':large?'aft9':'aft2',(u,v)=>[stern-.069,low+.051+v*(large?.396:.491),s*z+(u-.5)*.925]);
  }
@@ -199,6 +217,13 @@ function glazing(b,glass,face,front=false){
    b.rod(p,face(.322,.512,.061),.013,gasket);
    b.rod(face(.292,.317,.061),face(.354,.79,.061),.019,rubber);
    b.ball(...p,.042,.039,.039,metal);
+ }else{
+   // Opening panes with an upper rain channel and two latch dogs.
+   b.rod(face(.078,.972,.033),face(.923,.972,.033),.019,metal);
+   for(const u of [.19,.81]){
+     b.rod(face(u,.069,.031),face(u+.067,.067,.054),.018,rubber);
+     b.rod(face(u+.066,.067,.054),face(u+.064,.126,.047),.014,metal);
+   }
  }
 }
 function officer(b,x,y,z){
@@ -217,7 +242,12 @@ function officer(b,x,y,z){
    b.ball(...p(.438,.02,.166*s),.055,.058,.059,skin);
    b.rod(p(.109,.205,.146*s),p(.133,-.25,.11*s),.052,0x29394c);
    b.box(...p(.162,.157,.126*s),.023,.044,.087,0xf8be67);
+   b.box(...p(.029,.151,.215*s),.103,.081,.037,0x254971);
+   b.box(...p(.031,.156,.236*s),.063,.04,.008,0xd8b16d);
+   b.rod(p(.114,.045,.153*s),p(.126,.045,-.016*s),.016,rubber);
  }
+ b.box(...p(.13,.16,-.143),.096,.156,.083,gasket);
+ b.rod(p(.131,.219,-.155),p(.113,.388,-.142),.009,rubber);
 }
 function wheelhouse(b,glass,large){
  const aft=large?-2.056:-1.304,fore=large?2.43:2.091;
@@ -275,6 +305,16 @@ function wheelhouse(b,glass,large){
    if(large&&s<0){
      for(const u of [.008,.245])b.rod(side(u,0,s,.037),side(u,1,s,.037),.021,metal);
    }
+   const jamb=boundaries[1];
+   for(const t of [.11,.753])b.rod(side(jamb,t,s),side(jamb,t,s,.094),.021,metal);
+   b.rod(side(jamb,.11,s,.092),side(jamb,.753,s,.092),.019,metal);
+   b.rod(side(jamb,.213,s,.092),side(jamb,.532,s,.092),.024,rubber);
+   b.rod(side(.013,0,s,.014),side(.013,.96,s,.014),.014,gasket);
+   for(const t of [.189,.768])b.rod(side(.011,t,s,.038),side(.011,t+.09,s,.038),.026,metal);
+   // Exterior boarding lamp and a cut-off visor over the side windows.
+   b.rod(side(.015,.968,s,.064),side(.992,.968,s,.064),.029,aluminum);
+   b.rod(side(.083,.929,s,.049),side(.161,.929,s,.049),.038,rubber);
+   b.rod(side(.096,.929,s,.069),side(.148,.929,s,.069),.026,0xffefc4);
  }
  for(const end of [0,1]){
    const surface=(u,t,h=0)=>{
@@ -343,6 +383,14 @@ function electronics(b,large,roof,ensign){
    b.rod([x,roof+.042,1.153*s],[x,roof+.396,1.153*s],.038,metal,.027);
    b.rod([x,roof+.396,1.153*s],[x-.159,h+1.429+.212*s,1.198*s],.013,aluminum,.006);
    b.box(x+.039,roof+.186,s*1.443,.243,.186,.079,metal);
+   // Paired GPS pucks, shielded deck floods and conduit to the mast foot.
+   const ax=x+.582,z0=.794*s;
+   b.rod([ax,roof+.088,z0],[ax,roof+.387,z0],.021,metal);
+   b.rod([ax,roof+.361,z0],[ax,roof+.416,z0],.088,white,.086,14);
+   b.ball(ax,roof+.413,z0,.086,.035,.086,white);
+   b.tube(t=>[mix(ax,foot,t),roof+.102+.045*Math.sin(t*pi),z0*(1-t)],12,.019,gasket);
+   b.rod([x-.108,roof+.189,1.49*s],[x+.171,roof+.189,1.49*s],.066,gasket);
+   b.box(x+.036,roof+.178,1.553*s,.236,.072,.021,0xe2e1ce);
  }
  // Optical turret, searchlight, fog horn and aerial harness.
  b.rod([x+.059,h-.091,.465],[x+.051,h+.129,.465],.119,white);
@@ -386,6 +434,11 @@ function fittings(b,large,{edge,stern,floor},ensign){
      b.rod([-5.45,1.281,1.46*s],[-4.676,1.281,1.46*s],.33,navy,.329,18);
      for(const x of [-5.351,-4.768])b.rod([x,1.281,s*1.46],[x+.037,1.281,s*1.46],.345,rope,.345,18);
      rescueRing(b,-4.04,1.536,s*1.867);
+     coiledLine(b,-2.956,1.637,1.848*s,1.16,rope);
+     for(const x of [-5.287,-4.68]){
+       b.box(x,1.753,.951*s,.089,.036,.859,gasket);
+       b.box(x,1.734,1.394*s,.123,.084,.046,metal);
+     }
      // Follow the rising foredeck with the hatch coaming and its inset lid.
      const hatch=(x,z,dy)=>[x,edge(x,0)[1]+dy,z*s];
      b.skin((u,v)=>hatch(4.24+.86*u,.063+.714*v,.041),8,1,white);
@@ -399,10 +452,18 @@ function fittings(b,large,{edge,stern,floor},ensign){
        [-2.514,2.051,s*1.761],[-1.467,2.051,s*1.742],[-1.196,2.056,s*1.49]];
      pipe(b,path,.029,white);
      b.rod([-1.615,1.231,s*1.759],[-1.615,2.055,s*1.749],.026,white);
+     coiledLine(b,-2.358,2.055,1.773*s,1.065,rope);
+     // Hinged rescue gate with anti-slip boarding steps and a yellow grip.
+     b.rod([-2.591,1.557,1.775*s],[-1.645,1.557,1.769*s],.019,metal);
+     b.rod([-2.547,2.056,1.763*s],[-2.148,2.055,1.757*s],.034,yellow);
+     for(const x of [-2.65,-1.612])b.rod([x,1.206,1.761*s],[x,1.301,1.761*s],.044,metal);
+     for(const y of [1.317,1.429])b.box(-2.115,y,1.763*s,.894,.052,.083,aluminum);
      b.box(-3.558,floor+.017,s*.769,1.351,.042,.863,deck);
      // Rescue floats and the yellow line reel beside the open transom.
      b.ball(-3.264,1.162,s*.319,.295,.372,.295,0xff421c);
      b.rod([-3.264,1.493,s*.319],[-3.264,1.613,s*.319],.065,rubber);
+     b.tube(t=>[-3.264+.293*Math.cos(t*2*pi),1.254,s*.319+.293*Math.sin(t*2*pi)],24,.018,0xffb066);
+     b.tube(t=>[-3.264+.363*t,1.593-.045*Math.sin(pi*t)+.26*t,s*(.319+.292*t)],9,.013,rope);
      pipe(b,[[-2.901,.61,.611*s],[-2.901,1.855,s*.611],[-2.901,1.946,.49*s],[-2.901,1.946,0]],.023,white);
    }
    b.box(stern+.707,floor+.03,.932*s,.323,.033,.41,metal);
@@ -417,6 +478,8 @@ function fittings(b,large,{edge,stern,floor},ensign){
    rescueRing(b,-2.038,1.687,.814);
    b.rod([-2.038,.612,.744],[-2.038,1.907,.744],.029,metal);
    b.box(-2.031,1.114,.158,.725,1.088,.754,0xc0b590);
+   b.box(-2.031,1.636,.158,.761,.076,.787,deck);
+   for(const z of [-.103,.412])b.box(-2.415,1.553,z,.031,.147,.065,metal);
    for(let j=0;j<12;j++)b.rod([-2.839,1.295,-.298+j*.05],[-2.839,1.295,-.249+j*.05],.254,yellow,.254,14);
    for(const s of sides)b.rod([-2.839,1.295,.329*s],[-2.839,1.295,.351*s],.301,metal,.301,14);
    for(const z of [-.433,.433]){

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {coiledLine,winch} from './deck-hardware.js';
 
 // Hunter 41 manual, pp. 36B–38 and 50B. Metres, X points to the bow,
 // Y up from DWL, positive Z to starboard. LOA includes the bow roller.
@@ -137,6 +138,7 @@ function shell(b){
  // panel follows its curve down into the pale boot stripe.
  const stern=y=>-5.555-.59*smooth(y,0,.16)+1.18*smooth(y,.16,1.43);
  const section=(u,y,s)=>sideAt(mix(stern(y),5.645,u),y,s);
+ b.waterline=section;
  for(const s of ends){
    const bands=[[-.52,.094,0x11222e],[.094,.182,0xeaf4f7],[.182,1.30,0x070f21],
      [1.30,1.345,0xfafaf7],[1.345,1.377,metal],[1.377,1.399,deck]];
@@ -239,10 +241,17 @@ function deckhouse(b){
      },3,9,col);
    }
    rail(b,t=>{const p=roof(-1.8+t*3.61,s*.962);p[1]+=.04;return p},.017);
+   // Turning blocks at the mast base bring the bundled halyards aft to
+   // individual clutch levers just inside the dodger.
    for(let i=0;i<4;i++){
      const z=(.38+.055*i)*s;
-     b.rod([1.54,2.019,z],[-2.66,2.06,z],.011,i===2?0x25365c:rope);
+     const col=[0xd4d9ce,0x893830,0x25365c,rope][i];
+     const lead=[1.174+.065*i,2.062,z];
+     b.rod([1.616,2.309,.125*s],lead,.009,col);
+     b.rod(lead,[-2.66,2.064,z],.009,col);
+     b.rod([lead[0],2.013,z],[lead[0],2.089,z],.033,metal);
      b.box(-2.03,2.055,z,.217,.06,.047,black);
+     b.rod([-2.113,2.081,z],[-1.924,2.107,z],.014,alloy);
    }
    for(const t of [.148,.197])rail(b,u=>coaming(mix(-2.43,2.98,u),t,s,.008),t>.16?.008:.012,blue);
    // Small blue builder's badge interrupting the twin cove lines.
@@ -252,6 +261,13 @@ function deckhouse(b){
    b.tri(coaming(-2.256,.191,s,.044),coaming(-2.202,.303,s,.044),coaming(-2.208,.187,s,.044),white);
    b.rod([-1.29,1.471,1.613*s],[1.05,1.507,1.655*s],.026,metal);
    b.box(-.605,1.504,1.627*s,.193,.047,.081,line);
+   b.rod([-.671,1.563,1.661*s],[-.671,1.563,1.708*s],.056,black,.056,12);
+   for(const z of [1.653,1.716])b.rod([-.671,1.563,z*s],[-.671,1.563,(z+.012)*s],.042,metal);
+   for(let i=0;i<13;i++){
+     const t=i/12;
+     b.rod([mix(-1.29,1.05,t),1.487+.036*t,s*(1.613+.042*t)],
+           [mix(-1.29,1.05,t),1.503+.036*t,s*(1.613+.042*t)],.012,black);
+   }
  }
  b.box(-1.52,2.024,0,1.29,.06,.86,deck);
  b.box(-1.18,2.06,0,.91,.047,.671,port);
@@ -296,12 +312,30 @@ function deckGear(b){
      b.box(a,y,z,.167,.058,.065,metal);b.rod([a-.152,y+.037,z],[a+.152,y+.037,z],.022,metal);
    }
    b.box(5.61,2.132,.07*s,.127,.084,.058,s<0?0xcf171c:0x16a262);
+   // Feed the furler line through small fairleads at the stanchion bases.
+   if(s>0){
+     const feed=[[5.51,1.79,.08],...stations.slice().reverse().map(x=>edge(x,s,.092,.141))];
+     wire(b,feed,.009,0x364e6a);
+     for(const x of stations)b.rod(edge(x,s,.093,.153),edge(x,s,.093,.061),.024,black);
+   }
+   for(const x of stations){
+     for(const h of [.319,.635])b.rod(edge(x,s,h-.015,.114),edge(x,s,h+.024,.114),.025,metal);
+   }
  }
- b.box(5.67,1.649,0,.95,.089,.185,metal);
- b.rod([5.985,1.62,0],[6.145,1.39,0],.031,metal);
- for(const s of ends)b.rod([6.145,1.37,0],[5.93,1.462,.223*s],.093,metal,.018);
+ // Recessed anchor roller, shank, flukes and chain back to the windlass.
+ b.box(5.67,1.649,0,.95,.064,.185,metal);
+ b.rod([6.048,1.679,-.096],[6.048,1.679,.096],.065,black);
+ b.rod([5.615,1.732,0],[6.145,1.648,0],.039,metal);
+ b.rod([6.14,1.667,0],[6.145,1.37,0],.034,metal);
+ for(const s of ends){
+   b.box(5.87,1.688,.098*s,.522,.112,.019,metal);
+   b.tri([6.145,1.34,0],[5.81,1.479,0],[6.001,1.482,.241*s],metal);
+   b.rod([6.145,1.37,0],[5.93,1.462,.223*s],.05,metal,.018);
+ }
  b.rod([4.793,1.596,0],[4.793,1.765,0],.117,alloy);
- b.rod([4.79,1.763,0],[5.99,1.691,0],.026,metal);
+ b.rod([4.793,1.765,0],[4.793,1.802,0],.071,metal);
+ b.rod([4.79,1.735,0],[5.99,1.691,0],.019,line);
+ for(let i=0;i<15;i++)b.box(4.917+.045*i,1.738-.0016*i,0,.031,.038,.054,metal);
 }
 
 function cockpit(b,panes,helm,ensign){
@@ -311,12 +345,14 @@ function cockpit(b,panes,helm,ensign){
    b.box(-3.615,1.571,s*1.04,2.052,.306,.557,deck);
    b.box(-3.608,1.746,s*.924,1.997,.084,.407,blue);
    b.box(-3.618,1.684,s*1.298,2.037,.367,.157,white);
-   for(const x of [-2.933,-3.677]){
-     const z=1.355*s;
-     for(const [a,h,r,c] of [[1.779,.077,.123,metal],[1.856,.141,.083,alloy],[1.997,.06,.115,black]])
-       b.rod([x,a,z],[x,a+h,z],r,c);
-     for(let j=0;j<3;j++)b.rod([x,1.877+.021*j,z],[x,1.897+.021*j,z],.092,rope);
-   }
+   for(const x of [-2.933,-3.677])winch(b,x,1.866,1.355*s,1,x< -3?0x263956:rope);
+   coiledLine(b,-3.69,2.061,1.467*s,.91,0x25354a);
+   b.tube(t=>[-2.942-t*.74,1.975-.151*Math.sin(t*pi),s*(1.42+.034*t)],12,.012,rope);
+   // Cockpit drain channel, cushion welt, mainsheet traveller end blocks.
+   b.rod([-4.603,1.869,1.371*s],[-2.614,1.869,1.371*s],.012,alloy);
+   b.rod([-4.593,1.777,.726*s],[-2.62,1.777,.726*s],.013,shade);
+   b.box(-3.606,3.091,s*1.111,.114,.106,.121,black);
+   b.rod([-3.61,3.128,1.111*s],[-3.6,3.128,0],.011,rope);
    // The swept stainless arch carries the traveller. No aft stay.
    wire(b,[[-4.29,1.439,s*1.554],[-3.63,2.937,s*1.335],[-3.61,3.021,s*1.184],[-3.6,3.065,0]],.047);
    wire(b,[[-4.32,1.446,s*1.569],[-4.035,1.986,s*1.523],[-3.16,2.91,s*1.26],[-3.12,2.953,0]],.029);
@@ -337,6 +373,13 @@ function cockpit(b,panes,helm,ensign){
      const p=canopy(u,s);p[1]-=v*(.09+.057*Math.sin(3*pi*u));return p;
    },26,2,blue);
    rail(b,t=>canopy(t,s),.011,alloy,24);
+   b.tube(t=>{
+     const p=canopy(t,s);p[1]-=.09+.057*Math.sin(3*pi*t);return p;
+   },28,.009,0x68788b);
+   for(const u of [.09,.34,.62,.88]){
+     const [x,y,z]=canopy(u,s);
+     b.rod([x,y-.044,z],[x,y-.044,z+s*.009],.013,metal);
+   }
    const cheek=(u,v)=>[-3.157+1.108*u-.382*u*v,1.888+.886*v-.113*u*v,
      s*(1.288-.206*v-.078*u)];
    panes.skin(cheek,9,9,port);
@@ -364,16 +407,25 @@ function cockpit(b,panes,helm,ensign){
  b.box(-5.413,1.769,.956,.485,.064,.811,oak);
  b.box(-5.398,1.987,.958,.419,.412,.697,0x164eba);
  b.box(-5.398,2.212,.958,.447,.076,.732,white);
+ for(const z of [.696,1.218]){
+   wire(b,[[-5.151,1.78,z],[-5.161,2.26,z],[-5.639,2.26,z],[-5.657,1.77,z]],.02,shade);
+   b.box(-5.661,2.061,z,.024,.061,.06,metal);
+ }
+ b.box(-5.665,1.984,.954,.026,.07,.169,white);
+ b.box(-5.679,1.984,.954,.009,.035,.125,blue);
  for(const s of ends){
    b.box(-5.624,2.173,.958+s*.222,.024,.079,.055,alloy);
    b.box(-5.40,2.014,.958+s*.363,.26,.034,.026,white);
  }
  b.box(-4.91,1.765,1.645,.37,.581,.142,ivoryBag);
  b.box(-4.91,2.036,1.649,.423,.082,.198,white);
+ for(const x of [-5.024,-4.80])b.box(x,1.766,1.723,.013,.568,.01,0xc6bca7);
  b.skin((u,v)=>[-5.09+u*.36,1.885+.089*v,1.722],1,1,white,(u,v)=>[5.035+.34*u,.073+.096*v]);
  b.rod([-5.054,1.75,-1.292],[-5.17,2.02,-1.245],.037,metal);
  b.rod([-5.17,2.021,-1.245],[-5.17,2.213,-1.245],.313,metal);
  b.ball(-5.17,2.196,-1.245,.305,.095,.305,alloy);
+ b.rod([-5.17,2.181,-1.245],[-5.17,2.202,-1.245],.316,black,.316,22);
+ for(const dz of [-.091,.091])b.rod([-5.174,2.259,-1.245+dz],[-5.174,2.321,-1.245+dz],.013,metal);
  b.rod([-5.174,2.321,-1.34],[-5.174,2.321,-1.15],.02,oak);
  b.box(-5.283,1.764,-.708,.223,.345,.289,0xc82e21);
  ensign(b,-5.191,1.43,.413);
@@ -441,6 +493,16 @@ function rig(b){
    return [[x,y-.107,z-.071],[x,y+.103,z-.082],[x,y+.103,z+.082],[x,y-.107,z+.071]];
  }),[alloy,white,alloy,0x9babb9]);
  b.box(...boom(1),.075,.194,.158,line);
+ for(const s of ends){
+   const p=t=>{const v=boom(t);v[1]+=.071;v[2]+=.084*s;return v};
+   b.tube(p,8,.011,metal);
+   for(const t of [.051,.32,.45,.81,.98])b.box(...p(t),.055,.058,.015,metal);
+ }
+ for(const y of [2.244,2.527,2.81]){
+   const [x]=mast(y);
+   b.rod([x,y,-.129],[x,y,.129],.079,line);
+   b.rod([x,y,-.134],[x,y,.134],.061,metal);
+ }
  b.rod(mast(2.139),boom(.32),.045,alloy);
  b.rod(mast(2.139),boom(.19),.069,white);
  // Traveller, tackle, outhaul and vang.
@@ -477,6 +539,14 @@ function rig(b){
  b.skin((u,v)=>jib(u,.017*v),35,3,0x101b32);
  rail(b,t=>jib(1,t),.023,blue,28);
  rail(b,t=>jib(0,t),.02,alloy,25);
+ // Small yarn telltales just abaft the luff, on either face.
+ for(const h of [.22,.49,.707])for(const s of ends){
+   b.tube(t=>{
+     const p=jib(.082+t*.259/(3.9*(1-h)),h);
+     p[1]-=t*(.061+.016*Math.sin(8*t));p[2]+=.023*s;
+     return p;
+   },9,.009,s<0?0xc32324:0x216953);
+ }
  b.ball(...jib(.973,.008),.057,.057,.039,metal);
  for(const s of ends)wire(b,[jib(1,0),[-.668,1.561,1.683*s],[-2.92,1.953,1.405*s]],.012,rope);
 }

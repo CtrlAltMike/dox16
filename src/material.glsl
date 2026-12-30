@@ -194,16 +194,28 @@ void main(){
         float lines=sin(tex.x*1935.+sin(tex.y*61.))*sin(tex.x*1398.+tex.y*11.);
         alb+=.029*lines*(1.-smoothstep(.0003,.003,fwidth(tex.x)));
     }
-    if(id==36.){
-        // Mineral granules and tab shadow on the exposed shingle course
-        vec2 p=vec2(wp.x,-wp.z+.10973);
-        float row=floor(p.y/.134112);
-        float across=fract(p.x/.34+hash(vec2(row,2.))*.85);
-        float shade=.84+.19*hash(vec2(row, floor(p.x/.34+hash(vec2(row,2.))*.85)));
-        float footprint=fwidth(p.y)/.134112;
-        shade*=mix(.55+.45*smoothstep(.0,.115,fract(p.y/.134112)),.97,smoothstep(.15,.6,footprint));
-        shade*=.74+.26*smoothstep(.0,.018,across);
-        alb=(alb*1.03+.105)*shade;
+    if(id==36.&&n.y>.68&&wp.y>1.9){
+        // Neighbouring gables turn through 90 degrees along the pier.
+        // Keep courses off flat roofs and non-roof uses of the same slate.
+        vec2 p=abs(n.x)>abs(n.z)?wp.zx:wp.xz;
+        float row=wp.y/(.138*max(.18,length(n.xz)));
+        float tab=p.x/.237+floor(row)*.533;
+        float width=fwidth(row);
+        float weight=1.-smoothstep(.19,.93,width);
+        float stone=hash(vec2(floor(row),floor(tab)));
+        float shade=(.81+.33*stone)*(.62+.38*smoothstep(.0,.045,fract(tab)));
+        shade*=1.-.34*smoothstep(.68,.99,fract(row));
+        alb=(.52*alb+vec3(.235,.239,.248))*mix(.92,shade,weight*step(.003,length(n.xz)));
+    }
+    if(id==133.||id==134.){
+        // Inflatable fabric and vulcanised joints. Soften the whites
+        // and break up the perfect sheen on the exposed shoulders.
+        vec2 tube=vec2(wp.x+.69*wp.y,wp.z-.33*wp.y);
+        float weave=hash(floor(tube*521.))-.5;
+        float grain=skyGrain(tube*78.)-.5;
+        float clear=1.-smoothstep(.001,.006,length(fwidth(tube)));
+        alb*=vec3(.925,.939,.942)*(.983+.044*grain+.099*weave*clear);
+        if(id==134.)alb*=vec3(.52,.586,.674);
     }
     if(id==37.)alb=alb*vec3(1.09,1.095,1.03);
     if(id==16.)alb=alb*vec3(1.15,1.17,1.19);
@@ -428,7 +440,11 @@ void main(){
     vec3 display=grade(col);
     // A continuous reflection across neighbouring window banks, broken up
     // by blinds, reveals and the different depths of the rooms behind them.
-    if((id==117.||id==126.||id==132.)&&abs(n.y)<.16&&distance(wp.xz,vec2(-4.2,-4.5))>8.){
+    bool cabinPane=wp.x< -9.9&&wp.x> -11.9&&wp.z< -13.59&&wp.z> -16.32&&wp.y<1.43;
+    if(cabinPane&&(id==117.||id==126.)){
+        display=mix(vec3(.074,.126,.167),env*vec3(.59,.698,.736),.31+.47*fr);
+        display*=(1.-.19*smoothstep(1.29,1.398,wp.y))*(1.-.78*isNight);
+    }else if((id==117.||id==126.||id==132.)&&abs(n.y)<.16&&distance(wp.xz,vec2(-4.2,-4.5))>8.){
         float along=abs(n.x)>.6?wp.z:wp.x;
         vec2 bay=vec2(along/1.69,(wp.y-.26)/2.69);
         float key=hash(floor(bay)+floor(wp.x+wp.z-along));

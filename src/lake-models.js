@@ -8,6 +8,8 @@ const up=new T.Vector3(0,1,0);
 const vertex=`
  #ifdef VESSEL
  varying vec3 local;
+ varying vec3 lightRay;
+ uniform mat4 sunView;
  uniform float clock;
  #endif
  varying vec3 paint;
@@ -43,6 +45,10 @@ const vertex=`
      world.z+=.078*billow*sin(.84*clock+.31*local.y+.42*local.x);
    }
    #endif
+   // Offset the receiver toward the light by roughly one shadow texel
+   // along the surface normal, including on the reverse side of a sail.
+   vec3 off=mat3(sunView)*norm;
+   lightRay=.5+.5*((sunView*vec4(local,1.)).xyz-.024*sign(off.z)*off);
    #endif
    n=mat3(modelMatrix)*norm;
    paint=color;
@@ -59,21 +65,36 @@ const fragment=`
  uniform sampler2D sailcloth;
  uniform sampler2D nameplate;
  uniform float clock;
- uniform sampler2D boatDepth;
- uniform mat4 sunView;
+ uniform highp sampler2DShadow boatDepth;
+ uniform sampler2D ripples;
+ varying vec3 lightRay;
  varying vec3 local;
  float shade(){
-   vec3 q=(sunView*vec4(local,1.)).xyz*.5+.5;
+   vec3 q=lightRay-vec3(0.,0.,.00020);
    float visible=0.;
-   for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-      visible+=step(q.z-.00077,texture2D(boatDepth,q.xy+vec2(i,j)/1024.).x);
+   vec2 tap=vec2(.63,.29)/1024.;
+   for(int i=0;i<4;i++){
+      visible+=texture(boatDepth,q+vec3(tap,0.));
+      tap=vec2(-tap.y,tap.x);
    }
-   return visible/9.;
+   return .25*visible;
  }
  vec3 surroundings(vec3 r){
    vec2 p=vec2(atan(r.x,-r.z)/6.283185,.666667-clamp(r.y,-.09,.16)*2.716);
-   vec3 lake=textureLod(skyMap,p,1.1).rgb;
-   return mix(lake,vec3(.29,.57,.76),smoothstep(.08,.52,r.y));
+   vec3 lake=textureLod(skyMap,p,.85).rgb;
+   vec3 sky=mix(vec3(.79,.865,.91),vec3(.25,.52,.72),smoothstep(.06,.6,r.y));
+   vec3 water=mix(vec3(.22,.345,.41),vec3(.053,.119,.16),smoothstep(.04,.6,-r.y));
+   return mix(mix(lake,water,smoothstep(.007,.076,-r.y)),sky,smoothstep(.046,.173,r.y));
+ }
+ // Moving reflected light beneath the sheer. Keep the clearcoat
+ // highlight independent of the underlying paint and hull graphics.
+ vec3 lakeLight(vec3 r,float h){
+   vec2 p=vec2(local.x+.51*local.z,h);
+   vec2 chop=texture2D(ripples,p*vec2(.132,.34)+vec2(clock*.036,-clock*.073)).rg-.5;
+   float focus=sin(18.*h+2.9*p.x+chop.x*8.+clock*1.51+sin(p.x*8.-clock));
+   float flash=pow(max(0.,focus),4.)*(.53+chop.y);
+   return vec3(.09,.16,.205)*(.36+flash)*exp(-2.04*h)
+         +vec3(.088,.118,.13)*exp(-36.*abs(r.y-.084+.018*chop.x));
  }
  #endif
  varying vec3 paint;
@@ -83,11 +104,10 @@ const fragment=`
  void main(){
    float h=(world.y-seaLevel)*(1.-2.*reflected);
    #ifdef VESSEL
-   // Small waves break the waterline and wrap a thin bright edge
-   // around the cutwater. Use the same surface in the reflected pass.
+   // Small ripples behind the raised bow curl in both passes.
    float chatter=sin(7.3*local.x+clock*4.7+sin(3.*local.x+clock))+.47*sin(21.*local.x-clock*3.6);
    float bowWave=smoothstep(2.6,4.6,local.x);
-   h-=.018*chatter+bowWave*(.078+.032*chatter);
+   h-=.012*chatter+bowWave*(.029+.016*chatter);
    #endif
    if(h<0.)discard;
    vec3 v=normalize(cameraPosition-world);
@@ -107,7 +127,8 @@ const fragment=`
    #ifdef VESSEL
    float ao=shade();
    vec3 r=reflect(-v,N);
-   float rim=pow(1.-max(0.,dot(v,N)),3.);
+   float rim=pow(1.-clamp(dot(v,N),0.,1.),3.);
+   float polish=pow(max(0.,dot(N,normalize(sun+v))),195.)*ao;
    #ifdef HUNTER
    if(st.x< -7.5){
      vec2 uv=vec2(st.y,-8.-st.x);
@@ -138,11 +159,10 @@ const fragment=`
      float run=clock*.97+local.x;
      float shimmer=.5+.5*sin(4.*run+2.8*r.y+sin(7.*local.x-clock));
      vec3 ray=r;ray.y+=.011*sin(3.*local.x+clock+shimmer)+.006*sin(5.*h+4.5*local.x);
-     col=mix(paint*vec3(.72,.75,.85),surroundings(ray),.083+.43*rim+.064*max(-r.y,0.));
+     col=mix(paint*vec3(.72,.75,.85),surroundings(ray),.12+.51*rim+.097*max(-r.y,0.));
      col+=vec3(.028,.048,.085)*smoothstep(.86,1.32,local.y);
-     col+=vec3(.086,.129,.166)*exp(-28.*abs(ray.y-.092));
-     col+=vec3(.044,.089,.11)*exp(-5.*abs(h-.21-.151*shimmer))*(.28+.76*shimmer);
-     col=mix(col,art.rgb*(.76+.14*light+.08*ao),art.a)+.65*glint;
+     col+=vec3(.04,.07,.11)*exp(-6.*abs(h-.21-.151*shimmer))*(.28+.76*shimmer);
+     col=mix(col,art.rgb*(.76+.14*light+.08*ao),art.a)+.17*glint+polish+lakeLight(ray,h);
    }else if(st.x>=5.){
      vec4 label=texture2D(nameplate,st-vec2(5.,0.));
      if(label.a<.12)discard;
@@ -157,30 +177,38 @@ const fragment=`
      // Backlit canvas with panel seams, reef patches and draft stripes.
      vec4 print=texture2D(sailcloth,st-vec2(2.,0.));
      col=mix(col,print.rgb,print.a);
-     col*=vec3(.87,.91,.95)*(.80+.18*abs(dot(N,sun))+.13*N.y+.11*ao);
+     // Let a few creases fan out from the two lower corners, fading
+     // into the smooth belly of the sail. Printed seams live in the atlas.
+     float luff=st.x<2.5?st.x-2.:3.-st.x;
+     float corner=max(.0,min(luff,.5*(1.-st.y)-luff));
+     float angle=atan(st.y+.01,corner+.013);
+     float tension=sin(27.*angle+.48*sin(12.*angle+clock*1.26));
+     col*=vec3(.91,.936,.955)*(.73+.23*abs(dot(N,sun))+.131*N.y+.114*ao);
+     col*=1.+.051*tension*exp(-10.*length(vec2(corner,st.y)))*(1.-smoothstep(.014,.087,fwidth(angle)));
      #ifdef HUNTER
-     float weave=sin(local.y*83.+local.x*31.)*sin(47.*local.z+local.x*81.);
      float fullness=dot(N,sun);
-     float fold=sin(local.x*18.+5.*local.y+sin(local.y*3.)+.6*sin(clock*1.96));
-     col*=.769+.131*fullness*fullness+.045*ao+.006*weave+.030*fold*exp(-.67*abs(local.y-3.6));
+     col*=.823+.123*fullness*fullness+.032*ao;
      #endif
    }else if(abs(st.x+2.)<.2){
-     vec3 reflection=surroundings(r);
-     col=mix(col*vec3(.37,.52,.61),reflection,.35+rim*.43+.21*max(r.y,0.));
-     col+=glint*.85+.065*smoothstep(2.08,3.12,local.y);
+     float lens=sin(4.86*local.x+2.16*local.z+.68*local.y);
+     r.y+=.012*lens+.042*(local.y-2.51);
+     vec3 reflection=surroundings(r)*vec3(.73,.9,1.);
+     col=mix(col*vec3(.23,.39,.51),reflection,.48+rim*.47);
+     col+=.21*glint+polish+.065*smoothstep(2.08,3.12,local.y);
    }else if(abs(st.x+3.)<.2){
-     col=surroundings(r)*.68+vec3(.27+glint*.74);
+     col=surroundings(r)*.87+vec3(.135+.24*glint+1.41*polish);
+     col+=.28*exp(-19.*abs(r.y-.19));
    }else{
      if(abs(st.x+5.)<.2)col*=.94+.06*sin(local.z*142.+9.*sin(local.x*2.)+351.*local.y);
-     col=col*tint+glint*.25;
+     col=col*tint+glint*.109*ao;
      if(abs(st.x+4.)<.2){
        col=mix(col,surroundings(r),.094+.44*rim+.15*max(0.,-r.y));
        // Broken up-light on the curved sides from the moving lake.
        float d=sin(4.*local.x-.78*clock)+.45*sin(11.*local.x+clock);
-       col+=vec3(.09,.15,.17)*exp(-23.*abs(r.y-.09));
+       col+=lakeLight(r,h)+.68*polish;
        col+=vec3(.034,.059,.076)*exp(-4.*abs(h-.45-.08*d))*(1.+.49*d);
      }
-     col*=mix(.81,1.,ao);
+     col*=mix(vec3(.709,.776,.84),vec3(1.),ao);
    }
    col*=.93+.07*ao;
    col+=vec3(.073,.074,.062)*paint*(1.-light);
@@ -192,7 +220,7 @@ const fragment=`
    #endif
    col*=.74+.26*smoothstep(0.,.49,h);
    #ifdef VESSEL
-   col=mix(col,vec3(.87,.93,.96),(.12+.55*bowWave)*(1.-smoothstep(0.,.063,h)));
+   col=mix(col,vec3(.39,.54,.58),(.17+.22*bowWave)*(1.-smoothstep(0.,.047,h)));
    #endif
    float mist=smoothstep(20.,1600.,length(cameraPosition-world));
    col=mix(col,vec3(.66,.75,.81),.28*mist);
@@ -212,9 +240,7 @@ function markings(){
   g.fillText('KENMORE AIR',512,68,1000);
   const map=new T.CanvasTexture(c);map.anisotropy=4;return map;
 }
-export function builder(seaLevel){
- const shared={seaLevel:{value:seaLevel},darkness:{value:0},reflected:{value:0},lettering:{value:markings()}};
- function batch(){
+export function marineBatch(){
    const p=[],c=[],n=[],uv=[];
    const color=new T.Color(),v=new T.Vector3(),w=new T.Vector3(),q=new T.Quaternion();
    function add(pt,tint,normal,u=-1,v=-1){
@@ -248,6 +274,29 @@ export function builder(seaLevel){
      solid(new T.CylinderGeometry(top,r,len,sides).applyQuaternion(q)
        .translate(...w.fromArray(a).lerp(v.fromArray(b),.5).toArray()),tint);
    }
+   // A continuous tube for lines and small bent fittings. Carry a radial
+   // axis around the bend rather than capping each short segment.
+   function tube(path,steps,r,tint,sides=5){
+     const pts=Array.from({length:steps+1},(_,i)=>new T.Vector3(...path(i/steps)));
+     const along=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
+     let prev;
+     for(let i=0;i<=steps;i++){
+       along.subVectors(pts[Math.min(i+1,steps)],pts[Math.max(i-1,0)]).normalize();
+       if(!i)a.set(0,Math.abs(along.y)<.94?1:0,Math.abs(along.y)<.94?0:1);
+       b.crossVectors(along,a).normalize();a.crossVectors(b,along);
+       const next=[];
+       for(let j=0;j<sides;j++){
+         const angle=j*Math.PI*2/sides;
+         const norm=v.copy(a).multiplyScalar(Math.cos(angle)).addScaledVector(b,Math.sin(angle));
+         next.push([w.copy(pts[i]).addScaledVector(norm,r).toArray(),tint,norm.toArray()]);
+       }
+       if(prev)for(let j=0;j<sides;j++){
+         const k=(j+1)%sides;
+         for(const vert of [prev[j],prev[k],next[k],prev[j],next[k],next[j]])add(...vert);
+       }
+       prev=next;
+     }
+   }
    // Swept cross sections, with independent colour bands for the chine,
    // boot stripe, topsides, deck, etc.
    function loft(rings,colors){
@@ -277,14 +326,23 @@ export function builder(seaLevel){
        for(const k of [a,a+1,b+1,a,b+1,b])add(...values[k]);
      }
    }
-   function finish(){
+   function geometry(){
      const g=new T.BufferGeometry();
      for(const [name,data,d] of [['position',p,3],['normal',n,3],['color',c,3],['uv',uv,2]])g.setAttribute(name,new T.Float32BufferAttribute(data,d));
+     return g;
+   }
+   return {tri,quad,ball,box,rod,tube,loft,skin,geometry,get count(){return p.length/3}};
+}
+export function builder(seaLevel){
+ const shared={seaLevel:{value:seaLevel},darkness:{value:0},reflected:{value:0},lettering:{value:markings()}};
+ function batch(){
+   const b=marineBatch();
+   b.finish=()=>{
      const material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,uniforms:{...shared,fade:{value:1}},
        vertexColors:true,side:T.DoubleSide,transparent:true,forceSinglePass:true});
-     return new T.Mesh(g,material);
-   }
-   return {tri,quad,ball,box,rod,loft,skin,finish,get count(){return p.length/3}};
+     return new T.Mesh(b.geometry(),material);
+   };
+   return b;
  }
  return {batch,shared};
 }

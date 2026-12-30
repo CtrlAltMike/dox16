@@ -72,7 +72,7 @@ export function lakePass(env,level,renderer,openingPass=false){
  const uniforms={pixels:{value:1},time:{value:0},sprayPower:{value:0},yellow:{value:0},on:{value:0}};
  const beacons=lanterns(uniforms),mist=spray(uniforms);
  const spar=marker(batch),markers=buoys.map(()=>spar.clone());
- const {boats,motor}=fleet(batch,renderer,env.horizon,uniforms.time);
+ const {boats,motor}=fleet(batch,renderer,env.horizon,uniforms.time,env.ripples);
  const wakes=boats.map(()=>new T.Vector4());
  root.add(...markers,...boats,plane.group,beacons,mist);
  Object.assign(env,{

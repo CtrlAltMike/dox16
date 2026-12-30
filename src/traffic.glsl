@@ -28,7 +28,7 @@ vec3 boatWake(vec2 p,vec4 boat,float footprint){
               *(1.-smoothstep(.5,2.2,footprint));
     float foam=exp(-abs(front)/(.39+.56*footprint))*exp(-max(0.,aft)*.053);
     foam+=smoothstep(2.,6.,aft)*exp(-side/(1.31+.032*aft)-.069*aft);
-    foam*=gain*(motor?.86:.56);
+    foam*=gain*(motor?.69:.39);
     if(aft<28.&&side<7.){
        // Start the bow wave at the waterline, inboard of the stem.
        float entry=aft+(motor?(jetStern>0.?jetStern-.72:5.1):5.32);
@@ -44,7 +44,14 @@ vec3 boatWake(vec2 p,vec4 boat,float footprint){
           prop=smoothstep(jetStern-.4,jetStern+.3,aft)*(1.-smoothstep(8.,28.,aft))
               *(.24*exp(-side*.9)+1.31*exp(-jet*jet));
        }
-       foam+=start*boat.w*(bow+.69*prop);
+       // Trails entrain bubbles in small, broken streaks. Keep the outer
+       // pressure wave going long after these patches have dispersed.
+       vec2 churn=texture2D(ripples,vec2(p.x*.128+timer*.051*boat.z,
+                                         p.y*.38+timer*.027)).rg-.5;
+       foam+=start*boat.w*(.51*bow+.82*prop);
+       foam*=clamp(.82+.92*churn.x+.74*churn.y,.14,1.5);
+       float shade=(1.-smoothstep(1.05,2.42,side))*(1.-smoothstep(3.6,6.1,abs(aft)));
+       foam-=shade*start*boat.w*.48;
     }
     return vec3(tilt*gain,foam);
 }

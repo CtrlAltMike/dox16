@@ -2,6 +2,8 @@ import * as T from 'three';
 import {tinuviel,tinuvielMaps} from './tinuviel.js';
 import {tinuvielIndex} from './lake-traffic.mjs';
 import {patrolBoat,patrolGraphics} from './harbor-patrol.js';
+import {bowWater} from './bow-water.js';
+import {winch,coiledLine,fender} from './deck-hardware.js';
 
 // Material IDs travel in the spare UV channel on unprinted surfaces.
 // Each hull, rig and crew shares a draw. The pilothouse glazing draws last.
@@ -91,6 +93,7 @@ function hull(b,id){
  b.rod([L-.88,y-.16,0],[L-.88,y+.058,0],.105,steel);
  b.box(L-1.63,y-.21,0,.73,.13,.72,rubber);
  b.box(L-1.63,y-.135,0,.66,.052,.67,glass);
+ b.waterline=station;
  return {L,sheer,beam,edge};
 }
 
@@ -119,7 +122,12 @@ function helm(b,x,y,z){
    limb([.244,.266,s*.27],[.48,.415,s*.433],.062,jacket,.046);
    b.ball(...p(.5,.415,s*.44),.049,.064,.048,skin);
    limb([.11,.17,s*.111],[.093,.56,s*.115],.087,orange,.071);
+   limb([.097,.552,s*.119],[-.066,.473,s*.115],.065,navy,.055);
+   limb([.098,.473,.158*s],[.11,.432,.165*s],.061,0xe7e2bb);
+   limb([.181,.284,s*.121],[.181,.289,s*.012],.018,rubber);
+   limb([.28,.236,s*.294],[.311,.266,s*.312],.068,navy);
  }
+ b.box(...p(.201,.287,0),.026,.064,.051,steel);
  limb([.065,.52,0],[.089,.68,0],.072,skin);
  b.ball(...p(.10,.729,0),.105,.142,.098,skin);
  b.ball(...p(.05,.752,0),.095,.115,.102,0x4b311e);
@@ -156,6 +164,11 @@ function trawler(b,windows){
    b.rod([-5.6,1.71,1.57*s],[-2.45,1.71,1.63*s],.022,teak);
    b.rod([-5.6,1.71,1.57*s],[-5.6,1.71,.44*s],.022,teak);
    b.rod([-5.6,1.71,.44*s],[-5.6,1.18,.44*s],.023,steel);
+   coiledLine(b,-5.062,1.718,1.607*s,.93,rope);
+   for(const x of [-5.082,-4.277,-3.42]){
+     b.rod([x,1.157,1.604*s],[x,1.718,1.604*s],.019,steel);
+     b.box(x,1.474,1.443*s,.017,.045,.396,navy);
+   }
  }
  for(let j=0;j<4;j++)b.box(-6.41,-.06+j*.145,0,.089,.02,.43,steel);
  ensign(b,-5.62,1.3,-1.34);
@@ -206,10 +219,7 @@ function trawler(b,windows){
    b.box(1.46,2.81,1.82*s,.057,.26,.17,steel);
    for(const u of [.368,.452]){
      const [x,y,z]=edge(u,s,.16,.37);
-     b.rod([x,y,z],[x-.145,.934,s*2.073],.013,rope);
-     b.rod([x-.145,.934,s*2.073],[x-.20,.45,s*2.073],.105,white);
-     b.ball(x-.145,.932,s*2.073,.101,.077,.101,navy);
-     b.ball(x-.20,.453,s*2.073,.103,.081,.103,navy);
+     fender(b,x-.16,.697,s*2.073,.83,[x,y,z]);
    }
  }
  // Crown, drip line and supported canvas shade over the stern.
@@ -314,9 +324,12 @@ function sailboat(b,id){
    for(const x of [-1.78,-.8,.2,1.14,1.81])b.box(x,1.59,s*.94,.074,.108,.053,teak);
    b.box(-3.41,1.028,s*.995,2.03,.286,.48,wall);
    b.box(-3.43,1.188,s*.995,1.98,.076,.45,canvas);
-   for(const x of [-3.27,-2.73]){
-     b.rod([x,1.18,s*1.14],[x,1.36,s*1.14],.094,steel,.064);
-     b.rod([x,1.36,s*1.14],[x,1.401,s*1.14],.099,navy);
+   for(const x of [-3.27,-2.73])winch(b,x,1.221,s*1.14,.805,classic?rope:navy);
+   coiledLine(b,-3.27,1.339,1.264*s,.67,rope);
+   b.rod([-4.44,1.184,1.233*s],[-2.42,1.184,1.233*s],.014,ivory);
+   for(const x of [-1.38,-.21,.74,1.65]){
+     b.box(x,1.633,.94*s,.123,.024,.067,steel);
+     b.rod([x,1.531,.94*s],[x,1.677,.94*s],.016,brass);
    }
    b.rod(edge(.017,s,.62),edge(.173,s,.62),.022,steel);
    b.rod([-3.25,1.34,s*1.14],[1.29,1.66,s*1.01],.012,rope);
@@ -397,7 +410,7 @@ function sailboat(b,id){
 
 // The boats keep their courses. Bake a light-space depth map once per
 // boat for the rigging and roof shadows, including in the mirrored pass.
-export function fleet(batch,renderer,skyMap,clock){
+export function fleet(batch,renderer,skyMap,clock,ripples){
  const sailcloth={value:cloth()};
  const panel=document.createElement('canvas');panel.width=512;panel.height=128;
  const g=panel.getContext('2d');
@@ -419,6 +432,8 @@ export function fleet(batch,renderer,skyMap,clock){
    const camera=new T.OrthographicCamera(-size,size,size,-size,.1,55);
    const center=new T.Vector3(0,hunter?9.3:id?7:unit?3.25:2,0);
    const depth=new T.DepthTexture(1024,1024);
+   depth.compareFunction=T.LessEqualCompare;
+   depth.minFilter=depth.magFilter=T.LinearFilter;
    const rt=new T.WebGLRenderTarget(1024,1024,{depthTexture:depth});
    const shadow=new T.Mesh(m.geometry,new T.MeshDepthMaterial({side:T.DoubleSide}));
    const sunView=new T.Matrix4();
@@ -447,7 +462,8 @@ export function fleet(batch,renderer,skyMap,clock){
    }else shadow.material.dispose();
    m.material.defines=hunter?{VESSEL:1,HUNTER:1}:{VESSEL:1};
    Object.assign(m.material.uniforms,hunter?tinuvielMaps():{sailcloth,nameplate:unit?graphics:nameplate},{skyMap,clock,boatDepth:{value:depth},
-     sunView:{value:sunView}});
+     sunView:{value:sunView},ripples});
+   m.add(bowWater(b.waterline,id===0,m.material.uniforms));
    if(windows){
      const panes=windows.finish();
      panes.material.uniforms=m.material.uniforms;

@@ -31,6 +31,8 @@ import {hillside,regrade} from './eastlake.js';
 import {unionHarbor} from './harbor.js';
 import {plantings,oldPlant} from './plantings.js';
 import {galley} from './galley.js';
+import {shingles} from './shingles.js';
+import {moorings,replaceBoat} from './moorings.js';
 import {sunMap} from './sun.js';
 import surface from './material.glsl';
 import finishes from './finishes.glsl';
@@ -304,7 +306,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  const crowns=canopy(env);
  let begin=0,first=0;
  for(const [group,name,mat,n,m] of compact.lists){
-   if(name==='North shore | Waterfront apartments'||name.startsWith('Eastlake | Hillside block')||oldPlant(name,mat)||mat===60&&(name==='Kitchen | Sink & taps'||name.startsWith('Vanity | Basin and fittings'))){
+   if(replaceBoat(name)||name==='North shore | Waterfront apartments'||name.startsWith('Eastlake | Hillside block')||oldPlant(name,mat)||mat===60&&(name==='Kitchen | Sink & taps'||name.startsWith('Vanity | Basin and fittings'))){
      begin+=n;first+=m;continue;
    }
    if(group===19)regrade(name,ps,begin,n);
@@ -351,6 +353,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
       material=copy;
    }
    const obj=new T.Mesh(g,material);obj.name=name;obj.userData.group=group;
+   if(name==='Roof | Shingles')Object.assign(obj,shingles(g,env));
    if(kind===1)obj.frustumCulled=false;
 
    scene.add(obj);meshes.push(obj);begin+=n;first+=m;
@@ -360,6 +363,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  const homes=hillside(env);
  scene.add(homes);meshes.push(homes);
  for(const part of unionHarbor(env)){scene.add(part);meshes.push(part);}
+ for(const boat of moorings(env,lakeY)){scene.add(boat);meshes.push(boat);}
  if(trees){scene.add(trees);meshes.push(trees);}
  for(const plant of plantings(env)){scene.add(plant);meshes.push(plant);}
  for(const fitting of galley(mats)){scene.add(fitting);meshes.push(fitting);}

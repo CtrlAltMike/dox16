@@ -10,10 +10,11 @@ export function sunMap(renderer,scene,meshes,sun,harbor=false){
   depth.compareFunction=T.LessEqualCompare;
   depth.minFilter=depth.magFilter=T.LinearFilter;
   target.depthTexture=depth;
-  const half=harbor?36:10;
-  const camera=new T.OrthographicCamera(-half,half,half,-half,.1,harbor?124:50);
-  const center=harbor?new T.Vector3(-86.8,8,-54):new T.Vector3(-4.35,1.6,-4.2);
-  camera.position.copy(center).addScaledVector(sun,harbor?62:24);
+  // Fit the outer moorings as well as the apartments into one atlas.
+  const half=harbor?39.5:10;
+  const camera=new T.OrthographicCamera(-half,half,half,-half,.1,harbor?150:50);
+  const center=harbor?new T.Vector3(-86.8,4,-34):new T.Vector3(-4.35,1.6,-4.2);
+  camera.position.copy(center).addScaledVector(sun,harbor?75:24);
   camera.lookAt(center);camera.updateMatrixWorld();
   const shader=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide});
   const hidden=meshes.filter(m=>m.visible&&(m.material.transparent||m.userData.group===19||
