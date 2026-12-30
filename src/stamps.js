@@ -4,7 +4,7 @@ import {illustration} from './stamp-art.js';
 export const volumes=[
  {title:"U.S. · 1846–1898",cloth:"#a71122",dark:true,pages:[
   [[2,7,8,9],[10,12,15,24,25],[29,30,31,32],[33,34,35,37],[42,43,44,45,48]],
-  [[50,51,52,53,54],[59,60,65,67],[68,69,73],[75,76,77],[78,79,80]],
+  [[50,51,52,53,54],[59,60,65,67],[68,69,73,529],[75,76,77],[78,79,80]],
   [[81,82,83],[84,85,86],[87,88,89],[90,92,94],[95,97,98,99,100]],
   [[101,105,106],[108,119,110],[120,112,122],[114,123,116]]
  ]},
@@ -71,6 +71,7 @@ export const catalog={
  68:["Benjamin Franklin","1¢",1890,"United States",0.8475],
  69:["George Washington","2¢",1890,"United States",0.885],
  73:["Daniel Webster","10¢",1890,"United States",0.8897],
+ 529:["Sisters","$5",null,"Lake Union Post",1463/1075],
  75:["Columbus in sight of land","1¢",1893,"United States",1.4493],
  76:["Landing of Columbus","2¢",1893,"United States",1.4327],
  77:["Flagship of Columbus","3¢",1893,"United States",1.4205],
@@ -338,4 +339,6 @@ export const catalog={
  318:["Colonial Building","20¢",1928,"Newfoundland",1.25],
  317:["Balbo flight · Air mail","$4.50",1933,"Newfoundland",1.5202],
 };
-export const scan=id=>id>=500?illustration(id,catalog[id]):window.stampScans?.[id]||'assets/stamps/'+id+'.webp';
+// The family portrait uses a full-resolution file like the historical scans.
+export const isCanvasStamp=id=>id>=500&&id<=528;
+export const scan=id=>isCanvasStamp(id)?illustration(id,catalog[id]):window.stampScans?.[id]||'assets/stamps/'+id+'.webp';

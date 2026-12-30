@@ -1,4 +1,4 @@
-import {volumes,catalog,scan} from './stamps.js';
+import {volumes,catalog,scan,isCanvasStamp} from './stamps.js';
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const elem=(tag,cls,text)=>{
@@ -163,7 +163,7 @@ export function albums({reduce,stop}){
        const img=elem('img','stampImage');
        img.draggable=false;img.alt=name;
        // Retry a dropped scan once, only if the reader is still on this page.
-       if(id<500&&!window.stampScans){
+       if(!isCanvasStamp(id)&&!window.stampScans){
          img.addEventListener('error',()=>setTimeout(()=>{
            if(img.isConnected)img.src=scan(id);
          },300),{once:true});

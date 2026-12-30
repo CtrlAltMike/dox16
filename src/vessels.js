@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {tinuviel,tinuvielMaps} from './tinuviel.js';
+import {lightField} from './yacht-probes.js';
 import {tinuvielIndex} from './lake-traffic.mjs';
 import {patrolBoat,patrolGraphics} from './harbor-patrol.js';
 import {bowWater} from './bow-water.js';
@@ -414,7 +415,7 @@ function sailboat(b,id){
 
 // The boats keep their courses. Bake a light-space depth map once per
 // boat for the rigging and roof shadows, including in the mirrored pass.
-export function fleet(batch,renderer,skyMap,clock,ripples){
+export function fleet(batch,renderer,skyMap,clock,ripples,finishes,queue){
  const sailcloth={value:cloth()};
  const panel=document.createElement('canvas');panel.width=512;panel.height=128;
  const g=panel.getContext('2d');
@@ -432,17 +433,21 @@ export function fleet(batch,renderer,skyMap,clock,ripples){
    else if(windows)trawler(b,windows);
    else sailboat(b,id);
    const m=b.finish();
-   const size=hunter?11.3:id?10:unit?7.69:7,sign=id===1||unit===9?-1:1;
-   const camera=new T.OrthographicCamera(-size,size,size,-size,.1,55);
-   const center=new T.Vector3(0,hunter?9.3:id?7:unit?3.25:2,0);
-   const depth=new T.DepthTexture(1024,1024);
+   const size=hunter?6.69:id?10:unit?7.69:7,sign=id===1||unit===9?-1:1;
+   // Keep the close-up deck resolution across the beam. A taller
+   // frustum holds the masthead even when the sun is astern.
+   const height=hunter?11.2:size,rows=hunter?1536:1024;
+   const camera=new T.OrthographicCamera(-size,size,height,-height,.1,55);
+   const center=new T.Vector3(0,hunter?8.2:id?7:unit?3.25:2,0);
+   const depth=new T.DepthTexture(1024,rows);
    depth.compareFunction=T.LessEqualCompare;
    depth.minFilter=depth.magFilter=T.LinearFilter;
-   const rt=new T.WebGLRenderTarget(1024,1024,{depthTexture:depth});
+   const rt=new T.WebGLRenderTarget(1024,rows,{depthTexture:depth});
    const shadow=new T.Mesh(m.geometry,new T.MeshDepthMaterial({side:T.DoubleSide}));
    const sunView=new T.Matrix4();
-   function bake(direction){
-     camera.position.copy(center).addScaledVector(new T.Vector3(.26*direction,.63,.84*direction),26);
+   const incidence=new T.Vector3(),lastSun=new T.Vector3(),inverse=new T.Quaternion();
+   function bake(){
+     camera.position.copy(center).addScaledVector(incidence,26);
      camera.lookAt(center);camera.updateMatrixWorld();
      const previous=renderer.getRenderTarget();
      renderer.setRenderTarget(rt);renderer.render(shadow,camera);
@@ -452,9 +457,12 @@ export function fleet(batch,renderer,skyMap,clock,ripples){
    // Delay the first pass until the scene is ready. A restored context
    // needs fresh depth pixels even if the sail is still on the same tack.
    let tack=sign,dirty=true;
-   m.prepareShadow=()=>{
-     if(!dirty)return;
-     bake(tack);
+   m.prepareShadow=orientation=>{
+     incidence.set(.26*tack,.63,.84*tack);
+     if(orientation)incidence.set(.26,.63,.84).applyQuaternion(inverse.copy(orientation).invert());
+     if(!dirty&&lastSun.distanceToSquared(incidence)<.00018)return;
+     lastSun.copy(incidence);
+     bake();
      dirty=false;
    };
    m.invalidateShadow=()=>{rt.dispose();dirty=true};
@@ -497,6 +505,7 @@ export function fleet(batch,renderer,skyMap,clock,ripples){
      };
    }
    m.material.defines=hunter?{VESSEL:1,HUNTER:1}:{VESSEL:1};
+   if(hunter)Object.assign(m.material.uniforms,finishes,lightField('deck',queue));
    Object.assign(m.material.uniforms,hunter?tinuvielMaps():{sailcloth,nameplate:unit?graphics:nameplate},{skyMap,clock,boatDepth:{value:depth},
      sunView:{value:sunView},ripples});
    m.foam=bowWater(b.waterline,id===0,m.material.uniforms);

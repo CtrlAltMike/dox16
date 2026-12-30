@@ -3,6 +3,8 @@ import {belize} from './belize.js';
 import {hawaii} from './hawaii.js';
 import {schoolProject} from './school-project.js';
 import {grinch} from './grinch.js';
+import {ballcap} from './ballcap.js';
+import {boatKey} from './boat-key.js';
 import * as T from 'three';
 const $=id=>document.getElementById(id);
 const clamp=T.MathUtils.clamp, mix=T.MathUtils.lerp;
@@ -88,7 +90,7 @@ function outline(doll){
  return new T.Float32BufferAttribute(points,3);
 }
 
-export async function welcome({scene,camera,renderer,night,reduce,data,canvas,repaint,freeze,stopMoving,meshes}){
+export async function welcome({scene,camera,renderer,night,reduce,data,canvas,repaint,freeze,stopMoving,meshes,fridge}){
  const loader=new T.TextureLoader();
  const texture=path=>loadAsset(path,url=>loader.loadAsync(url));
  const [g,grain,form,artPaint,birdShape,birdWood,dishShape,dishWood]=await Promise.all([sculpture(data),texture(data.map),
@@ -119,13 +121,20 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
  const art=schoolProject(form,artPaint,vertex,picked,night);
  const bird=belize(birdShape,birdWood,vertex,picked,night);
  const dish=hawaii(dishShape,dishWood,vertex,picked,night);
+ const cap=ballcap(picked,night),key=boatKey(picked,night);
+ let sofaNearby=false,dollNearby=false,returned=false,pocketed=false;
+ const keyOut=()=>returned&&!pocketed;
+ const room=meshes.filter(m=>m.isMesh&&m.userData.group<=10&&!m.material.transparent);
  const inscription=$('inscription');
  let birdNearby=false,dishNearby=false,reading=false,detail=0,preset=null;
- for(const item of [carving,doll,art,bird,dish]){
+ let fridgeNearby=false,magnified=false;
+ const printZoom=$('printZoom'),pan=new T.Vector2();
+ for(const item of [carving,doll,art,bird,dish,cap,key]){
    item.anchor=item.figure.position.clone();
    item.homeRotation=item.figure.quaternion.clone();
    scene.add(item.figure,item.contact);
  }
+ key.figure.visible=key.contact.visible=false;
  const office=meshes.filter(m=>m.name.startsWith('Office bedroom |')&&!m.material.transparent);
  const furniture=meshes.filter(m=>m.name.startsWith('Family |')&&!m.material.transparent);
  const stage=new T.Scene(),lens=new T.PerspectiveCamera(32,1,.005,20);
@@ -146,14 +155,21 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     bird.figure.visible=bird.contact.visible=layer!=='upper'&&!(held&&current===bird);
     dish.figure.visible=dish.contact.visible=layer!=='upper'&&!(held&&current===dish);
     doll.figure.visible=doll.contact.visible=layer!=='upper'&&!(held&&current===doll);
+    cap.figure.visible=cap.contact.visible=layer!=='upper'&&!(held&&current===cap);
+    key.figure.visible=key.contact.visible=layer!=='upper'&&keyOut()&&!(held&&current===key);
     pickup.hidden=true;
  }
  function locate(enabled,name,dock=false){
-    visible=birdNearby=dishNearby=false;pickup.hidden=true;
+    visible=birdNearby=dishNearby=sofaNearby=dollNearby=fridgeNearby=false;pickup.hidden=true;
     if(!enabled||!allowed||held)return;
     const eye=camera.position;
+    fridgeNearby=!dock&&fridge.nearby(eye);
+    sofaNearby=!dock&&eye.y<2.7&&eye.z<-.63&&eye.z> -4.1&&eye.distanceTo(cap.anchor)<4.6;
+    dollNearby=!dock&&eye.y<2.7&&eye.x>doll.anchor.x&&eye.z> -3.98&&eye.distanceTo(doll.anchor)<4.6;
     birdNearby=!dock&&eye.y<2.7&&eye.z> -4.08&&eye.z<0&&eye.x<0&&eye.distanceTo(bird.anchor)<5.4;
     dishNearby=!dock&&eye.y<2.7&&eye.z< -1.48&&eye.z> -4.02&&eye.x> -8.3&&eye.distanceTo(dish.anchor)<4.55;
+    // Leave the cap and key for visitors to discover by touching them.
+    // Only the other keepsakes get a floating pickup button.
     if(eye.y>2.7){
        if(eye.x< -2.67||eye.x>0||eye.z< -8.72||eye.z> -4.45||eye.distanceTo(art.anchor)>4.4)return;
        current=art;
@@ -163,7 +179,7 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
        current=dish;
     }else if(birdNearby&&(name==='Piano'||name===bird.title||eye.distanceTo(bird.anchor)<1.28)){
        current=bird;
-    }else if(!dock&&eye.x>doll.anchor.x&&eye.z> -3.98&&eye.distanceTo(doll.anchor)<4.6){
+    }else if(dollNearby){
        current=doll;
     }else return;
     const {anchor}=current;
@@ -210,8 +226,30 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     pickup.style.top=py+'px';
  }
  function hit(e,select=false){
-    if(held||(!visible&&!birdNearby&&!dishNearby))return false;
+    if(held||(!visible&&!birdNearby&&!dishNearby&&!sofaNearby&&!dollNearby&&!fridgeNearby))return false;
     ray.setFromCamera({x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight},camera);
+    if(fridgeNearby){
+       const print=fridge.hit(ray,room);
+       if(print){
+          if(select){current=print;visible=true;}
+          return true;
+       }
+    }
+    if(sofaNearby){
+       for(const item of [cap,key]){
+          if(item===key&&!keyOut())continue;
+          const gap=ray.ray.distanceToPoint(item.anchor);
+          if(gap>(item===cap?.19:.115))continue;
+          const hit=ray.intersectObject(item.figure,true)[0];
+          const pad=e.pointerType==='touch'?.066:.032;
+          if(!hit&&(item!==key||gap>pad))continue;
+          const distance=hit?.distance??camera.position.distanceTo(item.anchor)-pad;
+          const blocker=ray.intersectObjects(room,false)[0];
+          if(blocker&&blocker.distance<distance)continue;
+          if(select){current=item;visible=true}
+          return true;
+       }
+    }
     // Test the tabletop carvings independently of the nearest pickup prompt. Only a
     // deliberate selection can change the object a button will pick up.
     for(const item of [dish,bird]){
@@ -229,7 +267,22 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
           }
        }
     }
-    if(!visible||current===bird||current===dish)return false;
+    // The doll is also reachable from the window sofa view.
+    if(dollNearby&&ray.ray.distanceToPoint(doll.anchor)<=.33){
+       let depth=ray.intersectObject(doll.figure,true)[0]?.distance;
+       if(!depth&&e.pointerType==='touch'){
+          projected.copy(doll.anchor);projected.y+=.099;
+          if(ray.ray.distanceToPoint(projected)<.144)depth=camera.position.distanceTo(projected);
+       }
+       if(depth){
+          const blocker=ray.intersectObjects(furniture,false)[0];
+          if(!blocker||blocker.distance>=depth){
+             if(select){current=doll;visible=true}
+             return true;
+          }
+       }
+    }
+    if(!visible||(current!==art&&current!==carving))return false;
     const {figure,anchor}=current;
     const gap=ray.ray.distanceToPoint(anchor);
     if(current===art){
@@ -239,19 +292,6 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
        if(!hit&&!touch)return false;
        const blocker=ray.intersectObjects(office,false)[0];
        return !blocker||blocker.distance>=(hit?.distance??camera.position.distanceTo(anchor));
-    }
-    if(current===doll){
-       if(gap>.33)return false;
-       const hit=ray.intersectObject(figure,true)[0];
-       let depth=hit?.distance;
-       if(!hit&&e.pointerType==='touch'){
-          // A little latitude between the arms and legs in the wider views.
-          projected.copy(anchor);projected.y+=.099;
-          if(ray.ray.distanceToPoint(projected)<.144)depth=camera.position.distanceTo(projected);
-       }
-       if(!depth)return false;
-       const blocker=ray.intersectObjects(furniture,false)[0];
-       return !blocker||blocker.distance>=depth;
     }
     // Give the small carving a finger-sized target in the wider dock view.
     if(e.pointerType==='touch'&&gap<.145)return true;
@@ -279,17 +319,22 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     $('objectHint').textContent='Drag to turn  ·  '+size;
     turn.setAttribute('aria-label','Rotate the '+label);
     stopMoving();
-    panel.classList.toggle('wide',current===bird||current===dish);
-    $('overhead').hidden=$('underside').hidden=current!==dish;
+    panel.classList.toggle('wide',current===bird||current===dish||current===cap);
+    $('overhead').hidden=$('underside').hidden=current!==dish&&current!==cap;
+    $('return').textContent=current===key?'Take key':'Put back';
+    spinButton.hidden=!!current.printAspect;
+    printZoom.hidden=!current.printAspect;
+    printZoom.textContent='Zoom in';
+    magnified=false;
     inscription.hidden=current!==bird;
     detail=0;readBase(false);
     held=true;closing=false;age=0;turnAngle=current.initialTurn??0;tilt=current.frontTilt??0;
     capture=dirty=true;progress=reduce.matches?1:0;
-    startSpin(!reduce.matches);
+    startSpin(!current.printAspect&&!reduce.matches);
     contact.visible=false;pickup.hidden=true;canvas.style.cursor='';
     stage.add(figure);
     panel.style.setProperty('--held',0);
-    panel.showModal();spinButton.focus({preventScroll:true});
+    panel.showModal();(current.printAspect?printZoom:spinButton).focus({preventScroll:true});
     document.body.classList.add('holding');
     repaint();
  }
@@ -300,6 +345,11 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     held=false;closing=false;drag=null;
     picked.value=0;figure.position.copy(anchor);figure.quaternion.copy(homeRotation);
     scene.add(figure);figure.visible=contact.visible=allowed;
+    if(current===cap){
+       returned=true;
+       key.figure.visible=key.contact.visible=allowed&&keyOut();
+    }
+    if(current===key&&pocketed)figure.visible=contact.visible=false;
     document.body.classList.remove('holding');panel.close();
     back.setSize(4,4);repaint();
  }
@@ -328,9 +378,17 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     const bottomLimit=$('objectActions').getBoundingClientRect().top;
     const pad=clamp(H*.026,12,38);
     const room=Math.max(.14,(bottomLimit-topLimit-2*pad)/H);
-    const width=current===dish ? 1.14 : current===doll ? .56 : current===carving ? .90 : .46;
-    const fit=base?Math.min(.70/(top-bottom),.86*W/(H*(right-left))):
+    const width=current.printAspect??(current===cap||current===key?1.44:current===dish ? 1.14 : current===doll ? .56 : current===carving ? .90 : .46);
+    let fit=base?Math.min(.70/(top-bottom),.86*W/(H*(right-left))):
        Math.min(.798,room/Math.max(1,top-bottom),.91*W/(H*Math.max(width,right-left)));
+    if(magnified){
+       // Keep all four corners reachable, even on a narrow phone.
+       fit*=2.2;
+       const dx=Math.max(0,(fit*(right-left)*H-.91*W)/2);
+       const dy=Math.max(0,(fit*(top-bottom)-room)*H/2);
+       pan.x=clamp(pan.x,-dx,dx);pan.y=clamp(pan.y,-dy,dy);
+       return {fit,x:2*pan.x/W,y:1-(topLimit+bottomLimit+2*pan.y)/H};
+    }
     // Compensate for the depth of the forward face in the magnified view.
     if(base)return {fit,x:0,y:(1-(topLimit+bottomLimit)/H-(top+bottom)*fit)*.936};
     return {fit,x:-(left+right)*fit*H/W,y:1-(topLimit+bottomLimit)/H-(top+bottom)*fit};
@@ -393,6 +451,11 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     const x=mix(from.x,view.x,k),y=mix(from.y,view.y,k)+.21*k*(1-k);
     figure.position.set(x*depth*halfF*lens.aspect-k*eyeX,y*depth*halfF-k*eyeY,-depth);
     figure.quaternion.copy(origin).slerp(heldRotation,k);
+    if(current===key&&closing&&pocketed){
+       // Pocket the key below the frame instead of returning it to the sofa.
+       figure.position.set(.08*(1-k),-.43*(1-k),-distance);
+       figure.quaternion.copy(heldRotation);
+    }
     renderer.render(stage,lens);
  }
  inscription.onclick=()=>{
@@ -402,29 +465,46 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     readBase(!reading);repaint();
  };
  pickup.onclick=open;
- $('return').onclick=putBack;
+ $('return').onclick=()=>{
+    if(held&&!closing&&current===key)pocketed=true;
+    putBack();
+ };
  function face(angle){
     drag=null;startSpin(false);
+    if(magnified)zoomPrint(false);
     if(current===dish&&!reduce.matches){
        const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
        preset={from:angle+wrap(tilt-angle),to:angle,yaw:wrap(turnAngle),t:0};
     }else{turnAngle=0;tilt=angle;}
     repaint();
  }
+ function zoomPrint(value){
+    if(!current.printAspect||closing)return;
+    magnified=value;pan.set(0,0);
+    panel.classList.toggle('reading',value);
+    turnAngle=tilt=0;
+    printZoom.textContent=value?'Zoom out':'Zoom in';
+    $('objectHint').textContent=(value?'Drag to pan':'Drag to turn')+'  ·  '+current.size;
+    turn.setAttribute('aria-label',value?'Pan the photograph':'Rotate the photograph');
+    dirty=true;repaint();
+ }
+ printZoom.onclick=()=>zoomPrint(!magnified);
  $('forward').onclick=()=>face(current.frontTilt??0);
  $('overhead').onclick=()=>face(Math.PI/2);
  $('underside').onclick=()=>face(-Math.PI/2);
- function tip(angle){return current===dish?angle:clamp(angle,-.94,1.2)}
+ function tip(angle){return current.printAspect||current===dish||current===cap||current===key?angle:clamp(angle,-.94,1.2)}
  spinButton.onclick=()=>{age=3.2;startSpin(!spin)};
  panel.oncancel=e=>{e.preventDefault();putBack()};
  panel.onkeydown=e=>{
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();putBack();}
     if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
        e.preventDefault();startSpin(false);
-       turnAngle+=(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0)*Math.PI/12;
-       tilt=tip(tilt+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0)*.13);
+       const dx=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+       const dy=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;
+       if(magnified){pan.x+=dx*48;pan.y+=dy*48;}
+       else{turnAngle+=dx*Math.PI/12;tilt=tip(tilt+dy*.13);}
     }
-    if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();age=3.2;startSpin(!spin);}
+    if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();toggleDetail();}
  };
  turn.onpointerdown=e=>{
     if(closing||drag||e.button!==0)return;
@@ -437,16 +517,25 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     drag.amount+=Math.hypot(dx,dy);
     if(drag.amount>3){
        startSpin(false);
-       const scale=4.85/Math.min(innerHeight,innerWidth);
-       turnAngle+=dx*scale;tilt=tip(tilt+dy*scale);
+       if(magnified){pan.x+=dx;pan.y+=dy;}
+       else{
+          const scale=4.85/Math.min(innerHeight,innerWidth);
+          turnAngle+=dx*scale;tilt=tip(tilt+dy*scale);
+       }
     }
     drag.x=e.clientX;drag.y=e.clientY;
  };
+ function toggleDetail(){
+    if(current.printAspect)return zoomPrint(!magnified);
+    age=3.2;startSpin(!spin);
+ }
  turn.onpointerup=e=>{
     if(!drag||e.pointerId!==drag.id)return;
-    if(drag.amount<4){age=3.2;startSpin(!spin);}
+    if(drag.amount<4)toggleDetail();
     drag=null;
  };
  turn.onpointercancel=turn.onlostpointercapture=()=>{drag=null};
- return {locate,hit,placement,open,restore,paint,release:()=>back.dispose(),resize(){if(held)capture=true},get held(){return held}};
+ return {locate,hit,placement,open,restore,paint,
+   keyring:{ignition:key.ignition,get carried(){return pocketed}},
+   release:()=>back.dispose(),resize(){if(held)capture=true},get held(){return held}};
 }

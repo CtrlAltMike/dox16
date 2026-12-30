@@ -546,7 +546,8 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
  font-weight:500;justify-content:center;border-radius:10px}
 #board{left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;pointer-events:none}
 #board:focus-visible{opacity:1}
-#castOff:hover{background:#205869}
+#castOff:enabled:hover{background:#205869}
+#castOff:disabled{background:#e0dfd9;color:#536065;cursor:default}
 #navigation:has(#board:not([hidden])) #hint{display:none}
 .aboard #navigation>header,.aboard #navigation>footer,.aboard #guide,.aboard #pad,.aboard #pickup,
 .aboard #greeting,.aboard #board,.photos #board,.playing #board,.holding #board{display:none}
@@ -591,7 +592,7 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
     <button id="aftView" aria-label="Previous spot on board">‹</button>
     <label><select id="aboardView" aria-label="Explore Tinuviel"></select></label>
     <button id="nextView" aria-label="Next spot on board">›</button>
-    <button id="castOff">Set sail</button>
+    <button id="castOff" disabled>Key needed</button>
   </div>
 </section>
 <div id="greeting" role="status"></div>
@@ -794,12 +795,13 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
     <button id="overhead" hidden>Top</button>
     <button id="underside" hidden>Base</button>
     <button id="inscription" hidden aria-pressed="false">Inscription</button>
+    <button id="printZoom" hidden>Zoom in</button>
     <button id="spin">Pause spin</button>
     <button id="return">Put back</button>
   </div>
 </dialog>
 
 <script src="scene.js"></script>
-<script src="tour.js?v=60a504ade302"></script>
+<script src="tour.js?v=c175bbab027f"></script>
 </body>
 </html>

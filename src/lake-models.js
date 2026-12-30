@@ -1,4 +1,5 @@
 import * as T from 'three';
+import yachtFinish from './yacht-finish.glsl';
 
 // Boat and aircraft coordinates are metres, bow/nose along +X, Y up.
 // Batch each rigid body into one draw, including its fine fittings.
@@ -6,6 +7,9 @@ const white=0xf9faf5,cream=0xfff5d9,teal=0x186374,blue=0x183758,ink=0x152631,
   steel=0xaabac1,gold=0xffbb16,red=0xd54932,glazing=0x365467;
 const up=new T.Vector3(0,1,0);
 const vertex=`
+ #ifdef HUNTER
+ varying vec3 boatNormal;
+ #endif
  #ifdef VESSEL
  varying vec3 local;
  varying vec3 lightRay;
@@ -31,7 +35,7 @@ const vertex=`
       norm.xz=sweep*normal.xz;
       world=(modelMatrix*vec4(local,1.)).xyz;
       st=vec2(-1.);
-   }else if(uv.x< -5.5){
+   }else if(uv.x< -5.5&&uv.x> -10.){
       world.z+=.086*uv.y*sin(uv.y*7.-clock*6.+local.y*1.6);
       world.y+=.034*uv.y*cos(uv.y*10.-clock*5.);
    }
@@ -48,9 +52,16 @@ const vertex=`
    // Offset the receiver toward the light by roughly one shadow texel
    // along the surface normal, including on the reverse side of a sail.
    vec3 off=mat3(sunView)*norm;
+   #ifdef HUNTER
+   lightRay=.5+.5*((sunView*vec4(local,1.)).xyz-.013*sign(off.z)*off);
+   #else
    lightRay=.5+.5*((sunView*vec4(local,1.)).xyz-.024*sign(off.z)*off);
    #endif
+   #endif
    n=mat3(modelMatrix)*norm;
+   #ifdef HUNTER
+   boatNormal=dot(n,cameraPosition-world)<0.?-norm:norm;
+   #endif
    paint=color;
    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
  }`;
@@ -71,10 +82,12 @@ const fragment=`
  varying vec3 local;
  float shade(){
    vec3 q=lightRay-vec3(0.,0.,.00020);
+   if(any(greaterThan(abs(q.xy-.5),vec2(.499))))return 1.;
    float visible=0.;
-   vec2 tap=vec2(.63,.29)/1024.;
+   vec2 tap=vec2(.63,.29);
+   vec2 pixel=1./vec2(textureSize(boatDepth,0));
    for(int i=0;i<4;i++){
-      visible+=texture(boatDepth,q+vec3(tap,0.));
+      visible+=texture(boatDepth,q+vec3(tap*pixel,0.));
       tap=vec2(-tap.y,tap.x);
    }
    return .25*visible;
@@ -101,6 +114,9 @@ const fragment=`
  varying vec3 n;
  varying vec3 world;
  varying vec2 st;
+ #ifdef HUNTER
+ ${yachtFinish}
+ #endif
  void main(){
    float h=(world.y-seaLevel)*(1.-2.*reflected);
    #ifdef VESSEL
@@ -130,13 +146,14 @@ const fragment=`
    float rim=pow(1.-clamp(dot(v,N),0.,1.),3.);
    float polish=pow(max(0.,dot(N,normalize(sun+v))),195.)*ao;
    #ifdef HUNTER
-   if(st.x< -7.5){
+   if(abs(st.x+14.)<.25)glint=0.; // Matte leather on the wheel.
+   if(st.x< -7.5&&st.x> -10.){
      vec2 uv=vec2(st.y,-8.-st.x);
      vec4 skull=texture2D(nameplate,vec2(.558+.357*uv.x,.344-.32*uv.y));
      col=(col*(1.-skull.a)+skull.rgb)*(.85+.14*sin(7.*uv.x-clock*6.));
    }else
    #endif
-   if(st.x< -5.5){
+   if(st.x< -5.5&&st.x> -10.){
      vec2 uv=vec2(st.y,-6.-st.x);
      float stripe=sin(uv.y*13.*3.14159);
      float width=13.*fwidth(uv.y);
@@ -213,7 +230,9 @@ const fragment=`
      col=surroundings(r)*.87+vec3(.135+.24*glint+1.41*polish);
      col+=.28*exp(-19.*abs(r.y-.19));
    }else{
+     #ifndef HUNTER
      if(abs(st.x+5.)<.2)col*=.94+.06*sin(local.z*142.+9.*sin(local.x*2.)+351.*local.y);
+     #endif
      col=col*tint+glint*.109*ao;
      if(abs(st.x+4.)<.2){
        col=mix(col,surroundings(r),.094+.44*rim+.15*max(0.,-r.y));
@@ -227,7 +246,9 @@ const fragment=`
    col*=.93+.07*ao;
    col+=vec3(.073,.074,.062)*paint*(1.-light);
    #ifdef HUNTER
-   col*=.82+.18*ao;
+   col=finishYacht(col,N,r,rim,ao,polish);
+   col*=.928+.072*ao;
+   col=min(col,vec3(.87))+.13*(1.-exp(-max(col-.87,vec3(0.))*7.69));
    #endif
    #else
    col=col*tint+glint*.23;
@@ -238,7 +259,11 @@ const fragment=`
    #endif
    float mist=smoothstep(20.,1600.,length(cameraPosition-world));
    col=mix(col,vec3(.66,.75,.81),.28*mist);
+   #ifdef HUNTER
+   if(darkness>.5)col=yachtAtNight(col);
+   #else
    col*=1.-darkness*.89;
+   #endif
    #ifdef PANES
    gl_FragColor=vec4(col,fade*(.48+.46*rim));
    #else
@@ -273,7 +298,11 @@ export function marineBatch(){
    }
    function solid(g,tint){
      const {position,normal}=g.attributes;
-     for(const i of g.index.array)add(v.fromBufferAttribute(position,i).toArray(),tint,w.fromBufferAttribute(normal,i).toArray());
+     const indices=g.index?.array;
+     for(let j=0;j<(indices?.length??position.count);j++){
+       const i=indices?indices[j]:j;
+       add(v.fromBufferAttribute(position,i).toArray(),tint,w.fromBufferAttribute(normal,i).toArray());
+     }
      g.dispose();
    }
    function ball(x,y,z,a,b,d,tint){
@@ -345,10 +374,12 @@ export function marineBatch(){
      for(const [name,data,d] of [['position',p,3],['normal',n,3],['color',c,3],['uv',uv,2]])g.setAttribute(name,new T.Float32BufferAttribute(data,d));
      return g;
    }
-   return {tri,quad,ball,box,rod,tube,loft,skin,geometry,get count(){return p.length/3}};
+   return {tri,quad,ball,box,solid,rod,tube,loft,skin,geometry,get count(){return p.length/3}};
 }
-export function builder(seaLevel){
- const shared={seaLevel:{value:seaLevel},darkness:{value:0},reflected:{value:0},lettering:{value:markings()}};
+// The first view through the house windows is cached before the lake pass.
+// Both passes must read the same lighting state on that frame.
+export function builder(seaLevel,darkness){
+ const shared={seaLevel:{value:seaLevel},darkness,reflected:{value:0},lettering:{value:markings()}};
  function batch(){
    const b=marineBatch();
    b.finish=()=>{

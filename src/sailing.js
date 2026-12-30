@@ -2,7 +2,7 @@ import * as T from 'three';
 import {passage,slip} from './passage.mjs';
 import {fender} from './deck-hardware.js';
 import {plotter} from './plotter.js';
-import {saloon} from './saloon.js';
+import {saloon} from './cabin.js';
 
 const $=id=>document.getElementById(id);
 const {clamp,smoothstep,degToRad,radToDeg}=T.MathUtils;
@@ -14,9 +14,9 @@ const stations=[
   ['Port deck',-2.04,2.89,-1.72,6,-16,78],
   ['Bow',4.92,3.02,0,180,-10,81],
   ['Starboard',1.29,2.98,1.52,151,-18,79],
-  ['Stern',-5.12,2.46,-.58,162,-24,78],
-  ['Saloon',-1.52,1.45,.04,-3,-13,82],
-  ['Galley',.61,1.27,.19,204,-13,81],
+  ['Stern',-4.766,2.54,-.34,159,-38,81],
+  ['Saloon',-1.52,1.42,.228,-11,-12,76],
+  ['Galley',.61,1.34,.346,205,-14,80],
   ['Alongside',0,0,0,112,-13,54]
 ];
 const outside=stations.length-1;
@@ -39,7 +39,7 @@ function dockGear(batch){
  return b.finish();
 }
 
-export function sailing({camera,scene,meshes,traffic,env,floats,level,reduce,holdView,queue,labels}){
+export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,reduce,holdView,queue,labels,keyring,engine}){
  const mount=new T.Group();
  mount.matrixAutoUpdate=false;
  mount.renderOrder=-1;
@@ -52,6 +52,13 @@ export function sailing({camera,scene,meshes,traffic,env,floats,level,reduce,hol
  const rail=$('passage'),board=$('board'),select=$('aboardView');
  for(const [name] of stations)select.append(new Option(name,name));
  let boat,gear,instruments,cabin,station=0,yaw,pitch,ashore,turn,atSea=false,clock=0,reach=0;
+ let switchPanel;
+ const castOff=$('castOff');
+ function controls(){
+   castOff.disabled=!keyring.carried;
+   castOff.textContent=atSea?'Dock':keyring.carried?'Start engine':'Key needed';
+   $('stepOff').textContent=atSea?'Back to house':'Step ashore';
+ }
  const below=()=>!!ashore&&['Saloon','Galley'].includes(stations[station][0]);
  const fade=()=>{
    if(!reduce.matches)$('veil').animate([{opacity:.9},{opacity:0}],{duration:390,easing:'ease-out'});
@@ -62,7 +69,9 @@ export function sailing({camera,scene,meshes,traffic,env,floats,level,reduce,hol
      boat=traffic.visit(mount);
      gear??=dockGear(traffic.batch);
      instruments??=plotter();
-     boat.add(gear,instruments.mesh);
+     switchPanel??=keyring.ignition();
+     switchPanel.fob.visible=false;
+     boat.add(gear,instruments.mesh,switchPanel.lock);
      boat.setTack(1);
      boat.setOutfit(true,0);
    }
@@ -86,13 +95,16 @@ export function sailing({camera,scene,meshes,traffic,env,floats,level,reduce,hol
    board.hidden=true;
    rail.hidden=false;
    document.body.classList.add('aboard');
+   switchPanel.fob.visible=keyring.carried;
+   controls();
    change(2);
-   $('castOff').focus({preventScroll:true});
+   (keyring.carried?castOff:$('nextView')).focus({preventScroll:true});
  }
  function trip(on){
+   if(on&&(!keyring.carried||!boat||!ashore))return;
    atSea=on;
-   $('castOff').textContent=on?'Dock':'Set sail';
-   $('stepOff').textContent=on?'Back to house':'Step ashore';
+   controls();
+   engine(on);
    if(!on)fade();
    queue();
  }
@@ -102,6 +114,7 @@ export function sailing({camera,scene,meshes,traffic,env,floats,level,reduce,hol
    const aspect=camera.aspect;
    camera.copy(ashore);camera.aspect=aspect;camera.updateProjectionMatrix();
    ashore=null;
+   switchPanel.fob.visible=false;
    document.body.classList.remove('aboard');
    rail.hidden=true;
    trip(false);labels();
@@ -114,7 +127,7 @@ export function sailing({camera,scene,meshes,traffic,env,floats,level,reduce,hol
  function release(){
    reset();
    if(!boat)return;
-   gear.removeFromParent();instruments.mesh.removeFromParent();
+   gear.removeFromParent();instruments.mesh.removeFromParent();switchPanel.lock.removeFromParent();
    if(cabin)cabin.visible=false;
    traffic.visit(null);boat=null;
  }
@@ -161,6 +174,7 @@ export function sailing({camera,scene,meshes,traffic,env,floats,level,reduce,hol
    const {speed,position,course,spread}=route;
    reach=atSea?Math.min(1,reach+dt*.21):0;
    if(!reduce.matches)clock+=dt;
+   switchPanel.fob.rotation.z=reduce.matches?0:.043*Math.sin(clock*2.1)+.045*speed*Math.sin(3.7*clock);
    const roll=reduce.matches?0:Math.sin(1.55*clock)*.009;
    const heave=reduce.matches?0:.022*Math.sin(1.97*clock)+.031*speed*Math.sin(1.26*clock);
    const tack=route.heading.x>=0?1:-1;
@@ -170,7 +184,7 @@ export function sailing({camera,scene,meshes,traffic,env,floats,level,reduce,hol
    boat.rotation.set(roll-.053*spread*route.heading.x,-course,roll*.6,'YZX');
    boat.visible=!below();
    if(below()){
-     if(!cabin){cabin=saloon(env.isNight);mount.add(cabin)}
+     if(!cabin){cabin=saloon(env.isNight,renderer,traffic.finishes,queue);mount.add(cabin)}
      cabin.visible=true;
      cabin.position.copy(boat.position);
      cabin.quaternion.copy(boat.quaternion);
@@ -198,7 +212,8 @@ export function sailing({camera,scene,meshes,traffic,env,floats,level,reduce,hol
    if(!mount.visible)return;
    mount.matrix.copy(floats.lakeToHouse);
    mount.matrixWorldNeedsUpdate=true;
-   boat.prepareShadow();
+   if(below())cabin.prepareShadow();
+   else boat.prepareShadow(boat.quaternion);
  }
  function aim(event,view){
    ray.setFromCamera(coords.set(2*event.clientX/innerWidth-1,1-2*event.clientY/innerHeight),view);
@@ -216,9 +231,15 @@ export function sailing({camera,scene,meshes,traffic,env,floats,level,reduce,hol
    ray.far=Infinity;
    return clear;
  }
+ function atIgnition(event){
+   if(!ashore||station!==0||!keyring.carried||atSea)return false;
+   aim(event,floats.roomView);
+   return ray.intersectObject(switchPanel.lock,true).length>0;
+ }
  function tap(event){
    if(station===outside)return change(0);
    if(below())return change(station===6?7:1);
+   if(atIgnition(event))return trip(true);
    aim(event,floats.roomView);
    const hit=ray.intersectObject(boat,false)[0];
    if(!hit)return;
@@ -239,11 +260,12 @@ export function sailing({camera,scene,meshes,traffic,env,floats,level,reduce,hol
  }
  board.onclick=boardBoat;
  $('stepOff').onclick=leave;
- $('castOff').onclick=()=>trip(!atSea);
+ castOff.onclick=()=>trip(!atSea);
  $('aftView').onclick=()=>change(station-1);
  $('nextView').onclick=()=>change(station+1);
  select.onchange=()=>{change(select.selectedIndex);select.blur()};
- return {turnAround,update,locate,reset,release,boardBoat,hit,tap,look,key,
+ return {turnAround,update,locate,reset,release,boardBoat,hit,atIgnition,tap,look,key,
+   invalidateShadow(){cabin?.invalidateShadow()},
    stopTurn(){turn=null},
    get aboard(){return !!ashore},get below(){return below()}};
 }

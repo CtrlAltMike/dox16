@@ -1,3 +1,5 @@
+import {moulding as casework} from './yacht-upholstery.js';
+
 // H41 deck hardware layout, items 13–17 and 31. Local axes match the
 // hull stations in tinuviel.js. Positive z is the starboard quarter.
 const white=0x4f9faf4,glass=0x4e9eee9,steel=0x3c6cdd2,shadow=0x515a5f,
@@ -179,29 +181,20 @@ export function transom(b,section){
  b.rod([-4.929,top+.013,0],[-4.929,top+.016,0],.048,shadow,.048,18);
 }
 
-// Rounded moulded cases and cushions. The vertical corner radii continue
-// around the lid so the edge catches a narrow strip of reflected sky.
-function casework(b,x,y,z,length,height,width,r,c){
- const a=length*.5-r,d=width*.5-r,h=height*.5-r;
- const arc=(u,v)=>{
-   const t=(u+.5/28)*2*pi,k=pi*(v-.5),rad=r*Math.cos(k);
-   return [x+Math.sign(Math.cos(t))*(a+Math.abs(Math.cos(t))*rad),
-     y+Math.sign(k)*(h+Math.abs(Math.sin(k))*r),
-     z+Math.sign(Math.sin(t))*(d+Math.abs(Math.sin(t))*rad)];
- };
- b.skin(arc,28,9,c);
- for(const s of sides)b.box(x,y+s*(height*.5-.002),z,a*2,.004,d*2,c);
+// Straight section of the pushpit between the two aft bends. The bimini
+// hinges clamp to this same tube above the padded seat back.
+export function pushpit(s,t,h=2.105){
+ return [mix(-4.67,-5.183,t),h,s*mix(1.581,1.432,t)];
 }
-
 export function railGear(b,edge){
- const teak=0x5976434,canvas=0x51b2940,cream=0x5efe9d9;
+ const teak=0x5976434,canvas=0xb1b2940,cream=0xbefe9d9;
  for(const s of sides){
    // Welded rails wrap around both aft seats. Leave the gate above
    // the ladder clear, except for the removable lifeline.
    const foot=(x,z,h)=>[x,h,z*s];
-   for(const h of [1.748,2.105]){
-     bent(b,[edge(-3.94,s,h-1.414,.122),[-4.67,h,s*1.581,.11],
-       [-5.183,h,1.432*s,.22],[-5.226,h,s*.397,.081],[-5.203,h-.119,s*.39]],.017);
+   for(const [h,end] of [[1.748,.324],[2.105,.64]]){
+     bent(b,[edge(-3.94,s,end,.12),[...pushpit(s,0,h),.11],
+       [...pushpit(s,1,h),.22],[-5.226,h,s*.397,.081],[-5.203,h-.119,s*.39]],.017);
    }
    for(const [x,z,u,v] of [[-4.54,1.578,-4.59,1.601],[-5.036,1.338,-5.17,1.371],[-5.134,.394,-5.225,.397]]){
      b.rod(foot(x,z,1.402),foot(u,v,2.104),.019,steel);
@@ -212,7 +205,6 @@ export function railGear(b,edge){
          foot(x+.032*Math.cos(a),z+.032*Math.sin(a),1.446),.006,dark);
      }
    }
-   b.rod(foot(-5.1,1.4,2.05),foot(-5.11,1.43,2.92),.014,steel,.007);
    b.rod(foot(-5.08,1.36,1.45),foot(-4.79,1.285,1.768),.014,steel);
    // Slatted corner seats, inset cup recess and rolled seat back.
    for(let j=0;j<6;j++){
@@ -225,6 +217,7 @@ export function railGear(b,edge){
    casework(b,-4.829,1.537,s*.835,.363,.255,.774,.052,white);
    casework(b,-4.821,1.694,s*.835,.34,.077,.747,.034,canvas);
    b.rod(foot(-5.029,.594,1.556),foot(-5.029,.87,1.556),.013,steel);
+   for(const z of [.594,.87])b.rod(foot(-5.029,z,1.556),foot(-4.999,z,1.556),.013,steel);
  }
  // Quick-release gate, clips and the stern light on the port rail.
  b.tube(t=>[-5.224-.018*Math.sin(pi*t),2.027-.064*Math.sin(pi*t),.397*(2*t-1)],13,.008,steel);
@@ -233,11 +226,14 @@ export function railGear(b,edge){
  b.box(-5.28,2.096,-.693,.026,.056,.116,white);
  // Starboard ice chest, stainless shelf and its diagonal braces.
  casework(b,-5.417,1.763,.937,.493,.044,.842,.019,teak);
- for(const z of [.612,1.261]){
-   bent(b,[[-5.112,1.45,z],[-5.647,1.735,z,.034],[-5.655,1.949,z,.045],[-5.215,1.977,z]],.015);
-   b.rod([-5.118,1.415,z],[-5.118,1.469,z],.035,steel);
+ for(const z of [.542,1.336]){
+   const x=-5.24+.041*z;
+   bent(b,[[-5.112,1.45,z],[-5.647,1.735,z,.034],[-5.647,1.934,z]],.015);
+   b.rod([-5.118,1.396,z],[-5.118,1.469,z],.035,steel);
+   b.rod([x,1.748,z],[x,2.105,z],.016,steel);
+   for(const y of [1.748,1.934,2.105])b.rod([x,y-.026,z],[x,y+.026,z],.023,steel);
  }
- bent(b,[[-5.2,1.934,.542],[-5.668,1.934,.542,.068],[-5.668,1.934,1.336,.068],[-5.199,1.934,1.336]],.016);
+ bent(b,[[-5.217,1.934,.542],[-5.668,1.934,.542,.044],[-5.668,1.934,1.336,.044],[-5.185,1.934,1.336]],.016);
  casework(b,-5.436,1.979,.94,.399,.374,.702,.048,0x41553b6);
  casework(b,-5.436,2.154,.94,.409,.048,.711,.018,0x4225cc4);
  casework(b,-5.436,2.207,.94,.43,.071,.728,.029,white);
@@ -275,9 +271,19 @@ export function railGear(b,edge){
    const x=-5.29-.293*Math.cos(i*.133),z=-1.237+.293*Math.sin(i*.133);
    b.rod([x,2.124,z],[x-.005,2.148,z],.009,dark);
  }
- casework(b,-5.305,1.778,-.716,.226,.341,.31,.037,0x4bd2622);
- b.box(-5.303,1.611,-.716,.268,.03,.346,steel);
- bent(b,[[-5.305,1.929,-.776],[-5.305,2.009,-.776],[-5.305,2.009,-.658],[-5.305,1.929,-.658]],.014,dark);
- for(const z of [-.812,-.621])b.rod([-5.421,1.625,z],[-5.421,1.917,z],.011,navy);
- for(const y of [1.616,1.751])b.rod([-5.43,y,-.883],[-5.43,y,-.549],.012,steel);
+ // Tank bracket wraps the lower pushpit tube. The can and straps sit
+ // entirely aft of the rail, clear of the gate and the barbecue.
+ const red=0x4bd2622;
+ casework(b,-5.387,1.795,-.716,.226,.341,.31,.037,red);
+ casework(b,-5.387,1.611,-.716,.268,.03,.346,.009,steel);
+ bent(b,[[-5.387,1.939,-.776],[-5.387,2.021,-.776],[-5.387,2.021,-.658],[-5.387,1.939,-.658]],.014,dark);
+ b.rod([-5.387,1.946,-.603],[-5.387,1.975,-.603],.031,red,.028,16);
+ b.rod([-5.387,1.975,-.603],[-5.387,2.004,-.603],.033,dark,.033,16);
+ for(const z of [-.812,-.621]){
+   bent(b,[[-5.49,1.61,z],[-5.249,1.61,z,.022],[-5.214,1.749,z]],.013,steel);
+   bent(b,[[-5.503,1.614,z],[-5.503,1.97,z,.038],[-5.269,1.97,z,.038],[-5.269,1.614,z]],.008,navy);
+   b.box(-5.263,1.857,z,.013,.035,.026,steel);
+   b.box(-5.255,1.857,z,.005,.019,.018,navy);
+ }
+ for(const s of sides)b.rod([-5.275,1.661,-.716-.075*s],[-5.275,1.9,-.716+.075*s],.009,red);
 }

@@ -16,11 +16,11 @@ Run `node tools/check-walking.mjs` to check short steps, obstacle clearance, the
 
 ## Lake traffic
 
-From the upper deck, choose **Lake traffic** (`#lake-traffic`). Tap a moving boat to follow it for 22 seconds through a long lens. Look for Seattle Police Harbor Patrol, *Tinuviel*, the green trawler *Fairview*, a blue sloop with a numbered mainsail and a timber-trimmed ketch with tanbark sails. They and the floatplanes also pass during the regular daytime tour. Drag to take over the camera. **Wide view** or Escape returns to the lake while traffic keeps moving.
+From the upper deck, choose **Lake traffic** (`#lake-traffic`). Tap a moving boat to follow it for 22 seconds through a long lens. Look for Seattle Police Harbor Patrol, the green trawler *Fairview*, a blue sloop with a numbered mainsail and a timber-trimmed ketch with tanbark sails. They and the floatplanes also pass during the regular daytime tour. Drag to take over the camera. **Wide view** or Escape returns to the lake while traffic keeps moving.
 
 Choose **Harbor Patrol** (`#harbor-patrol`) for a 32-second pass by Patrol 2 with its red firefighting monitor and open rescue deck. **Watch Patrol 9** switches to the larger response boat heading north. These models approximate the hulls and gear in [Vigor’s fleet photograph](https://www.vigormarine.com/projects/rb-m-tactical) and the [Seattle Harbor Patrol photo collection](https://www.usfirepolice.net/wa_washington/wa_seattle_police_harbor.html). In the regular tour the two police boats and *Fairview* take turns on a simulated route. The police boats each leave a twin waterjet trail.
 
-Choose **Tinuviel** (`#tinuviel`) for a 41-second pass from the upper deck. Leave the camera on automatic for a close look at the stern about 30 seconds in. **Hull detail** and **Full sail** let you hold either framing. **Return pass** brings her back on the opposite tack.
+After your first departure, choose **Tinuviel** for a 41-second pass from the upper deck. Leave the camera on automatic for a close look at the stern about 30 seconds in. **Hull detail** and **Full sail** let you hold either framing. **Return pass** brings her back on the opposite tack. Reloading the page resets your discoveries.
 
 Her navy hull, silver scrolls, lettering and cockpit gear follow the family photographs. The swim platform, locker lids, grab rails and folding ladder follow the [Hunter 41 deck plan](https://sbo.sailboatowners.com/downloads/Hunter_41_94116216.pdf#page=46). The dimensions come from [Sailboatdata’s Hunter 41 AC](https://sailboatdata.com/sailboat/hunter-41-ac/) and the furling sail plan in the [Hunter 41 manual](https://sbo.sailboatowners.com/downloads/Hunter_41_94116216.pdf#page=44). The 19.15 m mast height above the water matches the furling option. The hull sections, sail curvature and smaller fittings are approximations.
 
@@ -56,7 +56,9 @@ Tap the brass bell or its clapper above the green notes by the kitchen. Choose *
 
 ## Refrigerator magnets
 
-Choose **Refrigerator magnets** (`#refrigerator-magnets`) for a close look at the five souvenirs on the lower door. The two signs, reef photo, pink owl and spotted turtle use the original photograph for their faces. Their sizes and the curve of the turtle's shell are estimates.
+Choose **Refrigerator magnets** (`#refrigerator-magnets`) or walk up to the fridge in the galley. Tap a photo or its magnet to lift the 4 × 6 inch matte print off the door. Drag or use the arrow keys to turn it. Tap the print or choose **Zoom in** to examine it, then drag to pan. **Front** resets the view. **Put back** or **Esc** slips the photo back under its magnet.
+
+The freezer holds the three Disney photos and the New Year card. The family, sailing and tennis pictures hang on the lower door. The five original magnets are joined by a gold star and a red heart. Each print and its magnet stay on one door, clear of the seam and handles.
 
 ## Hawaii candy dish
 
@@ -88,7 +90,7 @@ Tap a book on the living room coffee table, or choose **Stamp albums** in the vi
 
 Tap a stamp to lift it out. Pinch, scroll, tap the stamp or use **+** and **−** to zoom. Drag to see the details. **Put back** returns the stamp to its mount and **Done** returns you to the room. **Esc** backs out one step at a time.
 
-The five stockbooks contain 300 examples chosen for the tour. Three follow U.S. issues from an 1846 Providence provisional through 2026. The other two feature international stamps and former countries. [The catalog](STAMPS.md) lists 271 historical scans and 29 original illustrations of more recent U.S. themes. Illustrated entries are labeled when magnified. The reference photos guided the bindings and pockets only.
+The five stockbooks contain 301 stamps. Three follow U.S. issues from an 1846 Providence provisional through 2026. The other two feature international stamps and former countries. [The catalog](STAMPS.md) lists 271 historical scans, 29 illustrations of recent U.S. themes and one original family portrait. The magnified view identifies illustrations.
 
 ## A note from Dad
 
@@ -133,7 +135,9 @@ For a standalone tour, run `node tools/offline.mjs` after the build. Open `outpu
 
 ## Lighting
 
-The regular build uses three precomputed lighting assets. To rebake after changes to the model or window positions, run these steps in order.
+Tinuviel has separate lighting for the deck and the cabin. After changing the yacht geometry, run `node tools/yacht-light.mjs` on macOS with Clang, then `npm run build`. Pass `deck` or `cabin` to regenerate just that area. Each grid stores diffuse light and local visibility in boat coordinates. Sun shadows update as the boat turns.
+
+The house uses three precomputed lighting assets. To rebake after changes to the model or window positions, run these steps in order.
 
 1. Run `node tools/bounce.mjs` on macOS with Clang. It traces 128 sky directions per point against the published geometry and writes `docs/assets/transfer.bin`. The two channels store nearby visibility and diffuse daylight. Keep the surface bounds in `tools/bounce.cpp` and `src/material.glsl` aligned.
 2. Run `node tools/bounce.mjs --daylight` to calculate light returning from the walls, floors and furniture. It traces 768 directions at each of 120,960 points, with up to three diffuse bounces, and saves six directional samples per point in `docs/assets/daylight.bin`. Keep the grid in `tools/daylight.cpp`, `src/real.js` and `src/material.glsl` aligned.

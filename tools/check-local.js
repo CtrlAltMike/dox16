@@ -29,6 +29,32 @@ async page=>{
     await page.reload({waitUntil:'domcontentloaded',timeout:60000});
     await page.locator('#navigation').waitFor({state:'visible',timeout:45000});
     await verify('Living room');
+    const inspect=page.locator('#inspect');
+    const examine=async (title,dx,dy)=>{
+      if(await page.isVisible('#pickup'))throw Error('Unexpected sofa pickup hint');
+      // Aim at the cap or float in the Window sofa view, including its wide-screen zoom.
+      const scene=page.locator('#scene');
+      const {width,height}=await scene.boundingBox();
+      const scale=Math.max(height,width*.647);
+      await scene.click({position:{x:width/2+dx*scale,y:height/2+dy*scale}});
+      await inspect.waitFor({state:'visible'});
+      if(await page.textContent('#statueName')!==title)throw Error('Expected '+title);
+    };
+    const putBack=async()=>{
+      await page.click('#return');
+      await inspect.waitFor({state:'hidden'});
+    };
+    await page.selectOption('#view','Window sofa');
+    await examine('Hemingway Whiskey',-.054,.143);
+    await putBack();
+    await examine('Boat key',.046,.149);
+    await page.keyboard.press('Escape');
+    await inspect.waitFor({state:'hidden'});
+    await examine('Boat key',.046,.149);
+    await putBack();
+    await page.selectOption('#view','Living room');
+    if(await page.isVisible('#pickup')||await page.isVisible('#board')||
+       await page.locator('option[value=Tinuviel]').count())throw Error('Early yacht reveal or duplicate key');
     await page.selectOption('#view','Candy dish');
     await page.click('#pickup');
     await page.locator('#inspect').waitFor({state:'visible'});
@@ -54,7 +80,7 @@ async page=>{
     await page.keyboard.press('Escape');
     await page.locator('#mac').waitFor({state:'hidden'});
     await verify('iMac desk');
-    return 'Verified local 3D, pickup, saved views and simulated iMac retries without network requests.';
+    return 'Verified local 3D, cap and key before the piano, saved views and simulated iMac retries without network requests.';
   }finally{
     page.off('pageerror',onError);
     page.off('requestfailed',onFailure);

@@ -240,6 +240,14 @@ void main(){
     if(id==79.||id==80.||id==94.)hideGrain(albedo,n,screenX,screenY);
     vec3 v=atlas.x<.00001?vertexLight:texture2D(illumination,atlas).rgb;
     if(atlas.x>.00001 && (id==2.||id==4.||id==8.||id==41.||id==50.))v.x=denoiseSky(atlas,v.x);
+    // The door light map still contains the silhouettes of the old papers.
+    // Continue the clean enamel's sky and lamp levels across their footprints,
+    // retaining the darker strip behind the handles and the recessed seam.
+    if(id==41. && abs(wp.z+8.15232)<.0002 && n.z>.99 && wp.x> -6.92 && wp.x< -6.15){
+        float clean=smoothstep(-6.92,-6.84,wp.x)*smoothstep(.81,.9,wp.y);
+        float shade=1.-smoothstep(-6.91,-6.63,wp.x);
+        v.xz=mix(v.xz,vec2(.374-.065*shade,.266+.017*wp.y-.134*shade*shade),clean);
+    }
     vec3 light=v*v;
     float sky=light.x;
     float direct=light.y;

@@ -1,8 +1,8 @@
 # Dox #16 stamp stockbooks
 
-A representative collection for the tour. The reference photographs informed the bindings and pockets only. Scans sourced separately from [Wikimedia Commons](https://commons.wikimedia.org/wiki/Stamps_of_the_United_States) retain their paper edges and cancellations. The links below identify individual scans, their contributors and licensing details. The years describe issues or series. Some are approximate. The 1846 Providence provisional precedes the [first federal stamps of 1847](https://postalmuseum.si.edu/exhibition/william-h-gross-stamp-gallery-gems-of-american-philately/1847-america%E2%80%99s-first-stamps).
+A representative collection for the tour. The album photographs informed the bindings and pockets. Scans sourced separately from [Wikimedia Commons](https://commons.wikimedia.org/wiki/Stamps_of_the_United_States) retain their paper edges and cancellations. The links below identify individual scans, their contributors and licensing details. The years describe issues or series. Some are approximate. The 1846 Providence provisional precedes the [first federal stamps of 1847](https://postalmuseum.si.edu/exhibition/william-h-gross-stamp-gallery-gems-of-american-philately/1847-america%E2%80%99s-first-stamps).
 
-Catalog numbers 500 and above are original illustrations for the tour, identified in the magnified view. They interpret the subjects of these issues.
+The magnified view identifies original illustrations. Number 529 is a fictional family keepsake based on a photograph of two sisters. Numbers 500 through 528 interpret the subjects of these issues.
 
 - [1989 Moon landing](https://postalmuseum.si.edu/object/npm_1993.2070.189) and [1991 Space Exploration](https://postalmuseum.si.edu/object/npm_1993.2015.169)
 - [2007 Pacific Lighthouses](https://about.usps.com/postal-bulletin/2007/html/pb22207/info2.6.1.html)
@@ -45,6 +45,7 @@ Catalog numbers 500 and above are original illustrations for the tour, identifie
 - 68 · [United States · Benjamin Franklin · 1¢ · 1890](https://commons.wikimedia.org/wiki/File:US_stamp_1890_1c_Franklin.jpg)
 - 69 · [United States · George Washington · 2¢ · 1890](https://commons.wikimedia.org/wiki/File:Stamp_US_1890_2c_Washington.jpg)
 - 73 · [United States · Daniel Webster · 10¢ · 1890](https://commons.wikimedia.org/wiki/File:Daniel_Webster_1890_Issue-10c.jpg)
+- 529 · [Lake Union Post · Sisters · $5](docs/assets/stamps/529.webp) · Undated family illustration
 - 75 · [United States · Columbus in sight of land · 1¢ · 1893](https://commons.wikimedia.org/wiki/File:US_stamp_1893_1c_Columbus_in_Sight_of_Land.jpg)
 - 76 · [United States · Landing of Columbus · 2¢ · 1893](https://commons.wikimedia.org/wiki/File:Columbian231_1893_Issue-2c.jpg)
 - 77 · [United States · Flagship of Columbus · 3¢ · 1893](https://commons.wikimedia.org/wiki/File:Columbian232b-3c.jpg)

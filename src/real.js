@@ -11,6 +11,7 @@ import midnight from './midnight.glsl';
 import {albums} from './albums.js';
 import {bindAlbums,albumsView} from './album-covers.js';
 import {stationery,keepStationery} from './stationery.js';
+import {watercolor} from './watercolor.js';
 import {christmasHat,hatScale} from './christmas-hat.js';
 import {piano} from './piano.js';
 import {iMac} from './imac.js';
@@ -20,7 +21,7 @@ import {grinchView} from './grinch.js';
 import {dishView} from './hawaii.js';
 import {belizeView} from './belize.js';
 import {schoolProjectView} from './school-project.js';
-import {spots,bindNavigation,arrangeActions} from './navigation.js';
+import {spots,bindNavigation,arrangeActions,unlockPass} from './navigation.js';
 import {welcome} from './welcome.js';
 import {lakePass} from './lake-pass.js';
 import {dockTethers,floatMotion} from './float-motion.mjs';
@@ -123,7 +124,7 @@ const bedroomViews=['Upstairs','Primary bedroom','Bedroom windows'];
 const viewLabel=name=>name==='Office'?'Downstairs bedroom':name==='Main bath'?'Downstairs bathroom':name==='Office bedroom'?'Upstairs office / bedroom':name==='Terrace'?'Upper deck':name;
 const viewHash=name=>'#'+name.toLowerCase().replaceAll(' ','-').replace('’','');
 const initialView=()=>!location.hash||location.hash==='#home-tour'?'Dock approach':['#small-bedroom','#downstairs-bedroom'].includes(location.hash)?'Office':location.hash==='#hall-walk'?'Kitchen passage':location.hash==='#dressing-room'?'Office bedroom':location.hash==='#upper-deck'?'Terrace':spots.find(name=>location.hash===viewHash(name))||'Family room';
-let textures={},meshes=[],keys=new Set();
+let textures={},meshes=[],fridge,keys=new Set();
 const env={blueHour:{value:0},
  houseToLake:{value:floats.houseToLake},dockToLake:{value:floats.dockToLake},
  hatScale:{value:hatScale},
@@ -329,7 +330,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  const tethers=new Map();
  let begin=0,first=0;
  for(const [group,name,mat,n,m] of compact.lists){
-   if(replaceBoat(name)||name==='North shore | Waterfront apartments'||name.startsWith('Eastlake | Hillside block')||oldPlant(name,mat)||mat===60&&(name==='Kitchen | Sink & taps'||name.startsWith('Vanity | Basin and fittings'))){
+   if(name==='Kitchen | Mementos'||replaceBoat(name)||name==='North shore | Waterfront apartments'||name.startsWith('Eastlake | Hillside block')||oldPlant(name,mat)||mat===60&&(name==='Kitchen | Sink & taps'||name.startsWith('Vanity | Basin and fittings'))){
      begin+=n;first+=m;continue;
    }
    if(group===19)regrade(name,ps,begin,n);
@@ -397,8 +398,11 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  if(trees){scene.add(trees);meshes.push(trees);}
  for(const plant of plantings(env)){scene.add(plant);meshes.push(plant);}
  for(const fitting of galley(mats)){scene.add(fitting);meshes.push(fitting);}
- for(const magnet of fridgeMagnets(env,textures.magnetFaces)){scene.add(magnet);meshes.push(magnet);}
+ fridge=fridgeMagnets(env,textures.magnetFaces,textures.fridgePrints);
+ for(const piece of fridge.pieces){scene.add(piece);meshes.push(piece);}
  for(const item of stationery(mats)){scene.add(item);meshes.push(item);}
+ const overlook=meshes.find(m=>m.name==='Upper · west | Window surround');
+ for(const part of watercolor(overlook,mats,textures.watercolor)){scene.add(part);meshes.push(part);}
  for(const item of christmasHat(env)){scene.add(item);meshes.push(item);}
  // Keep the house as the reference frame for the baked lighting, collision
  // plan, and object picking. The rest of the lake moves inversely in it.
@@ -457,7 +461,8 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  const map=new T.DataTexture(swell,512,512,T.RGFormat);
  map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.anisotropy=4;map.needsUpdate=true;
  env.ripples.value=map;
- traffic=lakePass(env,lakeY,renderer,boatView(initialView()),lightweight);
+ const yachtFinishes={woodGrain:{value:textures[13]},fabric:{value:textures[50]}};
+ traffic=lakePass(env,lakeY,renderer,boatView(initialView()),lightweight,yachtFinishes,queue);
  water=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:env,defines:{WEST_WATER:1,NEW_YEAR:1},vertexShader:`
  uniform mat4 rayTransform;
  varying vec2 coords;varying vec3 wp;
@@ -650,7 +655,7 @@ function resize(){
  else if(['Fairview dock','Dock approach'].includes(active))camera.zoom=Math.min(1,camera.aspect/.99);
  else if(['Kitchen','Kitchen passage','Galley','Downstairs hall','Main bath','Office','Upstairs','Office bedroom','Living room overlook','iMac desk','Primary bedroom','Bedroom windows','Terrace','Boat at the window','Upper bath','Shower','Bedroom closet','Marina','Stair landing'].includes(active))camera.zoom=roomFit(active);
  else if(active==='Union Harbor close-up')camera.zoom=Math.min(1,camera.aspect/1.52);
- else if(active==='Refrigerator magnets')camera.zoom=Math.min(1,camera.aspect/1.44);
+ else if(active==='Refrigerator magnets')camera.zoom=Math.min(1,camera.aspect/.74);
  else if(active===bellName)camera.zoom=Math.min(1,camera.aspect/.72);
  else if(active==='Homework note')camera.zoom=Math.min(1,camera.aspect/.72);
  else if(active==='Candy dish')camera.zoom=Math.min(1,camera.aspect/1.15);
@@ -704,6 +709,7 @@ function floor(value){
  orbitCtrl.update();resize();labels();
 }
 function focus(name){
+ if(name===hunterName&&!spots.includes(name))name=lakeName;
  cancelStride();
  if(name===hunterName||failed)outing?.release();
  else outing?.reset();
@@ -773,7 +779,8 @@ function labels(){
  $('zoomOut').hidden=(!previousView&&active!==homeName)||gallery;
  $('findHome').hidden=gallery||!!previousView||!['Westlake marinas','Queen Anne Hill'].includes(active);
  const lake=(active===lakeName||active===terminalName||boatView(active))&&!gallery&&ready;
- $('watchPatrol').hidden=$('sailTinuviel').hidden=showing||!lake||active!==lakeName||traffic.following;
+ $('watchPatrol').hidden=showing||!lake||active!==lakeName||traffic.following;
+ $('sailTinuviel').hidden=$('watchPatrol').hidden||!spots.includes(hunterName);
  $('switchPatrol').hidden=!lake||!traffic.unit;
  if(!$('switchPatrol').hidden)$('switchPatrol').textContent=traffic.unit===2?'Watch Patrol 9':'Watch Patrol 2';
  $('returnPass').hidden=$('hullDetail').hidden=!lake||!traffic.hunter;
@@ -839,9 +846,11 @@ function labels(){
  else if(!gallery&&active===hunterName)$('hint').textContent='Tinuviel · Hunter 41 AC';
  else if(!gallery&&active===patrolName)$('hint').textContent='Seattle Police · Harbor Patrol';
  else if(gallery&&active===patrolName)$('hint').textContent='Seattle Police · Patrol 2';
+ else if(gallery&&!study&&['Office bedroom','Refrigerator magnets','Kitchen'].includes(active))$('hint').textContent='Saved view';
  else if(!gallery&&active===terminalName)$('hint').textContent='Kenmore Air · Lake Union terminal';
  else if(!gallery&&active===lakeName)$('hint').textContent=traffic.following||manualLens?
     'Press Esc for the wide view':night||showing?'Lake Union':'Tap a boat to follow it · Yellow flashes signal a seaplane';
+ else if(!gallery&&active==='Refrigerator magnets')$('hint').textContent='Tap a photo to pick it up · Drag to look around';
  else if(active==='Stamp albums')$('hint').textContent=gallery?'Select Stamp albums to browse the collection':'Tap a book, pen or notepad · Drag to look around';
  else if(!gallery&&active==='School project')$('hint').textContent='Tap the sculpture to pick it up · Drag to look around';
  else if(active==='iMac desk')$('hint').textContent='Tap the screen to use the iMac';
@@ -860,7 +869,9 @@ function labels(){
    const file=study?studies[active]:portrait?studies['Tree portrait']:frames[active];
    $('photo').src=window.tourFiles?.[file]||file;
    $('photo').alt=active===bellName?'A brass ship’s bell above the green notes. Tap to ring it.':
-     active==='Refrigerator magnets'?'Yay! Science!, Yay! Geeks!, a sea turtle photo, a spotted turtle and a pink owl on the refrigerator':
+     active==='Office bedroom'?'A framed watercolor of two girls holding a rope among the trees hangs above the upstairs daybed.':
+     active==='Refrigerator magnets'?'Seven family pictures pinned to the doors by the Science and Geeks signs, owl, two turtles, star and heart magnets.':
+     active==='Kitchen'&&!study?'Kitchen with family photos on the refrigerator at the end of the galley.':
      active==='Homework note'?homeworkMessage:(study?'Original photograph of ':isLandmark()?'View from the deck of ':'Blender render of ')+active;
  }
 }
@@ -1322,9 +1333,9 @@ function boatAt(e){
  return active===lakeName&&ready&&mode==='3d'&&layer==='full'&&!env.isNight.value&&!traffic.following?
    traffic.boatAt(e,lakeView):-1;
 }
-function toggleLandmark(name){
+function toggleZoom(name){
  if(!previousView&&active===homeName&&(!name||name===homeName))return focus('Westlake marinas');
- // Keep the viewer at the same window or deck, including at night.
+ // Turn and zoom from the visitor's current position without moving their feet.
  keys.clear();canvas.style.cursor='';
  if(previousView){
    const {name,rotation,fov,zoom}=previousView;
@@ -1417,8 +1428,8 @@ function hook(){
     e.target.value='';e.target.blur();
     watchFrom(place);
  };
- $('zoomOut').onclick=()=>toggleLandmark();
- $('findHome').onclick=()=>toggleLandmark(homeName);
+ $('zoomOut').onclick=()=>toggleZoom();
+ $('findHome').onclick=()=>toggleZoom(homeName);
  bindNavigation(viewLabel,focus,holdView);
  $('dockTour').onclick=()=>enterHome(true);
  $('resumeTour').onclick=resumeTour;
@@ -1475,7 +1486,7 @@ function hook(){
        return;
     }
     if(traffic?.following&&!boatView(active))focus(lakeName);
-    if(previousView)toggleLandmark();
+    if(previousView)toggleZoom();
     stopTour();portrait=false;mode=mode==='3d'?'gallery':'3d';study=false;
     if(boatView(active)&&ready)return focus(active);
     if(orbitCtrl)orbitCtrl.enabled=orbit&&mode==='3d';
@@ -1525,7 +1536,7 @@ function hook(){
  canvas.onpointermove=e=>{
     if(!e.isPrimary)return;
     if(!drag&&!pressedAt){
-       if(outing?.aboard){canvas.style.cursor='';return}
+       if(outing?.aboard){canvas.style.cursor=outing.atIgnition(e)?'pointer':'';return}
        canvas.style.cursor=bellAt(e)||tableAt(e)!=null||pianoAt(e)||screenAt(e)||inspection?.hit(e)||doorAt(e)?'pointer':
           !e.buttons&&outing?.hit(e,true)?'pointer':
           !e.buttons&&boatAt(e)>=0?'zoom-in':
@@ -1559,7 +1570,7 @@ function hook(){
       else if(boat>=0){
         traffic.watchBoat(boat,camera);canvas.style.cursor='';labels();queue();
       }
-      else if(landmark)toggleLandmark(landmark);
+      else if(landmark)toggleZoom(landmark);
       else if(doorAt(e))doorToggle();
       else startStride(e);
    }
@@ -1588,7 +1599,7 @@ function hook(){
     shiftHeld=e.shiftKey;
     if(letter?.active||collection?.active||instrument?.active||e.defaultPrevented||inspection?.held||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.key==='Escape'&&(traffic?.following||manualLens)&&!previousView)return focus(lakeName);
-    if(e.key==='Escape'&&(previousView||active===homeName)&&mode==='3d')return toggleLandmark();
+    if(e.key==='Escape'&&(previousView||active===homeName)&&mode==='3d')return toggleZoom();
     if(e.key==='Escape'&&celebration?.active)return celebration.close();
     if(tour||journey){
       if(e.key==='Escape'){stopTour();return}
@@ -1866,6 +1877,7 @@ function graphicsLost(event){
  for(const map of sunMaps)map.release();
  pierWindows.invalidate();
  traffic?.releaseBuffers();
+ outing?.invalidateShadow();
  inspection?.release();
  letter?.release();
 }
@@ -1930,6 +1942,8 @@ async function init(){
  status.textContent='Loading wood, glass and water…';
  const tasks=Object.entries({...images,lights:compact.lights,needle:'assets/textures/needle.png',
     magnetFaces:'assets/textures/magnets.jpg',
+    fridgePrints:'assets/textures/fridge-prints.jpg',
+    watercolor:'assets/textures/watercolor.jpg',
     park:'assets/textures/gas-works.jpg',
     kenmore:'assets/textures/kenmore.jpg',
     west:'assets/textures/westlake.jpg',
@@ -1943,7 +1957,6 @@ async function init(){
  build(data,swell,transfer,daylight);
  bell=shipsBell(roomView,meshes);
  tableHit=bindAlbums({scene,meshes,camera:roomView,night:env.isNight});
- outing=sailing({camera,scene,meshes,traffic,env,floats,level:lakeY,reduce,holdView,queue,labels});
  instrument=piano({camera,roomView,meshes,queue,resize,sit:holdView,turnAround(){
    pauseForExploration();markExplored();
    outing.turnAround();
@@ -1958,12 +1971,18 @@ async function init(){
    renderer.render(water,lakeView);renderer.setRenderTarget(null);
  };
  letter=note({camera:roomView,renderer,meshes,stop:holdView,freeze,queue,reduce,night:env.isNight});
- inspection=await welcome({scene,meshes,camera:roomView,renderer,night:env.isNight,reduce,data:compact.carving,canvas,
+ inspection=await welcome({scene,meshes,fridge,camera:roomView,renderer,night:env.isNight,reduce,data:compact.carving,canvas,
     repaint:queue,
     stopMoving:holdView,
     freeze
  });
  if(failed)return;
+ outing=sailing({renderer,camera,scene,meshes,traffic,env,floats,level:lakeY,reduce,holdView,queue,labels,
+    keyring:inspection.keyring,engine(on){
+       if(!on)return updateSound?.stopEngine();
+       unlockPass(hunterName,viewLabel(hunterName));
+       updateSound.startEngine();
+    }});
  orbitCtrl=new OrbitControls(camera,canvas);orbitCtrl.enablePan=false;orbitCtrl.maxPolarAngle=Math.PI*.505;
  orbitCtrl.minDistance=6.4;orbitCtrl.maxDistance=38;
  orbitCtrl.addEventListener('change',queue);

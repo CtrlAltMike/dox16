@@ -38,6 +38,37 @@ async page=>{
   }finally{
     for(const [i,file] of files.entries())await page.unroute(file,handlers[i]);
   }
+  // Board before finding the key. Stepping ashore for it must leave the
+  // boat in place and protect the deck pass until the first departure.
+  await page.selectOption('#view','Piano');
+  await page.click('#playPiano');
+  await page.keyboard.type('fg'.repeat(6)+'dg'.repeat(6));
+  const board=async()=>{
+    await page.locator('#board:not([hidden])').waitFor({state:'attached'});
+    await page.press('#board','Enter');
+    await page.locator('#passage').waitFor({state:'visible'});
+  };
+  await board();
+  if(await page.isEnabled('#castOff')||await page.locator('option[value=Tinuviel]').count())
+    throw Error('Departure was available without the key');
+  await page.click('#stepOff');
+  await page.selectOption('#view','Window sofa');
+  const scene=page.locator('#scene');
+  const {width,height}=await scene.boundingBox();
+  const scale=Math.max(height,width*.647);
+  for(const [action,dx,dy] of [['Put back',-.054,.143],['Take key',.046,.149]]){
+    if(await page.isVisible('#pickup'))throw Error('Unexpected sofa pickup hint');
+    await scene.click({position:{x:width/2+dx*scale,y:height/2+dy*scale}});
+    await page.locator('#inspect').waitFor({state:'visible'});
+    if(await page.textContent('#return')!==action)throw Error('Expected '+action);
+    await page.click('#return');
+    await page.locator('#inspect').waitFor({state:'hidden'});
+  }
+  await board();
+  await page.click('#castOff');
+  await page.waitForFunction(()=>document.getElementById('shipLog').textContent.includes('kn'));
+  await page.click('#castOff');
+  await page.click('#stepOff');
   await page.selectOption('#view','Tinuviel');
   await page.locator('#hullDetail').waitFor({state:'visible'});
   await reset('Tinuviel');
@@ -48,5 +79,5 @@ async page=>{
   if(!await page.isVisible('#inspect'))throw Error('The dish was put back during recovery');
   await page.keyboard.press('Escape');
   await page.locator('#inspect').waitFor({state:'hidden'});
-  return 'Verified asset retries and two graphics resets during sailing and inspection.';
+  return 'Verified asset retries, boarding before finding the key, departure and two graphics resets.';
 }

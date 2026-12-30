@@ -16,22 +16,42 @@ export function plotter(){
    if(now-last<.24)return;
    last=now;
    g.fillStyle='#0a212b';g.fillRect(0,0,512,320);
-   g.fillStyle='#88cbd6';g.fillRect(0,0,303,320);
-   g.fillStyle='#e5d6ac';g.fillRect(252,0,52,320);
-   const x=z=>240-2.86*z,y=x=>139+2.86*x;
-   for(const [a,z,width] of [[-39,0,6],[-25,-4,13],[-3,1,13],[7,1,7],[27,1,21],[51,3,18]]){
-     g.fillStyle='#e7dfc5';g.fillRect(x(z),y(a-width/2),255-x(z),width*2.86);
-     g.fillStyle='#958c75';g.fillRect(x(z),y(a),255-x(z),3);
+   g.save();g.beginPath();g.rect(0,0,303,320);g.clip();
+   // Pan with the boat, maintaining a fixed metres-per-pixel scale
+   // through both turns at the ends of the reach.
+   const x=z=>247-3.35*z,y=a=>161+3.35*(a-route.position.x);
+   g.fillStyle='#c5e4ed';g.fillRect(0,0,303,320);
+   for(const [offset,color] of [[31,'#97d3e2'],[16,'#79c4da'],[-6,'#f9e3aa']]){
+     g.beginPath();g.moveTo(320,-10);
+     for(let i=-110;i<=160;i+=4)g.lineTo(x(offset+2.1*Math.cos(.16*i)+3*Math.sin(i*.056)),y(i));
+     g.lineTo(320,340);g.fillStyle=color;g.fill();
+     g.lineWidth=1.7;g.strokeStyle='#537d88';g.stroke();
    }
-   g.strokeStyle='#34808a';g.lineWidth=2;g.setLineDash([6,6]);
-   g.strokeRect(92,-20,76,360);g.setLineDash([]);
+   for(let i=-100;i<=150;i+=12){
+     g.fillStyle='#806f57';g.fillRect(x(4),y(i),279-x(4),4);
+     for(const k of [0,1,2])g.fillRect(x(4)+k*12,y(i)-10,8,24);
+   }
+   g.fillStyle='#566d72';g.fillRect(284,0,3,320);
+   g.fillStyle='#658690';g.font='18px sans-serif';
+   for(let i=-100;i<=150;i+=25){
+     g.fillRect(0,y(i),303,1);
+     g.fillText('·',x(57),y(i+10));g.fillText('·',x(28),y(i+18));
+   }
+   for(let z=0;z<=75;z+=25)g.fillRect(x(z),0,1,320);
+   g.save();g.translate(202,209);g.rotate(-Math.PI/2);
+   g.fillStyle='#376d85';g.font='bold 19px sans-serif';g.fillText('EASTLAKE',0,0);g.restore();
    g.fillStyle='#133747';g.font='bold 26px sans-serif';g.fillText('N',20,49);
    g.fillRect(28,59,3,35);
    g.beginPath();g.moveTo(20,67);g.lineTo(29,51);g.lineTo(39,67);g.fill();
+   g.fillRect(18,296,67,5);g.fillRect(18,290,3,10);g.fillRect(82,290,3,10);
+   g.font='bold 20px sans-serif';g.fillText('20 m',26,284);
    g.fillStyle='#f9ce50';g.strokeStyle='#49351f';g.beginPath();g.arc(x(slip.z),y(slip.x),7,0,Math.PI*2);g.fill();g.stroke();
    g.save();g.translate(x(route.position.z),y(route.position.x));g.rotate(Math.PI+route.course);
+   g.setLineDash([9,5]);g.lineWidth=3;g.strokeStyle='#923749';
+   g.beginPath();g.moveTo(0,-16);g.lineTo(0,-16-route.speed*36);g.stroke();
+   g.setLineDash([]);g.strokeStyle='#ffffff';
    g.beginPath();g.moveTo(0,-19);g.lineTo(12,16);g.lineTo(0,11);g.lineTo(-12,16);
-   g.closePath();g.fillStyle='#bc402d';g.fill();g.stroke();g.restore();
+   g.closePath();g.fillStyle='#bc402d';g.fill();g.stroke();g.restore();g.restore();
    g.fillStyle='#a3d3d4';g.font='bold 27px sans-serif';
    g.fillText('COG',326,49);g.fillText('SOG',326,195);
    g.fillStyle='#f1f7dc';g.font='bold 65px sans-serif';g.fillText(degrees,321,120);

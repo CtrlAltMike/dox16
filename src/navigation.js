@@ -5,11 +5,19 @@ const places=[
  ['Kitchen & dining',['Dining room','Candy dish','Kitchen','Homework note','Ship’s bell','Kitchen passage','Galley','Refrigerator magnets','Picture window','Boat at the window']],
  ['Downstairs',['Downstairs hall','Main bath','Office','Landing bookcase','Stair landing']],
  ['Upstairs',['Upstairs','Primary bedroom','Bedroom windows','Bedroom closet','Office bedroom','Living room overlook','iMac desk','School project','Upper bath','Shower','Terrace']],
- ['Lake Union',['Lake traffic','Tinuviel','Harbor Patrol','Kenmore Air','Deck to downtown','Space Needle','Queen Anne Hill','Westlake marinas','Sleepless in Seattle','Gas Works Park','Aurora Bridge','Marina','Union Harbor close-up','Union Harbor','Tender','Tender bow','Lake Union at night','Downtown at night']],
+ ['Lake Union',['Lake traffic','Harbor Patrol','Kenmore Air','Deck to downtown','Space Needle','Queen Anne Hill','Westlake marinas','Sleepless in Seattle','Gas Works Park','Aurora Bridge','Marina','Union Harbor close-up','Union Harbor','Tender','Tender bow','Lake Union at night','Downtown at night']],
  ['Outside the house',['Waterline','Lakefront','North elevation','West elevation','Bird’s-eye']]
 ];
 export const spots=places.flatMap(([,names])=>names);
 const $=id=>document.getElementById(id);
+
+// Keep both menus, URL routing and the previous/next buttons in agreement.
+export function unlockPass(name,label){
+ if(spots.includes(name))return;
+ spots.splice(spots.indexOf('Lake traffic')+1,0,name);
+ for(const list of [$('view'),$('jump')])
+    list.querySelector('[value="Lake traffic"]').after(new Option(label,name));
+}
 
 export function bindNavigation(viewLabel,visit,holdView){
  const menu=$('tools'),trigger=$('more');

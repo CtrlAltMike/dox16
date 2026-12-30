@@ -60,11 +60,11 @@ function spray(uniforms){
 
 // The room and its glass can stay cached while the lake moves. Draw real
 // geometry and its mirror separately, then composite both behind that glass.
-export function lakePass(env,level,renderer,openingPass=false,lightweight=false){
+export function lakePass(env,level,renderer,openingPass=false,lightweight=false,finishes,queue){
  // On direct entry, let the other lanes clear the yacht's sightline.
  const clock=timetable(openingPass?241:0),scene=new T.Scene(),root=new T.Group();
  scene.add(root);
- const lens=new T.PerspectiveCamera(),{batch,shared}=builder(level);
+ const lens=new T.PerspectiveCamera(),{batch,shared}=builder(level,env.isNight);
  const upper=new T.WebGLRenderTarget(1,1,{samples:lightweight?0:Math.min(4,renderer.capabilities.maxSamples)});
  const lower=new T.WebGLRenderTarget(1,1);
  const plane=beaver(batch);
@@ -72,7 +72,7 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false)
  const uniforms={pixels:{value:1},time:{value:0},sprayPower:{value:0},yellow:{value:0},on:{value:0}};
  const beacons=lanterns(uniforms),mist=spray(uniforms);
  const spar=marker(batch),markers=buoys.map(()=>spar.clone());
- const {boats,motor,invalidateShadows}=fleet(batch,renderer,env.horizon,uniforms.time,env.ripples);
+ const {boats,motor,invalidateShadows}=fleet(batch,renderer,env.horizon,uniforms.time,env.ripples,finishes,queue);
  const wakes=boats.map(()=>new T.Vector4());
  root.add(...markers,...boats,plane.group,beacons,mist);
  Object.assign(env,{
@@ -82,16 +82,21 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false)
  });
  let follow=false,tracking=null;
  const yacht=boats[tinuvielIndex];
+ // Tinuviel first enters the scene at the dock. She only joins passing
+ // traffic when the visitor later chooses to watch her from the deck.
+ let passing=false;
+ yacht.visible=false;
  function tracksAt(dt){
    const result=clock.advance(dt,follow);
    // Suppress the passing boat's distant wake while it's alongside.
-   if(yacht.parent!==root)result.boats[tinuvielIndex].power=0;
+   if(!passing||yacht.parent!==root)result.boats[tinuvielIndex].power=0;
    return result;
  }
  let state=tracksAt(0);
  // Move the same hull into the near scene for boarding. It now shares
  // depth, reflections and window occlusion with the house and dock.
  function visit(parent){
+   passing=!parent;
    (parent||root).add(yacht);
    yacht.visible=true;
    yacht.material.uniforms.fade.value=1;
@@ -203,7 +208,6 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false)
    const {seconds,plane:p,boats:tracks,lights,lastContact,swellAge}=state;
    const day=night?0:1;
    uniforms.time.value=seconds;
-   shared.darkness.value=1-day;
    uniforms.yellow.value=day*Number(lights.yellow);
    uniforms.on.value=night?1-smooth(.12,.32,seconds%4):lights.flash;
    beacons.visible=uniforms.on.value>0;
@@ -227,7 +231,7 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false)
        wakes[i].set(x,z,1,m.foam.material.uniforms.drive.value*day);
        return;
      }
-     m.visible=!night&&visibility>0;
+     m.visible=!night&&visibility>0&&(m!==yacht||passing);
      m.position.set(x,level+.044*Math.sin(phase),z);
      const heel=i===tinuvielIndex?(-.052-.021*Math.sin(.387*seconds))*Math.sign(v):i===1?.105:i===2?-.083:0;
      if(i===tinuvielIndex)m.setTack(Math.sign(v));
@@ -313,7 +317,7 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false)
    invalidateShadows();
    upper.samples=0;
  }
- return {render,advance,boatAt,watchBoat,sail,changeLens,patrol,releaseBuffers,visit,batch,
+ return {render,advance,boatAt,watchBoat,sail,changeLens,patrol,releaseBuffers,visit,batch,finishes,
    get waves(){return state},
    get unit(){return tracking?.i===0?state.boats[0].unit:0},
    returnPass(view){sail(view,state.boats[tinuvielIndex].v>0)},

@@ -158,7 +158,7 @@ export const bridgeView=position=>deckView(position,bridgeCenter,12.4);
 // Turn towards the landmark before most of the magnification kicks in.
 // A click from the existing telephoto preset frames the observation deck.
 export function landmarkLens(camera,name){
-   const start=camera.quaternion.clone(),initial=camera.getEffectiveFOV();
+   const initial=camera.getEffectiveFOV();
    const park=name==='Gas Works Park';
    const bridge=name==='Aurora Bridge';
    const home=name===homeName;
@@ -169,7 +169,12 @@ export function landmarkLens(camera,name){
    // Keep the visible elevator run above the bottom of the close-up.
    const height=Math.min(69+2501.22*Math.tan(T.MathUtils.degToRad(fov/2)),
       T.MathUtils.lerp(192,145,T.MathUtils.smoothstep(fov,2.8,6.4)));
-   const look=new T.Matrix4().lookAt(camera.position,home?homeCenter:bridge?bridgeCenter:park?parkCenter:landmark(height),camera.up);
+   return zoomLens(camera,home?homeCenter:bridge?bridgeCenter:park?parkCenter:landmark(height),fov,fit);
+}
+
+export function zoomLens(camera,target,fov,fit){
+   const start=camera.quaternion.clone(),initial=camera.getEffectiveFOV();
+   const look=new T.Matrix4().lookAt(camera.position,target,camera.up);
    const end=new T.Quaternion().setFromRotationMatrix(look);
    const initialZoom=Math.tan(T.MathUtils.degToRad(fov/2))/Math.tan(T.MathUtils.degToRad(initial/2));
    const began=performance.now();

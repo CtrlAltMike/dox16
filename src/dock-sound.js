@@ -75,6 +75,35 @@ export function dockSound(button){
    joint.playbackRate.value=.93+Math.random()*.27;
    joint.connect(gain).connect(wood);joint.start();
  }
+ // A short starter spin, then a three-cylinder diesel picking up under
+ // load. Fade into the lake as the sails fill. Use the lake mute control.
+ let motor,throttle;
+ update.stopEngine=()=>{
+   if(!motor)return;
+   set(throttle.gain,0,.045);
+   motor.stop(audio.currentTime+.22);motor=null;
+ };
+ update.startEngine=()=>{
+   if(!enabled||!audio||document.hidden)return;
+   update.stopEngine();
+   const rate=audio.sampleRate,buffer=audio.createBuffer(1,rate*9,rate);
+   const out=buffer.getChannelData(0);
+   let phase=0,air=0;
+   for(let i=0;i<out.length;i++){
+     const t=i/rate,fire=Math.min(1,Math.max(0,(t-.46)*8));
+     const hz=5+fire*(16+10*Math.min(1,t/3)+.43*Math.sin(7*t));
+     phase+=2*Math.PI*hz/rate;
+     air=.88*air+.12*(Math.random()*2-1);
+     const stroke=Math.pow(.5+.5*Math.cos(phase),4);
+     const rumble=.34*Math.sin(phase*3)+.22*Math.sin(phase*4)+air*1.8;
+     const starter=(1-fire)*(.13*Math.sin(phase*37)+.6*air);
+     const fade=Math.min(1,t*50,(9-t)/5);
+     out[i]=.115*fade*(starter+fire*rumble*(.42+stroke));
+   }
+   motor=audio.createBufferSource();motor.buffer=buffer;
+   throttle=audio.createGain();
+   motor.connect(throttle).connect(mix);motor.start();
+ };
  update.stop=()=>{
    enabled=false;
    if(audio)audio.close().catch(()=>{});
