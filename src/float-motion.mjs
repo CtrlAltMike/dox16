@@ -1,0 +1,128 @@
+import * as T from 'three';
+import {smooth} from './lake-traffic.mjs';
+
+// Metres in the lake scene. Both pivots sit at the waterline.
+const home=new T.Vector3(-4.34,-.5212,-4.17);
+const pier=new T.Vector3(1.58,-.5212,-5.13);
+const tau=2*Math.PI;
+const bridge=x=>smooth(.03,.66,x);
+const ramp=z=>smooth(77.26,83.4,-z);
+
+// Each pair gives the influence of the pier (vs shore) and the house
+// (vs pier). The camera crosses the same joints as the planks below it.
+export function dockTethers(geometry,group,name,mat){
+ const painter=name==='Tender | Painter and spring line';
+ const dock=group===13&&name!=='Dock | Piles';
+ const lines=group===14&&!name.startsWith('Waterfront |');
+ const walk=group===15&&mat!==19; // the white guide piles are driven into the bed
+ if(!dock&&!lines&&!walk&&!painter)return false;
+ const link=name==='Dock | Approach bridge'||name==='Dock | Stringers, floats and bridge pins'||
+    (lines&&!name.startsWith('Utility | Shore trunks'));
+ const pos=geometry.attributes.position;
+ const weights=new T.BufferAttribute(new Uint8Array(pos.count*2),2,true);
+ for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i),z=pos.getZ(i);
+   const house=painter?smooth(-9.13,-8.81,x):link?1-bridge(x):0;
+   weights.setXY(i,painter?0:1-ramp(z),house);
+ }
+ geometry.setAttribute('tether',weights);
+ return true;
+}
+
+// The water shader's Kelvin wedge keeps travelling after the hull disappears.
+// Return the time since the centre of that wave train crossed this float.
+export function wakeAge({x,z,v},point){
+ const aft=(x-point.x)*Math.sign(v);
+ return (aft+3-Math.sqrt(8)*Math.abs(z-point.z))/Math.abs(v);
+}
+
+// Follow the same 24-second patches moving NE at 2.8 m/s as lakeBreeze.
+// Average over the footprint rather than responding to individual ripples.
+function breeze(t,p){
+ const clock=t+1.2+(p.x+p.z)*Math.SQRT1_2/2.8;
+ const event=Math.floor((clock+2)/24);
+ const fract=x=>x-Math.floor(x);
+ const a=fract(71.4*.1031),b=fract(event*.1031);
+ const dot=a*(b+33.33)+b*(a+33.33)+a*(a+33.33);
+ const seed=fract((a+b+2*dot)*(a+dot));
+ const age=clock-event*24-4.7*seed;
+ return [age,.42+.39*seed];
+}
+
+// A short run of swell, followed by two or three progressively smaller
+// oscillations. The broad timber float filters out the faster waves.
+function response(p,t,traffic,night,out){
+ const dock=p===pier;
+ out.set(0,0,0);
+ function train(age,strength,direction,period,duration=13){
+   const lag=dock ? .32 : .92;
+   const u=age-lag;
+   if(u<=0||u>=duration)return;
+   const phase=tau*u/(period*(dock ? .78 : 1));
+   const gain=strength*smooth(0,2.6,u)*(1-smooth(3,duration,u));
+   out.y+=gain*(dock ? .028 : .017)*Math.sin(phase);
+   out.x+=gain*(dock ? .00052 : .0035)*Math.cos(phase-.35);
+   out.z+=gain*direction*(dock ? .008 : .0022)*Math.cos(.88*phase+.55);
+ }
+ const [age,power]=breeze(t,p);
+ train(age,power,1,4.65+.53*power,9);
+ if(!night){
+   for(const boat of traffic.boats){
+     const fade=1-smooth(460,690,Math.abs(boat.x-p.x));
+     train(wakeAge(boat,p),boat.power*fade,Math.sign(boat.v),boat.power>.9?3.85:4.35);
+   }
+   // Match airplaneSwell's 2.6 m/s expanding front from the water runway.
+   const delay=Math.hypot(p.x-T.MathUtils.clamp(p.x,-6,137),315-p.z)/2.6;
+   for(const age of [traffic.swellAge,traffic.lastContact])train(age-delay,.61,-.4,4.1);
+ }
+}
+
+export function floatMotion(){
+ const houseToLake=new T.Matrix4(),lakeToHouse=new T.Matrix4(),dockToLake=new T.Matrix4(),dockToHouse=new T.Matrix4();
+ const roomView=new T.PerspectiveCamera(),lakeView=new T.PerspectiveCamera();
+ const motion=new T.Vector3(),offset=new T.Vector3(),angles=new T.Euler();
+ const turn=new T.Quaternion(),dockTurn=new T.Quaternion(),identity=new T.Quaternion();
+ let moving=false;
+ function pose(p,matrix,t,traffic,night){
+   if(traffic)response(p,t,traffic,night,motion);
+   else motion.set(0,0,0);
+   if(!motion.lengthSq()){matrix.identity();return false}
+   matrix.makeRotationFromEuler(angles.set(motion.x,0,motion.z));
+   offset.copy(p).applyMatrix4(matrix).negate().add(p);
+   offset.y+=motion.y;
+   matrix.setPosition(offset);
+   return true;
+ }
+ function update(t,traffic,night){
+   const wasMoving=moving;
+   const rocking=pose(home,houseToLake,t,traffic,night);
+   const bobbing=pose(pier,dockToLake,t,traffic,night);
+   moving=rocking||bobbing;
+   lakeToHouse.copy(houseToLake).invert();
+   dockToHouse.multiplyMatrices(lakeToHouse,dockToLake);
+   // One last redraw restores the perfectly still pose between waves.
+   return moving||wasMoving;
+ }
+ function views(camera,orbit,steady){
+   lakeView.copy(camera);
+   if(moving&&!orbit){
+     // Walk in plan coordinates. Transfer weight across the short bridge,
+     // then ease onto dry land at the end of the long gangway.
+     const {x,z}=camera.position;
+     const dock=bridge(x),shore=ramp(z);
+     const eye=lakeView.position;
+     eye.applyMatrix4(houseToLake).lerp(offset.copy(camera.position).applyMatrix4(dockToLake),dock);
+     eye.lerp(camera.position,shore);
+     turn.setFromRotationMatrix(houseToLake).slerp(dockTurn.setFromRotationMatrix(dockToLake),dock);
+     // A standing visitor compensates for some tilt. Hold long lenses
+     // steady, and stay locked to the keys while playing the piano.
+     const follow=steady?1:.64*smooth(5,30,camera.getEffectiveFOV());
+     turn.slerp(identity,1-follow*(1-shore));
+     lakeView.quaternion.premultiply(turn);
+   }
+   lakeView.updateMatrixWorld();
+   roomView.copy(lakeView).applyMatrix4(lakeToHouse);
+   roomView.updateMatrixWorld();
+ }
+ return {update,views,get moving(){return moving},houseToLake,lakeToHouse,dockToLake,dockToHouse,roomView,lakeView};
+}

@@ -1,3 +1,4 @@
+import {transom,railGear} from './hunter-stern.js';
 import * as T from 'three';
 import {coiledLine,winch} from './deck-hardware.js';
 
@@ -44,9 +45,11 @@ function artwork(g){
  // Upper strip is 4 m of topsides, 512 texels per metre.
  g.save();g.beginPath();g.rect(0,0,2048,640);g.clip();
  g.strokeStyle='#c1cddb';g.lineWidth=20;g.lineCap='round';
- for(const [x,y,offset] of [[1241,276,.47],[1016,624,1.93],[1466,624,3.91]]){
+ // Stop the upper curl short of the lower pair and turn both lower
+ // tails under the boot stripe. Leave a full coil's gap between strokes.
+ for(const [x,y,offset,end] of [[1241,276,.47,455],[1016,624,1.93,500],[1466,624,1.93,500]]){
    g.beginPath();
-   for(let j=0;j<=500;j++){
+   for(let j=0;j<=end;j++){
      const r=9+212*j/500,a=offset-j*.0506;
      g.lineTo(x+r*Math.cos(a),y+r*Math.sin(a));
    }
@@ -112,7 +115,7 @@ export function tinuvielMaps(){
 
 // Cubic station interpolation, measured off the deck hardware plan.
 const stations=[
- [-6.145,1.02],[-5.96,1.31],[-5.61,1.57],[-5.21,1.68],[-4.35,1.812],
+ [-6.145,1.143],[-6.02,1.314],[-5.86,1.48],[-5.61,1.602],[-5.21,1.69],[-4.35,1.812],
  [-3,1.94],[-1.65,1.997],[-.42,1.968],[.86,1.808],[2.05,1.55],
  [3.41,1.086],[4.68,.557],[5.32,.218],[5.645,0]
 ];
@@ -136,17 +139,22 @@ const sideAt=(x,y,s)=>{
 function shell(b){
  // The reverse transom sweeps in toward the swim steps. The blue side
  // panel follows its curve down into the pale boot stripe.
- const stern=y=>-5.555-.59*smooth(y,0,.16)+1.18*smooth(y,.16,1.43);
+ const stern=y=>{
+   // The waterline ends 590 mm forward of the lip. Keep the lower
+   // portion nearly straight and round off only at the sheer.
+   if(y<.12)return -5.555-.518*smooth(y,0,.12);
+   const t=(y-.12)/1.294;
+   return -6.073+.608*t+.183*t**3+.328*t**10;
+ };
  const section=(u,y,s)=>sideAt(mix(stern(y),5.645,u),y,s);
  b.waterline=section;
  for(const s of ends){
    const bands=[[-.52,.094,0x11222e],[.094,.182,0xeaf4f7],[.182,1.30,0x070f21],
-     [1.30,1.345,0xfafaf7],[1.345,1.377,metal],[1.377,1.399,deck]];
+     [1.30,1.345,0xfafaf7],[1.345,1.377,metal],[1.377,1.4,deck]];
    for(const [lo,hi,col] of bands){
-     const top=y=>y>=1.3;
      const point=(u,v)=>{
-       const h=sheer(mix(stern(hi),5.645,u))-1.4;
-       const y=mix(lo+(top(lo)?h:0),hi+(top(hi)?h:0),v);
+       const height=y=>y>=1.3?y+sheer(mix(stern(y),5.645,u))-1.4:y;
+       const y=mix(height(lo),height(hi),v);
        return section(u,y,s);
      };
      const print=col===0x070f21?(u,v)=>{
@@ -156,37 +164,7 @@ function shell(b){
      b.skin(point,96,print?19:3,col,print);
    }
    rail(b,t=>edge(mix(-4.96,5.608,t),s,-.038,-.003),.023,metal,51);
-   // Shape the outer moulding of the scoop and the inset transom.
-   b.skin((u,v)=>{
-     const y=.16+1.24*v;
-     const p=section(0,y,s);
-     return [p[0]-.39*Math.sin(u*pi*.72)*smooth(v,0,.27),y,p[2]*(1-.25*u)];
-   },10,26,white);
-   b.skin((u,v)=>{
-     const y=.16+1.24*v;
-     const [x,,z]=section(0,y,s);
-     return [x-.30*smooth(v,0,.27),y,mix(z*.75,s*.42,u)];
-   },6,26,white);
-   const q=(u,v)=>edge(mix(-4.966,5.645,u),s*v);
-   b.skin(q,86,4,white);
-   // Separate raised transom cheeks with the swim steps between.
-   b.skin((u,v)=>[-5.26+.31*u,1.40+.006*u,s*(.42+v*mix(1.25,1.30,u))],2,3,white);
-   const start=section(0,.16,s);
-   b.quad(start,[start[0],.16,s*.42],[-5.55,.16,s*.42],[-5.55,.16,s*1.12],deck);
-   b.skin((u,v)=>{
-     const y=.16+1.24*v;
-     return [stern(y)-.30*smooth(v,0,.27)+1.24*u,y,s*.418];
-   },2,26,white);
- }
- b.skin((u,v)=>section(0,-.36+.52*v,u*2-1),6,13,0x152231);
- for(let j=0;j<4;j++){
-   const x=-5.982+j*.25,y=.256+.296*j;
-   b.box(x,y-.056,0,.391,.117,.855,white);
-   b.box(x,y+.007,0,.293,.015,.766,0xa9b0ae);
-   b.box(x+.12,y+.136,0,.09,.295,.83,deck);
- }
- for(const s of ends){
-   wire(b,[[-6.12,.18,.49*s],[-6.03,.40,.49*s],[-5.48,.92,.49*s],[-5.35,1.16,.49*s]],.023);
+   b.skin((u,v)=>edge(mix(-4.96,5.645,u),s*v),96,5,white);
    // Recessed ports flank the upper spiral on the starboard quarter.
    if(s>0)for(const x of [-4.25,-2.59]){
      for(const [scale,h,c] of [[1.14,.009,metal],[1,.021,black],[.82,.028,port]]){
@@ -198,12 +176,7 @@ function shell(b){
      }
    }
  }
- // Lettering follows the slope of the starboard transom panel.
- b.skin((u,v)=>{
-   const y=.675+.189*v;
-   const p=section(0,y,1);
-   return [p[0]-.315,y,mix(.436,1.16,u)];
- },1,10,white,(u,v)=>[5.049+.322*u,.224+.126*v]);
+ transom(b,section);
 }
 
 function deckhouse(b){
@@ -300,13 +273,8 @@ function deckGear(b){
    }
    for(const h of [.322,.656]){
      rail(b,t=>edge(mix(4.46,5.72,t),s,h,.073*(1-t)),.019);
-     wire(b,[edge(-3.94,s,h,.122),[-4.64,1.4+h,s*1.586],[-5.21,1.41+h,s*1.37],[-5.26,1.41+h,s*.51]],.018);
    }
    wire(b,[edge(4.50,s,.028,.09),edge(4.79,s,.64,.079),[5.607,2.268,.054*s],[5.78,2.252,.046*s],[5.43,1.61,.06*s]],.019);
-   for(const z of [1.353,.51])b.rod([-5.06,1.408,z*s],[-5.26,2.07,z*s],.021,metal);
-   b.rod([-4.61,1.41,1.58*s],[-4.64,2.066,1.59*s],.021,metal);
-   b.box(-4.888,1.787,s*1.291,.515,.066,.531,oak);
-   b.rod([-5.10,2.052,1.41*s],[-5.11,2.92,1.43*s],.014,alloy,.007);
    for(const x of [-4.72,-.35,4.89]){
      const [a,y,z]=edge(x,s,.043,.17);
      b.box(a,y,z,.167,.058,.065,metal);b.rod([a-.152,y+.037,z],[a+.152,y+.037,z],.022,metal);
@@ -403,34 +371,9 @@ function cockpit(b,panes,helm,ensign){
  b.box(-3.84,2.398,0,.175,.302,.438,white);
  b.box(-3.94,2.408,0,.037,.235,.371,black);
  b.box(-3.961,2.408,0,.01,.192,.327,0x506f7e);
- // Cooler strapped to its starboard rack, Lifesling and port barbecue.
- b.box(-5.413,1.769,.956,.485,.064,.811,oak);
- b.box(-5.398,1.987,.958,.419,.412,.697,0x164eba);
- b.box(-5.398,2.212,.958,.447,.076,.732,white);
- for(const z of [.696,1.218]){
-   wire(b,[[-5.151,1.78,z],[-5.161,2.26,z],[-5.639,2.26,z],[-5.657,1.77,z]],.02,shade);
-   b.box(-5.661,2.061,z,.024,.061,.06,metal);
- }
- b.box(-5.665,1.984,.954,.026,.07,.169,white);
- b.box(-5.679,1.984,.954,.009,.035,.125,blue);
- for(const s of ends){
-   b.box(-5.624,2.173,.958+s*.222,.024,.079,.055,alloy);
-   b.box(-5.40,2.014,.958+s*.363,.26,.034,.026,white);
- }
- b.box(-4.91,1.765,1.645,.37,.581,.142,ivoryBag);
- b.box(-4.91,2.036,1.649,.423,.082,.198,white);
- for(const x of [-5.024,-4.80])b.box(x,1.766,1.723,.013,.568,.01,0xc6bca7);
- b.skin((u,v)=>[-5.09+u*.36,1.885+.089*v,1.722],1,1,white,(u,v)=>[5.035+.34*u,.073+.096*v]);
- b.rod([-5.054,1.75,-1.292],[-5.17,2.02,-1.245],.037,metal);
- b.rod([-5.17,2.021,-1.245],[-5.17,2.213,-1.245],.313,metal);
- b.ball(-5.17,2.196,-1.245,.305,.095,.305,alloy);
- b.rod([-5.17,2.181,-1.245],[-5.17,2.202,-1.245],.316,black,.316,22);
- for(const dz of [-.091,.091])b.rod([-5.174,2.259,-1.245+dz],[-5.174,2.321,-1.245+dz],.013,metal);
- b.rod([-5.174,2.321,-1.34],[-5.174,2.321,-1.15],.02,oak);
- b.box(-5.283,1.764,-.708,.223,.345,.289,0xc82e21);
- ensign(b,-5.191,1.43,.413);
+ railGear(b,edge);
+ ensign(b,-5.16,1.432,.425);
 }
-const ivoryBag=0xeee9d6;
 
 function rig(b){
  const {air,E,P,J,I}=hunter,base=3.378;

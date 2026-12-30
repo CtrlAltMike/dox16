@@ -1,4 +1,4 @@
-import {resource} from './resources.js';
+import {loadAsset,resource} from './resources.js';
 import {belize} from './belize.js';
 import {hawaii} from './hawaii.js';
 import {schoolProject} from './school-project.js';
@@ -90,13 +90,14 @@ function outline(doll){
 
 export async function welcome({scene,camera,renderer,night,reduce,data,canvas,repaint,freeze,stopMoving,meshes}){
  const loader=new T.TextureLoader();
- const [g,grain,form,artPaint,birdShape,birdWood,dishShape,dishWood]=await Promise.all([sculpture(data),loader.loadAsync(data.map),
-   sculpture({mesh:window.schoolMesh||'assets/school-project.bin'}),
-   loader.loadAsync(window.schoolPaint||'assets/school-project.jpg'),
-   sculpture({mesh:window.belizeMesh||'assets/belize.bin'}),
-   loader.loadAsync(window.belizeWood||'assets/belize.jpg'),
-   sculpture({mesh:window.dishMesh||'assets/hawaii.bin',units:5000}),
-   loader.loadAsync(window.dishWood||'assets/hawaii.jpg')]);
+ const texture=path=>loadAsset(path,url=>loader.loadAsync(url));
+ const [g,grain,form,artPaint,birdShape,birdWood,dishShape,dishWood]=await Promise.all([sculpture(data),texture(data.map),
+   sculpture({mesh:'assets/school-project.bin'}),
+   texture('assets/school-project.jpg'),
+   sculpture({mesh:'assets/belize.bin'}),
+   texture('assets/belize.jpg'),
+   sculpture({mesh:'assets/hawaii.bin',units:5000}),
+   texture('assets/hawaii.jpg')]);
  grain.anisotropy=4;grain.flipY=false;
  const picked={value:0};
  const buddha=new T.Mesh(g,new T.ShaderMaterial({vertexShader:vertex,fragmentShader:wood,
@@ -444,5 +445,5 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     drag=null;
  };
  turn.onpointercancel=turn.onlostpointercapture=()=>{drag=null};
- return {locate,hit,placement,open,restore,paint,resize(){if(held)capture=true},get held(){return held}};
+ return {locate,hit,placement,open,restore,paint,release:()=>back.dispose(),resize(){if(held)capture=true},get held(){return held}};
 }

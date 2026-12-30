@@ -23,7 +23,7 @@ export function contacts(front){
      return quad;
   };
   const shadows=pass(occlusion),composite=pass(resolve);
-  return {texture:lit.texture,render(renderer,camera){
+  return {texture:lit.texture,release(){field.dispose();lit.dispose()},render(renderer,camera){
     const {width:w,height:h}=front;
     field.setSize(Math.ceil(w/2),Math.ceil(h/2));
     lit.setSize(w,h);

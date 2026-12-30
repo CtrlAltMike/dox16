@@ -6,10 +6,13 @@ From the dock, tap the door or choose **Walk inside** to stop in the living room
 
 ## Exploring the house
 
+- Click or tap open space to turn and walk up to about 6½ feet. Aim at the floor close to you for a shorter step. Click again to redirect, drag to look around or press **Esc** to stop. The stairs guide you around the turn at the landing.
 - Tap an object during a walk. The walk waits while you examine it, play the piano, browse stamps or read the note. When you finish, a running walk continues and a paused walk stays paused.
-- Drag to look around or use the arrow keys, WASD or touch arrows to walk. Hold Shift while moving to pan. These controls pause the guide. **Resume** takes you back to the route.
+- You can also walk with the arrow keys, WASD or touch arrows. Hold Shift while moving to pan. Exploring on your own pauses the guide. **Resume** takes you back to the route.
 - Select the room name in the tour bar to jump to another stop. **Page Up** and **Page Down** also move between stops. **Skip walk** goes straight to the destination on a short walk.
 - Open **Menu** for nearby activities, room shortcuts, saved views and lighting. Choose a different room or close the tour bar to explore independently. **Resume tour** returns to your place, even after a side trip. This bookmark lasts until you finish, start a new guided tour or reload the page.
+
+Run `node tools/check-walking.mjs` to check short steps, obstacle clearance, the dock, the front door and both flights of stairs.
 
 ## Lake traffic
 
@@ -17,13 +20,17 @@ From the upper deck, choose **Lake traffic** (`#lake-traffic`). Tap a moving boa
 
 Choose **Harbor Patrol** (`#harbor-patrol`) for a 32-second pass by Patrol 2 with its red firefighting monitor and open rescue deck. **Watch Patrol 9** switches to the larger response boat heading north. These models approximate the hulls and gear in [Vigor’s fleet photograph](https://www.vigormarine.com/projects/rb-m-tactical) and the [Seattle Harbor Patrol photo collection](https://www.usfirepolice.net/wa_washington/wa_seattle_police_harbor.html). In the regular tour the two police boats and *Fairview* take turns on a simulated route. The police boats each leave a twin waterjet trail.
 
-Choose **Tinuviel** (`#tinuviel`) for a 41-second pass from the upper deck. **Hull detail** and **Full sail** let you hold either framing. **Return pass** brings her back on the opposite tack. Her navy hull, silver scrolls, lettering and cockpit gear follow the family photographs. The dimensions come from [Sailboatdata’s Hunter 41 AC](https://sailboatdata.com/sailboat/hunter-41-ac/) and the deck and furling sail plans in the [Hunter 41 manual](https://sbo.sailboatowners.com/downloads/Hunter_41_94116216.pdf#page=44). The 19.15 m mast height above the water matches the furling option. The hull sections, sail curvature and smaller fittings are approximations.
+Choose **Tinuviel** (`#tinuviel`) for a 41-second pass from the upper deck. Leave the camera on automatic for a close look at the stern about 30 seconds in. **Hull detail** and **Full sail** let you hold either framing. **Return pass** brings her back on the opposite tack.
+
+Her navy hull, silver scrolls, lettering and cockpit gear follow the family photographs. The swim platform, locker lids, grab rails and folding ladder follow the [Hunter 41 deck plan](https://sbo.sailboatowners.com/downloads/Hunter_41_94116216.pdf#page=46). The dimensions come from [Sailboatdata’s Hunter 41 AC](https://sailboatdata.com/sailboat/hunter-41-ac/) and the furling sail plan in the [Hunter 41 manual](https://sbo.sailboatowners.com/downloads/Hunter_41_94116216.pdf#page=44). The 19.15 m mast height above the water matches the furling option. The hull sections, sail curvature and smaller fittings are approximations.
 
 Every flight uses the [Kenmore Air Lake Union terminal on Westlake](https://kenmoreair.com/Terminals/). Choose **Kenmore Air** (`#kenmore-air`) for a view of the float. Its placement uses the [W55 airport reference point](https://www.airnav.com/airport/LKE), with an illustrative pier, building and berths. In the ordinary tour the plane taxis all the way in, stops for 34 seconds and heads out from the same berth. **Watch landing** and **Watch takeoff** follow the plane from the deck, including the dock and pilot signal. These replays skip the middle of the taxi while leaving boat and wake timing alone.
 
 The tour shows the summer buoy installation. The five positions, white spars with orange markings, four-second white flashes and quick yellow warnings come from the [Coast Guard Light List, Volume VI, entries 18215.1–18215.5](https://www.navcen.uscg.gov/sites/default/files/pdf/lightLists/LightList_V6_2025.pdf#page=126). The [FAA Chart Supplement for W55](https://aeronav.faa.gov/afd/22JAN2026/NW_268_22JAN2026.pdf#page=2) describes five microphone clicks on 122.9 MHz and a 60-second warning. The tour simulates those clicks locally. The aircraft is modeled after [Kenmore Air’s DHC-2 Beaver](https://kenmoreair.com/fleet/). Times, courses and wake strengths are illustrative.
 
 The boats travel east of the buoy line. Their wakes follow the hulls at a 19.5° half-angle and keep spreading while the boats are out of view. Each powerboat’s wake reaches the house about 55 seconds after it passes. Run `node tools/check-lake-traffic.mjs` to check the marker spacing, warning timing, patrol rotation, clearances and wake arrivals.
+
+The float home and dock rock gently as a breeze crosses the slips or a boat or seaplane wake arrives. The dock responds faster. From the front door, watch the house move against the fixed piles. On the upper deck, look across the water as the rail rises and falls. Turn on **Reduce Motion** in your system settings for a steady view. Run `node tools/check-float-motion.mjs` to check timing, movement and camera alignment.
 
 ## New Year’s Eve
 
@@ -89,7 +96,9 @@ The 88 keys use the original keyboard geometry. The browser synthesizes each str
 
 ## Website
 
-GitHub Pages serves the docs directory on main. The site runs in the browser. WebGL 2 powers the interactive walk. Saved views remain available if the 3D renderer cannot start.
+GitHub Pages serves the docs directory on main. WebGL 2 powers the interactive walk. The tour retries interrupted downloads individually. If the browser resets its graphics while you explore, the tour pauses, rebuilds the view at your current position and uses lighter graphics settings for the rest of that visit.
+
+If 3D cannot start or the interruption lasts ten seconds with the tab visible, you can browse saved views. Choose **Try 3D again** to reload the tour at the selected room.
 
 To preview the published build locally, run the following command and open [localhost](http://localhost:8000/).
 
@@ -99,6 +108,18 @@ To rebuild docs/tour.js after editing the viewer or shaders in src, use Node.js 
 
     npm ci
     npm run build
+
+You can also open **docs/index.html** directly in Chrome after building. Keep the generated **output/local-assets.js** next to the docs folder in its original location. Chrome blocks direct reads of neighboring 3D files on local pages, so this companion supplies the models, textures and sound. The website still loads individual files from the server. Rebuild after changing assets.
+
+To check the local loading path, open the file in Chrome with Playwright CLI and run the local check.
+
+    playwright-cli open "file://$PWD/docs/index.html" --browser chrome
+    playwright-cli run-code --filename=tools/check-local.js
+
+To exercise recovery with Playwright CLI, open the local preview and run the check from the project directory. It deliberately interrupts two asset requests and simulates two graphics resets in Chrome, first while following Tinuviel and then while holding the candy dish.
+
+    playwright-cli open http://localhost:8000/ --browser chrome
+    playwright-cli run-code --filename=tools/check-recovery.js
 
 The geometry, light map, water, textures and gallery are static assets indexed by docs/scene.js. The mesh files are compressed binary streams. Serve them as files without adding a Content-Encoding header. No third-party services are needed at runtime.
 

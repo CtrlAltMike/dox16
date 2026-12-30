@@ -17,15 +17,23 @@ export function sunMap(renderer,scene,meshes,sun,harbor=false){
   camera.position.copy(center).addScaledVector(sun,harbor?75:24);
   camera.lookAt(center);camera.updateMatrixWorld();
   const shader=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide});
-  const hidden=meshes.filter(m=>m.visible&&(m.material.transparent||m.userData.group===19||
-    (harbor&&m.userData.group!==21)));
-  for(const m of hidden)m.visible=false;
-  scene.overrideMaterial=shader;
-  renderer.setRenderTarget(target);
-  renderer.render(scene,camera);
-  renderer.setRenderTarget(null);
-  scene.overrideMaterial=null;
-  for(const m of hidden)m.visible=true;
-  shader.dispose();
-  return {depth,matrix:new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)};
+  // Remember the original casters. A graphics reset can happen while a
+  // cutaway floor is hidden or a collectible is in the visitor's hand.
+  const casters=new Set(meshes.filter(m=>m.visible&&!m.material.transparent&&m.userData.group!==19&&
+    (!harbor||m.userData.group===21)));
+  function render(){
+    const visible=scene.children.map(m=>m.visible);
+    for(const m of scene.children)m.visible=casters.has(m);
+    scene.overrideMaterial=shader;
+    try{
+      renderer.setRenderTarget(target);
+      renderer.render(scene,camera);
+    }finally{
+      renderer.setRenderTarget(null);
+      scene.overrideMaterial=null;
+      scene.children.forEach((m,i)=>{m.visible=visible[i]});
+    }
+  }
+  return {depth,render,release:()=>target.dispose(),
+    matrix:new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)};
 }

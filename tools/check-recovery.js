@@ -1,0 +1,52 @@
+// Run with Playwright CLI on a local copy of the tour. The first request
+// for each of these two assets is deliberately interrupted.
+async page=>{
+  const files=['**/assets/transfer.bin','**/assets/hawaii.jpg'];
+  const attempts=[0,0];
+  const ready=()=>page.locator('#navigation').waitFor({state:'visible',timeout:45000});
+  const reset=async expected=>{
+    await page.evaluate(()=>new Promise((resolve,reject)=>{
+      const canvas=document.getElementById('scene');
+      const gl=canvas.getContext('webgl2');
+      const ext=gl?.getExtension('WEBGL_lose_context');
+      if(!ext)return reject(Error('This browser cannot simulate WebGL context loss'));
+      const timeout=setTimeout(()=>reject(Error('Context did not return')),15000);
+      canvas.addEventListener('webglcontextlost',()=>{
+        setTimeout(()=>ext.restoreContext(),300);
+      },{once:true});
+      canvas.addEventListener('webglcontextrestored',()=>{
+        clearTimeout(timeout);
+        requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()));
+      },{once:true});
+      ext.loseContext();
+    }));
+    const ok=await page.evaluate(view=>{
+      const canvas=document.getElementById('scene'),gl=canvas.getContext('webgl2');
+      return !gl.isContextLost()&&gl.getError()===gl.NO_ERROR&&!canvas.inert&&
+        document.getElementById('view').value===view&&document.getElementById('loading').hidden&&
+        document.getElementById('error').hidden&&!document.body.classList.contains('photos');
+    },expected);
+    if(!ok)throw Error('Could not resume 3D in '+expected);
+  };
+  const handlers=files.map((_,i)=>route=>++attempts[i]===1?route.abort('connectionreset'):route.continue());
+  try{
+    for(const [i,file] of files.entries())await page.route(file,handlers[i]);
+    await page.evaluate(()=>history.replaceState(null,'','#living-room'));
+    await page.reload({waitUntil:'domcontentloaded'});
+    await ready();
+    if(!attempts.every(n=>n===2))throw Error('Unexpected request counts '+attempts);
+  }finally{
+    for(const [i,file] of files.entries())await page.unroute(file,handlers[i]);
+  }
+  await page.selectOption('#view','Tinuviel');
+  await page.locator('#hullDetail').waitFor({state:'visible'});
+  await reset('Tinuviel');
+  await page.selectOption('#view','Candy dish');
+  await page.click('#pickup');
+  await page.locator('#inspect').waitFor({state:'visible'});
+  await reset('Candy dish');
+  if(!await page.isVisible('#inspect'))throw Error('The dish was put back during recovery');
+  await page.keyboard.press('Escape');
+  await page.locator('#inspect').waitFor({state:'hidden'});
+  return 'Verified asset retries and two graphics resets during sailing and inspection.';
+}

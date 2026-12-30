@@ -34,6 +34,7 @@ varying vec2 tex;
 varying vec2 atlas;
 varying vec3 norm;
 varying vec3 vertexLight;
+varying float lakeHeight;
 // FINISHES
 // Look up the irradiance facing each axis on this side of the surface.
 // Offset just past half a cell so the wall itself cannot darken the lookup.
@@ -79,7 +80,7 @@ vec2 receiver(vec3 p,vec3 n){
               +texture2D(transfer,st+d*vec2(1.,-1.)).rg+texture2D(transfer,st-d*vec2(1.,-1.)).rg);
 }
 void main(){
-    if(wp.y<lakeY-.001)discard;
+    if(lakeHeight<lakeY-.001)discard;
     vec3 plan=vec3(-wp.x,-wp.z,wp.y)/.3048;
     if(secondary==2.&&(wp.x-bathPlane.x)*bathPlane.y<.0035)discard;
     if(id==64.){

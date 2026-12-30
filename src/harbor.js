@@ -324,7 +324,7 @@ export function unionHarbor(env){
       normalW=normalize(a*(normal/(span*span)));
       detail=panel;
       st=uv;
-      gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(wp,1.);
     }`;
   function batch(parts,geometry,name,transparent=false){
     const info=new Float32Array(parts.length*4);

@@ -60,19 +60,19 @@ function spray(uniforms){
 
 // The room and its glass can stay cached while the lake moves. Draw real
 // geometry and its mirror separately, then composite both behind that glass.
-export function lakePass(env,level,renderer,openingPass=false){
+export function lakePass(env,level,renderer,openingPass=false,lightweight=false){
  // On direct entry, let the other lanes clear the yacht's sightline.
  const clock=timetable(openingPass?241:0),scene=new T.Scene(),root=new T.Group();
  scene.add(root);
  const lens=new T.PerspectiveCamera(),{batch,shared}=builder(level);
- const upper=new T.WebGLRenderTarget(1,1,{samples:Math.min(4,renderer.capabilities.maxSamples)});
+ const upper=new T.WebGLRenderTarget(1,1,{samples:lightweight?0:Math.min(4,renderer.capabilities.maxSamples)});
  const lower=new T.WebGLRenderTarget(1,1);
  const plane=beaver(batch);
  root.add(terminal(batch,plane,level));
  const uniforms={pixels:{value:1},time:{value:0},sprayPower:{value:0},yellow:{value:0},on:{value:0}};
  const beacons=lanterns(uniforms),mist=spray(uniforms);
  const spar=marker(batch),markers=buoys.map(()=>spar.clone());
- const {boats,motor}=fleet(batch,renderer,env.horizon,uniforms.time,env.ripples);
+ const {boats,motor,invalidateShadows}=fleet(batch,renderer,env.horizon,uniforms.time,env.ripples);
  const wakes=boats.map(()=>new T.Vector4());
  root.add(...markers,...boats,plane.group,beacons,mist);
  Object.assign(env,{
@@ -117,7 +117,7 @@ export function lakePass(env,level,renderer,openingPass=false){
    return -1;
  }
  function watchBoat(i,view){
-   tracking={i,start:state.seconds,rotation:view.quaternion.clone(),fov:view.getEffectiveFOV()};
+   tracking={i,start:state.seconds,rotation:view.quaternion.clone(),fov:view.getEffectiveFOV(),detail:0,aft:0};
    view.zoom=1;
  }
  function sail(view,reverse=false){
@@ -134,7 +134,7 @@ export function lakePass(env,level,renderer,openingPass=false){
  }
  function changeLens(){
    if(tracking?.i!==tinuvielIndex)return;
-   tracking.change={at:state.seconds,from:tracking.detail,to:tracking.detail>.5?0:1};
+   tracking.change={at:state.seconds,from:tracking.detail,aft:tracking.aft,to:tracking.detail>.5?0:1};
  }
  function boatShot(view,reduced){
    const {i,start,rotation,fov}=tracking;
@@ -143,9 +143,15 @@ export function lakePass(env,level,renderer,openingPass=false){
    const featured=i===tinuvielIndex,end=tracking.passage?(unit?32:41):22;
    if(age>=end||visibility<.25){tracking=null;return 'done'}
    const {change}=tracking;
-   const detail=change?T.MathUtils.lerp(change.from,change.to,reduced?1:smooth(0,.86,state.seconds-change.at)):
-     featured&&!reduced?smooth(.179,.346,age/end)*(1-smooth(.707,.85,age/end)):0;
+   // On the departing leg the deck sees the swim platform at a useful
+   // angle. Keep a manual lens selection until the end of the pass.
+   const late=featured&&tracking.passage&&!reduced;
+   const blend=change?(reduced?1:smooth(0,.86,state.seconds-change.at)):0;
+   const detail=change?T.MathUtils.lerp(change.from,change.to,blend):
+     featured&&!reduced?smooth(.179,.346,age/end)*(1-(late?smooth(34.9,39,age):smooth(.707,.85,age/end))):0;
+   const aft=change?change.aft*(1-blend):late?smooth(26.8,32.1,age)*detail:0;
    tracking.detail=detail;
+   tracking.aft=aft;
    // On tall screens, frame the cockpit and the name together. Fitting
    // the entire hull in portrait would barely change the lens at all.
    const portrait=featured?1-smooth(.5,.98,view.aspect):0;
@@ -154,7 +160,12 @@ export function lakePass(env,level,renderer,openingPass=false){
    const height=unit?Math.max(9.34,(unit===9?17.4:15.4)/view.aspect):
      featured?T.MathUtils.lerp(Math.max(24.6,15.5/view.aspect),Math.max(6.6,(15.45-6.92*portrait)/view.aspect),detail):
      Math.max([9.5,21,19][i],(i===2?19:16)/view.aspect);
-   const fit=2*Math.atan(.5*height/target.distanceTo(view.position))*180/Math.PI;
+   if(aft){
+     target.x=T.MathUtils.lerp(target.x,x-(3.83+portrait*.61)*Math.sign(v),aft);
+     target.y=T.MathUtils.lerp(target.y,level+1.92,aft);
+   }
+   const frame=T.MathUtils.lerp(height,Math.max(4.74,(7.75-2*portrait)/view.aspect),aft);
+   const fit=2*Math.atan(.5*frame/target.distanceTo(view.position))*180/Math.PI;
    const enter=reduced||tracking.passage?1:smooth(0,1.18,age),leave=reduced?0:smooth(end-2.2,end,age);
    const wide=new T.Vector3(27,2,300);
    const wideFov=2*Math.atan(Math.tan(23*Math.PI/360)/Math.min(1,view.aspect/1.41))*180/Math.PI;
@@ -191,6 +202,7 @@ export function lakePass(env,level,renderer,openingPass=false){
      m.position.set(x,level+.044*Math.sin(phase),z);
      const heel=i===tinuvielIndex?(-.052-.021*Math.sin(.387*seconds))*Math.sign(v):i===1?.105:i===2?-.083:0;
      if(i===tinuvielIndex)m.setTack(Math.sign(v));
+     if(m.visible)m.prepareShadow();
      m.rotation.set(heel+.014*Math.sin(phase*.77),v<0?Math.PI:0,
        (i===0?.012:0)+.008*Math.sin(phase),'YZX');
      m.material.uniforms.fade.value=visibility;
@@ -260,7 +272,14 @@ export function lakePass(env,level,renderer,openingPass=false){
    if(dock)return departure?'castOff':'tieUp';
    return time<0?'keying':time<3.25?'lights':'tracking';
  }
- return {render,advance,boatAt,watchBoat,sail,changeLens,patrol,
+ function releaseBuffers(){
+   upper.dispose();
+   lower.dispose();
+   invalidateShadows();
+   upper.samples=0;
+ }
+ return {render,advance,boatAt,watchBoat,sail,changeLens,patrol,releaseBuffers,
+   get waves(){return state},
    get unit(){return tracking?.i===0?state.boats[0].unit:0},
    returnPass(view){sail(view,state.boats[tinuvielIndex].v>0)},
    get hunter(){return tracking?.i===tinuvielIndex},

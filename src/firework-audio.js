@@ -1,4 +1,5 @@
 import {needleSite,showDeck} from './landmarks.js';
+import {resource} from './resources.js';
 
 // Still winter air, 5 °C. The fireworks' local +z points at the deck.
 // Looking through the telephoto lens doesn't move the listener.
@@ -43,11 +44,10 @@ export function mixFireworks(reports,samples,rate){
 }
 
 async function soundtrack(reports){
-   const response=await fetch(window.fireworkSamples||'assets/fireworks.wav');
-   if(!response.ok)throw Error('Missing firework samples');
+   const samples=await resource('assets/fireworks.wav');
    const rate=22050;
    const decoder=new OfflineAudioContext(2,1,rate);
-   const reel=await decoder.decodeAudioData(await response.arrayBuffer());
+   const reel=await decoder.decodeAudioData(samples.buffer);
    const mix=mixFireworks(reports,[reel.getChannelData(0),reel.getChannelData(1)],rate);
    const buffer=decoder.createBuffer(2,mix[0].length,rate);
    mix.forEach((channel,i)=>buffer.copyToChannel(channel,i));

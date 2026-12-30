@@ -1,4 +1,5 @@
-import {resource} from './resources.js';
+import {canStand,stairHeight,stepHeight,planStride,walkingPlace} from './walk.mjs';
+import {AssetError,loadAsset,prepareLocalFiles,resource} from './resources.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {note} from './note.js';
@@ -19,6 +20,7 @@ import {schoolProjectView} from './school-project.js';
 import {spots,bindNavigation,arrangeActions} from './navigation.js';
 import {welcome} from './welcome.js';
 import {lakePass} from './lake-pass.js';
+import {dockTethers,floatMotion} from './float-motion.mjs';
 import trafficShader from './traffic.glsl';
 import {trafficView,kenmoreView,elevatorHeight,frameNeedle,needleSite,landmarkHit,landmarkLens,parkView,bridgeView,westViews,homeName} from './landmarks.js';
 import common from './boat.glsl';
@@ -49,24 +51,24 @@ const harborEye=new T.Vector3().fromArray(compact.cams.Marina[0]);
 const harborAim=new T.Vector3(-70.2,7.72,-38.95);
 const harborRotation=new T.Matrix4().lookAt(harborEye,harborAim,new T.Vector3(0,1,0));
 compact.cams['Union Harbor close-up']=[harborEye.toArray(),new T.Quaternion().setFromRotationMatrix(harborRotation).toArray(),.446];
-frames['Union Harbor close-up']=window.harborView||'assets/views/union-harbor-close-up.jpg';
+frames['Union Harbor close-up']='assets/views/union-harbor-close-up.jpg';
 compact.cams['Refrigerator magnets']=fridgeView();
-frames['Refrigerator magnets']=window.fridgeView||'assets/views/refrigerator-magnets.jpg';
+frames['Refrigerator magnets']='assets/views/refrigerator-magnets.jpg';
 const bellName='Ship’s bell';
 compact.cams[bellName]=bellView();
-frames[bellName]=window.bellView||'assets/views/ships-bell.jpg';
+frames[bellName]='assets/views/ships-bell.jpg';
 compact.cams['Homework note']=homeworkView();
-frames['Homework note']=window.homeworkView||'assets/views/homework-note.jpg';
+frames['Homework note']='assets/views/homework-note.jpg';
 compact.cams['Candy dish']=dishView();
-frames['Candy dish']=window.dishView||'assets/views/candy-dish.jpg';
+frames['Candy dish']='assets/views/candy-dish.jpg';
 compact.cams['Belize keepsake']=belizeView();
-frames['Belize keepsake']=window.belizeView||'assets/views/belize-keepsake.jpg';
+frames['Belize keepsake']='assets/views/belize-keepsake.jpg';
 compact.cams['School project']=schoolProjectView();
-frames['School project']=window.schoolView||'assets/views/school-project.jpg';
+frames['School project']='assets/views/school-project.jpg';
 compact.cams.Grinch=grinchView();
-frames.Grinch=window.grinchView||'assets/views/grinch.jpg';
+frames.Grinch='assets/views/grinch.jpg';
 compact.cams['Stamp albums']=albumsView();
-frames['Stamp albums']=window.albumView||'assets/views/stamp-albums.jpg';
+frames['Stamp albums']='assets/views/stamp-albums.jpg';
 // A longer lens from the same spot on the deck, looking southwest.
 // Keep the normal wide framing of Deck to downtown and the guided walk.
 compact.cams['Space Needle']=[
@@ -74,24 +76,24 @@ compact.cams['Space Needle']=[
  new T.Quaternion().setFromEuler(new T.Euler(.046,-2.15,0,'YXZ')).toArray(),
  T.MathUtils.degToRad(8.5)
 ];
-frames['Space Needle']=window.needleView||'assets/views/space-needle.jpg';
+frames['Space Needle']='assets/views/space-needle.jpg';
 const lakeName='Lake traffic',terminalName='Kenmore Air',hunterName='Tinuviel',patrolName='Harbor Patrol';
 const boatView=name=>name===hunterName||name===patrolName;
 compact.cams[patrolName]=trafficView(compact.cams.Terrace[0]);
-frames[patrolName]=window.patrolView||'assets/views/harbor-patrol.jpg';
+frames[patrolName]='assets/views/harbor-patrol.jpg';
 compact.cams[hunterName]=trafficView(compact.cams.Terrace[0]);
-frames[hunterName]=window.tinuvielView||'assets/views/tinuviel.jpg';
+frames[hunterName]='assets/views/tinuviel.jpg';
 compact.cams[terminalName]=kenmoreView(compact.cams.Terrace[0]);
-frames[terminalName]=window.kenmoreView||'assets/views/kenmore-air.jpg';
+frames[terminalName]='assets/views/kenmore-air.jpg';
 compact.cams[lakeName]=trafficView(compact.cams.Terrace[0]);
-frames[lakeName]=window.trafficView||'assets/views/lake-traffic.jpg';
+frames[lakeName]='assets/views/lake-traffic.jpg';
 compact.cams['Gas Works Park']=parkView(compact.cams.Terrace[0]);
-frames['Gas Works Park']=window.parkView||'assets/views/gas-works-park.jpg';
+frames['Gas Works Park']='assets/views/gas-works-park.jpg';
 compact.cams['Aurora Bridge']=bridgeView(compact.cams.Terrace[0]);
-frames['Aurora Bridge']=window.auroraView||'assets/views/aurora-bridge.jpg';
+frames['Aurora Bridge']='assets/views/aurora-bridge.jpg';
 for(const [name,view] of Object.entries(westViews)){
  compact.cams[name]=view(compact.cams.Terrace[0]);
- frames[name]=window.westFrames?.[name]||'assets/views/'+name.toLowerCase().replaceAll(' ','-')+'.jpg';
+ frames[name]='assets/views/'+name.toLowerCase().replaceAll(' ','-')+'.jpg';
 }
 const isLandmark=()=>boatView(active)||active===terminalName||active===lakeName||active==='Space Needle'||active==='Gas Works Park'||active==='Aurora Bridge'||active in westViews;
 studies['Kitchen passage']=studies.Kitchen;
@@ -100,6 +102,7 @@ studies['Deck tree']=studies['Christmas tree'];
 studies.Upstairs=studies['Bedroom windows'];
 studies['Picture window']=studies.Kitchen;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.025,800),mirror=new T.PerspectiveCamera();
+const floats=floatMotion(),{roomView,lakeView}=floats;
 const orbits=['Union Harbor','Tender','Tender bow','Moorage','Waterline','Lakefront','West elevation','North elevation','Bird’s-eye','Lake Union at night'];
 const mid=new T.Vector3(-4.2,2.11,-4.1),lakeY=-.5212;
 let traffic,bathRT,front,rt,renderer,orbitCtrl,ready=false,mode='3d',active='Family room',layer='full',orbit=true,night=false,study=false,sky,water,drag,needFrame=true,dragging=false,failed=false,lastInput=0,staticTime=0,nightOverride=null;
@@ -115,9 +118,11 @@ const isEntrance=()=>active==='Front door';
 const kitchenViews=['Kitchen','Kitchen passage'];
 const bedroomViews=['Upstairs','Primary bedroom','Bedroom windows'];
 const viewLabel=name=>name==='Office'?'Downstairs bedroom':name==='Main bath'?'Downstairs bathroom':name==='Office bedroom'?'Upstairs office / bedroom':name==='Terrace'?'Upper deck':name;
-const initialView=()=>!location.hash||location.hash==='#home-tour'?'Dock approach':['#small-bedroom','#downstairs-bedroom'].includes(location.hash)?'Office':location.hash==='#hall-walk'?'Kitchen passage':location.hash==='#dressing-room'?'Office bedroom':location.hash==='#upper-deck'?'Terrace':spots.find(name=>location.hash==='#'+name.toLowerCase().replaceAll(' ','-').replace('’',''))||'Family room';
+const viewHash=name=>'#'+name.toLowerCase().replaceAll(' ','-').replace('’','');
+const initialView=()=>!location.hash||location.hash==='#home-tour'?'Dock approach':['#small-bedroom','#downstairs-bedroom'].includes(location.hash)?'Office':location.hash==='#hall-walk'?'Kitchen passage':location.hash==='#dressing-room'?'Office bedroom':location.hash==='#upper-deck'?'Terrace':spots.find(name=>location.hash===viewHash(name))||'Family room';
 let textures={},meshes=[],keys=new Set();
 const env={blueHour:{value:0},
+ houseToLake:{value:floats.houseToLake},dockToLake:{value:floats.dockToLake},
  hatScale:{value:hatScale},
  needleDetail:{value:null},
  elevatorHeight:{value:elevatorHeight(23)},
@@ -132,7 +137,7 @@ const env={blueHour:{value:0},
 };
 const loadTexture=async (name,data)=>{
  if(['day','night','aurora','needle','west'].includes(name)&&data.startsWith('assets/'))data+='?v=westlake2';
- const texture=await new T.TextureLoader().loadAsync(data);
+ const texture=await loadAsset(data,url=>new T.TextureLoader().loadAsync(url));
  texture.flipY=false;
  texture.wrapS=texture.wrapT=T.RepeatWrapping;
  if(['needle','park','aurora','west','kenmore'].includes(name)){
@@ -175,6 +180,12 @@ const decode=async()=>{
 };
 const geoVert=`
  uniform float door;uniform vec3 eyePos;uniform float hingeAngle;
+ uniform mat4 houseToLake;
+ varying float lakeHeight;
+ #ifdef TETHER
+ uniform mat4 dockToLake;
+ attribute vec2 tether;
+ #endif
  #ifdef FIR
  attribute vec3 festoon;
  varying vec3 holiday;
@@ -201,7 +212,15 @@ const geoVert=`
    holiday=festoon;
    #endif
    vertexLight=incident;
-   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+   vec4 point=vec4(wp,1.);
+   #ifdef TETHER
+   // Hinged bridge, utility loops and lines stay attached at both ends.
+   point=mix(point,dockToLake*point,tether.x);
+   point=mix(point,houseToLake*vec4(wp,1.),tether.y);
+   #endif
+   vec4 local=modelMatrix*point;
+   lakeHeight=(houseToLake*local).y;
+   gl_Position=projectionMatrix*viewMatrix*local;
  }`;
 const waterVert=`varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
 // Extract filaments from the export so their light and glow follow the actual 3D bulbs.
@@ -304,6 +323,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  });
  const bulbs=treeBulbs(ps);lightGlints(bulbs);
  const crowns=canopy(env);
+ const tethers=new Map();
  let begin=0,first=0;
  for(const [group,name,mat,n,m] of compact.lists){
    if(replaceBoat(name)||name==='North shore | Waterfront apartments'||name.startsWith('Eastlake | Hillside block')||oldPlant(name,mat)||mat===60&&(name==='Kitchen | Sink & taps'||name.startsWith('Vanity | Basin and fittings'))){
@@ -336,6 +356,13 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
    }
    if(group===19)crowns.gather(name,mat,g);
    let material=mats[mat];
+   if(dockTethers(g,group,name,mat)){
+      if(!tethers.has(mat))tethers.set(mat,new T.ShaderMaterial({
+         defines:{TETHER:1},vertexShader:geoVert,fragmentShader:materialShader,uniforms:material.uniforms,
+         side:material.side,transparent:material.transparent,depthWrite:material.depthWrite
+      }));
+      material=tethers.get(mat);
+   }
    if(mat===5&&name.endsWith('· south | Glazing'))material=pierWindows.register(g,material);
    if(name==='Kitchen | Things on the breakfast bar'&&mat===140)labelHomework(g,material);
    let kind=0;
@@ -370,6 +397,16 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  for(const magnet of fridgeMagnets(env,textures.magnetFaces)){scene.add(magnet);meshes.push(magnet);}
  for(const item of stationery(mats)){scene.add(item);meshes.push(item);}
  for(const item of christmasHat(env)){scene.add(item);meshes.push(item);}
+ // Keep the house as the reference frame for the baked lighting, collision
+ // plan, and object picking. The rest of the lake moves inversely in it.
+ for(const m of meshes){
+    const group=m.userData.group;
+    if(m.name==='Waterfront | Stacked kayaks')continue;
+    if((group>=13&&group<=21)||m.name==='Deck | Piling'){
+       m.matrixAutoUpdate=false;
+       m.matrix=m.name==='Dock | Flowers'?floats.dockToHouse:floats.lakeToHouse;
+    }
+ }
  // Insets at the cut wall edges and a plank under the exposed deck corner.
  const trimBox=(a,b,c,d,e,f,mat,group,sky,sun)=>{
    const g=new T.BoxGeometry((b-a)*.3048,(f-e)*.3048,(d-c)*.3048);
@@ -399,9 +436,10 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
    trimBox(t,t+.162,16.693,16.727,3.025,3.175,39,8,.115,.0);
  }
  sky=new T.Mesh(new T.SphereGeometry(580,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:env,vertexShader:waterVert,fragmentShader:common+`
+ uniform mat4 houseToLake;
  void main(){
-    vec3 dir=normalize(wp-cameraPosition);
-    vec3 col=environment(dir,cameraPosition.y-lakeY);
+    vec3 dir=mat3(houseToLake)*normalize(wp-cameraPosition);
+    vec3 col=environment(dir,(houseToLake*vec4(cameraPosition,1.)).y-lakeY);
     // Capture incident radiance at half scale in square-root space.
     if(secondary>2.5)col*=mix(.54,.91,interior)*(1.-.41*isNight);
     gl_FragColor=vec4(col*(1.+.043*interior),1.);
@@ -416,7 +454,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  const map=new T.DataTexture(swell,512,512,T.RGFormat);
  map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.anisotropy=4;map.needsUpdate=true;
  env.ripples.value=map;
- traffic=lakePass(env,lakeY,renderer,boatView(initialView()));
+ traffic=lakePass(env,lakeY,renderer,boatView(initialView()),lightweight);
  water=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:env,defines:{WEST_WATER:1,NEW_YEAR:1},vertexShader:`
  uniform mat4 rayTransform;
  varying vec2 coords;varying vec3 wp;
@@ -438,11 +476,12 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
    blending:T.CustomBlending,blendSrc:T.DstColorFactor,blendDst:T.OneFactor,
    vertexShader:`
      uniform vec3 sun;
+     uniform mat4 houseToLake;
      varying vec4 clip;
      varying vec3 wp;
      varying float facing;
      void main(){
-       wp=position;
+       wp=(houseToLake*vec4(position,1.)).xyz;
        facing=max(0.,dot(normal,vec3(sun.x,-sun.y,sun.z)));
        clip=projectionMatrix*viewMatrix*vec4(wp,1.);
        gl_Position=clip;
@@ -459,7 +498,7 @@ const bathMirrors=[
   {plane:-15.469*.3048,sign:1,disc:new T.Sphere(new T.Vector3(-15.469,14.37,-26.79).multiplyScalar(.3048),.54)}
 ];
 const bathFrustum=new T.Frustum(),bathClip=new T.Matrix4();
-function bathrooms(){
+function bathrooms(camera){
   const {x,y}=camera.position;
   env.bathPlane.value.set(0,0);
   env.bathTex.value=null;
@@ -497,7 +536,7 @@ const isMoorage=()=>active==='Moorage'&&layer==='full'&&mode==='3d';
 function locateHome(){
  const pin=$('homePin');
  if(!isMoorage()){pin.hidden=true;return}
- const roof=positionAt(15,12.6,18.7).project(camera);
+ const roof=positionAt(15,12.6,18.7).project(roomView);
  const x=(roof.x+1)*innerWidth*.5,y=(1-roof.y)*innerHeight*.5;
  pin.hidden=Math.abs(roof.z)>1||x<9||x>innerWidth-9||y<23||y>innerHeight-23;
  if(pin.hidden)return;
@@ -506,26 +545,28 @@ function locateHome(){
  pin.style.top=y+'px';
 }
 // Cache the opaque foreground, glass and reflected shoreline for this view.
-function cacheScene(view){
- pierWindows.render(renderer,scene,sky,env,view);
+function cacheScene(){
+ pierWindows.render(renderer,scene,sky,env,roomView);
  if(!instrument?.active){
-   const look=view.getWorldDirection(new T.Vector3());
-   mirror.position.copy(view.position);mirror.position.y=lakeY*2-view.position.y;
-   look.y*=-1;mirror.up.set(0,1,0).applyQuaternion(view.quaternion);mirror.up.x*=-1;mirror.up.z*=-1;
-   mirror.lookAt(look.add(mirror.position));mirror.projectionMatrix.copy(view.projectionMatrix);mirror.updateMatrixWorld();
+   // The reflection plane stays horizontal even while the deck rolls.
+   const look=lakeView.getWorldDirection(new T.Vector3());
+   mirror.position.copy(lakeView.position);mirror.position.y=lakeY*2-lakeView.position.y;
+   look.y*=-1;mirror.up.set(0,1,0).applyQuaternion(lakeView.quaternion);mirror.up.x*=-1;mirror.up.z*=-1;
+   mirror.lookAt(look.add(mirror.position));mirror.projectionMatrix.copy(lakeView.projectionMatrix);mirror.updateMatrixWorld();
    env.mirrorVP.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+   mirror.applyMatrix4(floats.lakeToHouse);
    sky.visible=true;env.secondary.value=1;
    renderer.setRenderTarget(rt);renderer.render(scene,mirror);renderer.setRenderTarget(null);
    sky.visible=false;env.secondary.value=0;
  }
- env.rayTransform.value.extractRotation(view.matrixWorld).multiply(view.projectionMatrixInverse);
- renderer.setRenderTarget(front);renderer.setClearColor(0x000000,0);renderer.render(scene,view);renderer.setRenderTarget(null);
- contactPass.render(renderer,view);
+ env.rayTransform.value.extractRotation(lakeView.matrixWorld).multiply(lakeView.projectionMatrixInverse);
+ renderer.setRenderTarget(front);renderer.setClearColor(0x000000,0);renderer.render(scene,roomView);renderer.setRenderTarget(null);
+ contactPass.render(renderer,roomView);
 }
 function renderLake(){
- if(celebration?.active)celebration.render(camera);
- traffic.render(camera,env.isNight.value);
- renderer.render(water,camera);
+ if(celebration?.active)celebration.render(lakeView);
+ traffic.render(lakeView,env.isNight.value);
+ renderer.render(water,lakeView);
 }
 function draw(){
  if(!ready||mode!=='3d')return;
@@ -541,29 +582,39 @@ function draw(){
    env.interior.value=T.MathUtils.smoothstep(-x,.065,.672)*threshold;
  }
  camera.updateMatrixWorld();
+ floats.views(camera,orbit,instrument?.active);
  locateHome();
  const onDock=atDock()||(onApproach()&&x>0);
  inspection?.locate(!orbit&&layer==='full'&&!previousView&&!instrument?.active,active,onDock);
- bathrooms();
+ bathrooms(roomView);
  if(layer==='full'){
-   cacheScene(camera);
+   cacheScene();
    renderLake();
    return;
  }
  renderer.render(scene,camera);
 }
 function queue(){needFrame=true;lastInput=performance.now();}
+function resizeBuffers(w,h){
+ if(interrupted)return;
+ // A room change can change the lens without changing the viewport. Don't
+ // clear and reallocate the canvas every time that happens.
+ const budget=lightweight?1650000:3450000;
+ const ratio=Math.min(window.devicePixelRatio||1,lightweight?1.25:1.85,Math.sqrt(budget/(w*h)),
+    renderer.capabilities.maxTextureSize/Math.max(w,h));
+ const width=Math.max(1,Math.floor(w*ratio)),height=Math.max(1,Math.floor(h*ratio));
+ if(canvas.width!==width||canvas.height!==height||renderer.getPixelRatio()!==ratio)
+    renderer.setDrawingBufferSize(w,h,ratio);
+ const rw=Math.min(lightweight?1100:1600,Math.ceil(w*ratio*.85));
+ front.setSize(width,height);
+ bathRT.setSize(Math.min(1050,rw),Math.max(1,Math.round(Math.min(1050,rw)*h/w)));
+ rt.setSize(rw,Math.max(1,Math.round(rw*h/w)));
+}
 function resize(){
  if(!ready)return;
  inspection?.resize();letter?.resize();
  const w=Math.max(innerWidth,1),h=Math.max(innerHeight,1);
- const ratio=Math.min(window.devicePixelRatio||1,1.85,Math.sqrt(3450000/(w*h)));
- renderer.setPixelRatio(ratio);
- renderer.setSize(w,h,false);
- const rw=Math.min(1600,Math.ceil(w*ratio*.85));
- front.setSize(Math.floor(w*ratio),Math.floor(h*ratio));
- bathRT.setSize(Math.min(1050,rw),Math.max(1,Math.round(Math.min(1050,rw)*h/w)));
- rt.setSize(rw,Math.max(1,Math.round(rw*h/w)));
+ resizeBuffers(w,h);
  camera.aspect=w/h;
  if(instrument?.active)return instrument.resize();
  if(showPreset&&!previousView)showFraming(camera,active==='Space Needle');
@@ -647,6 +698,7 @@ function floor(value){
  orbitCtrl.update();resize();labels();
 }
 function focus(name){
+ cancelStride();
  showPreset=false;
  if(celebration?.active&&boatView(name))name=lakeName;
  traffic?.release();manualLens=false;
@@ -735,7 +787,7 @@ function labels(){
  $('pierWalk').hidden=!aerial;
  $('dockTour').hidden=!dock;
  $('dockTitle').textContent=aerial?'Eastlake · Fairview Ave E':'Dox #16';
- $('dockHint').textContent=aerial?'16 homes on the dock · Drag to orbit':'Drag to look · Tap the door to enter';
+ $('dockHint').textContent=aerial?'16 homes on the dock · Drag to orbit':'Tap to walk · Drag to look · Tap the door to enter';
  if(gallery)$('pickup').hidden=true;
  $('tree').hidden=gallery||active==='Christmas tree';
  $('portrait').hidden=active!=='Christmas tree'&&active!=='Deck tree';
@@ -764,14 +816,14 @@ function labels(){
  $('walk').textContent=deckStart?'Walk onto deck':galleyStart?'Walk into kitchen':'Walk inside';
  $('exterior').hidden=aerial||gallery;
  $('exterior').textContent='Moorage';
- $('mode').hidden=failed;
- $('mode').textContent=gallery?'Back to 3D':'Saved views';
+ $('mode').textContent=failed?'Try 3D again':gallery?'Back to 3D':'Saved views';
  $('time').hidden=gallery||showing;
  $('reset').hidden=gallery||walking||dock;
  $('hereName').textContent=viewLabel(active);
  arrangeActions();
  $('pad').hidden=gallery||orbit;
- $('hint').textContent=isEntrance()&&!gallery?'Click the door to open or close · WASD to walk · Hold Shift to pan':gallery?(study?(wide?'Tap the panorama to enlarge':active==='Family room'?'Family photograph':'Reference photograph'):'Blender render'):(layer!=='full'?'Double-click a room to enter':orbit?'Drag to orbit · Scroll to zoom':'Drag to look · WASD or arrows to walk · Hold Shift to pan');
+ const moveHint=matchMedia('(pointer: coarse)').matches?'Tap to walk':'Click to walk';
+ $('hint').textContent=isEntrance()&&!gallery?moveHint+' · Drag to look · Tap the door to open or close':gallery?(study?(wide?'Tap the panorama to enlarge':active==='Family room'?'Family photograph':'Reference photograph'):'Blender render'):(layer!=='full'?'Double-click a room to enter':orbit?'Drag to orbit · Scroll to zoom':moveHint+' · Drag to look · WASD or arrows to walk');
  if(!gallery&&previousView)$('hint').textContent='Drag to pan · Click again or press Esc to zoom out';
  else if(!gallery&&active===hunterName)$('hint').textContent='Tinuviel · Hunter 41 AC';
  else if(!gallery&&active===patrolName)$('hint').textContent='Seattle Police · Harbor Patrol';
@@ -784,7 +836,7 @@ function labels(){
  else if(!gallery&&active==='Grinch')$('hint').textContent='Tap the Grinch to pick him up · Drag to look around';
  else if(!gallery&&active==='Candy dish')$('hint').textContent='Tap the dish to pick it up · Drag to look around';
  else if(!gallery&&active==='Belize keepsake')$('hint').textContent='Tap the bird to pick it up · Drag to look around';
- else if(active===bellName||(!gallery&&kitchenViews.includes(active)))$('hint').textContent=gallery?'Tap the bell to ring it':'Tap the bell to ring it · Drag to look around';
+ else if(active===bellName||(!gallery&&kitchenViews.includes(active)))$('hint').textContent=gallery?'Tap the bell to ring it':moveHint+' · Drag to look · Tap the bell to ring it';
  else if(!gallery&&active==='Piano')$('hint').textContent='Select the piano to play · Drag to look around';
  else if(!gallery&&active==='Aurora Bridge')$('hint').textContent='Click the Aurora Bridge to zoom in · Drag to look';
  else if(!gallery&&active==='Gas Works Park')$('hint').textContent='Click Gas Works Park to zoom in · Drag to look';
@@ -793,7 +845,8 @@ function labels(){
  else if(!gallery&&['Deck to downtown','Downtown at night','Space Needle'].includes(active))
     $('hint').textContent='Click the Space Needle to zoom in · Drag to look';
  if(gallery){
-   $('photo').src=study?studies[active]:portrait?studies['Tree portrait']:frames[active];
+   const file=study?studies[active]:portrait?studies['Tree portrait']:frames[active];
+   $('photo').src=window.tourFiles?.[file]||file;
    $('photo').alt=active===bellName?'A brass ship’s bell above the green notes. Tap to ring it.':
      active==='Refrigerator magnets'?'Yay! Science!, Yay! Geeks!, a sea turtle photo, a spotted turtle and a pink owl on the refrigerator':
      active==='Homework note'?homeworkMessage:(study?'Original photograph of ':isLandmark()?'View from the deck of ':'Blender render of ')+active;
@@ -825,7 +878,7 @@ function jumpToPlan(e){
  queue();
 }
 function doorToggle(){
- if(journey||(isEntrance()&&$('door').disabled))return;
+ if((journey&&!journey.paused)||(isEntrance()&&$('door').disabled))return;
  doorOpen=!doorOpen;
  labels();queue();
 }
@@ -1074,6 +1127,7 @@ function pauseForExploration(){
  labels();
 }
 function playPause(){
+ cancelStride();
  if(!inWalk())return;
  const walk=tour||journey;
  if(!walk.paused)return pauseForExploration();
@@ -1141,6 +1195,7 @@ function beginTour(hallOnly=false,walkOnly=false){
  chapter(0,false);
 }
 function chapter(i,skip,elapsed){
+ cancelStride();
  if(i>=tour.chapters.length){stopTour(false);return}
  tour.index=Math.max(i,0);
  const c=tour.chapters[tour.index];
@@ -1215,12 +1270,17 @@ function moveLeaf(dt){
 }
 function doorHit(e){
  const ray=new T.Raycaster();
- ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
+ ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),roomView);
  const origin=positionAt(1.869,14.441,0);
  ray.ray.origin.sub(origin).applyAxisAngle(camera.up,-hingeAngle.value).add(origin);
  ray.ray.direction.applyAxisAngle(camera.up,-hingeAngle.value);
  const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),4.4313348),new T.Vector3());
  return point&&point.x> -1.396&&point.x< -.573&&point.y>.018&&point.y<2.13;
+}
+function doorAt(e){
+ if(!ready||orbit||previousView||mode!=='3d'||level!==0)return false;
+ const x=-camera.position.x/.3048,z=-camera.position.z/.3048;
+ return (atDock()||(x<5.95&&x> -6&&z>10.8&&z<19.9))&&doorHit(e);
 }
 function tableAt(e){
  return ready&&!orbit&&mode==='3d'&&!atDock()&&!previousView?tableHit(e,letter.sheet):null;
@@ -1241,11 +1301,11 @@ function pianoAt(e){
  return ready&&!orbit&&mode==='3d'&&!atDock()&&!previousView&&instrument.hit(e);
 }
 function landmarkAt(e){
- return ready&&mode==='3d'&&layer==='full'&&!atDock()&&!traffic.following&&landmarkHit(e,camera,renderer,front);
+ return ready&&mode==='3d'&&layer==='full'&&!atDock()&&!traffic.following&&landmarkHit(e,lakeView,renderer,front);
 }
 function boatAt(e){
  return active===lakeName&&ready&&mode==='3d'&&layer==='full'&&!env.isNight.value&&!traffic.following?
-   traffic.boatAt(e,camera):-1;
+   traffic.boatAt(e,lakeView):-1;
 }
 function toggleLandmark(name){
  if(!previousView&&active===homeName&&(!name||name===homeName))return focus('Westlake marinas');
@@ -1325,6 +1385,7 @@ function watchFlight(takeoff){
  labels();queue();
 }
 function hook(){
+ $('dismissError').onclick=()=>{$('error').hidden=true};
  $('lakeTraffic').onclick=()=>focus(lakeName);
  $('sailTinuviel').onclick=()=>focus(hunterName);
  $('watchPatrol').onclick=()=>focus(patrolName);
@@ -1390,6 +1451,12 @@ function hook(){
  window.addEventListener('hashchange',()=>{if(mode==='gallery'&&!failed)$('mode').click();routeFromURL();});
  $('reset').onclick=()=>layer!=='full'?floor(layer):focus(active);
  $('mode').onclick=()=>{
+    if(failed){
+       // Start clean after a permanent failure, at the room being browsed.
+       if(active!==initialView())history.replaceState(null,'',viewHash(active));
+       location.reload();
+       return;
+    }
     if(traffic?.following&&!boatView(active))focus(lakeName);
     if(previousView)toggleLandmark();
     stopTour();portrait=false;mode=mode==='3d'?'gallery':'3d';study=false;
@@ -1418,6 +1485,8 @@ function hook(){
     b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(b.dataset.move);
  });
  canvas.ondblclick=jumpToPlan;
+ // Stop immediately on a new press, including controls outside the canvas.
+ window.addEventListener('pointerdown',cancelStride,true);
  // Open on the completed click. On touchscreens the compatibility click
  // after pointerup would otherwise land on a stamp in the new dialog.
  let pendingPick=null;
@@ -1428,7 +1497,7 @@ function hook(){
  };
  canvas.onpointerdown=e=>{
    pendingPick=null;
-   if(!e.isPrimary||e.button!==0){pressedAt=null;return;}
+   if(!e.isPrimary||e.button!==0){pressedAt=drag=null;return;}
    finishZoom();
    pressedAt=[e.clientX,e.clientY];
    if(orbit)return;
@@ -1437,7 +1506,7 @@ function hook(){
  canvas.onpointermove=e=>{
     if(!e.isPrimary)return;
     if(!drag&&!pressedAt){
-       canvas.style.cursor=bellAt(e)||tableAt(e)!=null||pianoAt(e)||inspection?.hit(e)||(atDock()&&doorHit(e))?'pointer':
+       canvas.style.cursor=bellAt(e)||tableAt(e)!=null||pianoAt(e)||inspection?.hit(e)||doorAt(e)?'pointer':
           !e.buttons&&boatAt(e)>=0?'zoom-in':
           !e.buttons&&landmarkAt(e)?(previousView||active===homeName?'zoom-out':'zoom-in'):'';
        return;
@@ -1462,18 +1531,20 @@ function hook(){
       else if(pick!=null)pendingPick=pick;
       else if(inspection?.hit(e,true))inspection.open();
       else if(pianoAt(e))instrument.open();
-      else if(atDock()){if(doorHit(e))enterHome();}
+      else if(atDock()&&doorHit(e))enterHome();
       else if(boat>=0){
         traffic.watchBoat(boat,camera);canvas.style.cursor='';labels();queue();
       }
       else if(landmark)toggleLandmark(landmark);
-      else if((isEntrance()||active==='Dock approach'||active==='Entry hall'||active==='Buddha')&&doorHit(e))doorToggle();
+      else if(doorAt(e))doorToggle();
+      else startStride(e);
    }
    drag=pressedAt=null;
  };
  canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(e.isPrimary)pressedAt=drag=null;};
  canvas.addEventListener('wheel',e=>{
     if(orbit)return;
+    cancelStride();
     pauseForExploration();
     markExplored();
     finishZoom();
@@ -1481,8 +1552,13 @@ function hook(){
     camera.updateProjectionMatrix();queue();
  },{passive:true});
  window.addEventListener('resize',resize);
- window.addEventListener('blur',()=>{keys.clear();shiftHeld=false;drag=pressedAt=null;});
+ window.addEventListener('blur',holdView);
  window.addEventListener('keydown',e=>{
+    if(interrupted&&!failed)return;
+    if(stride){
+       cancelStride();
+       if(e.key==='Escape')return;
+    }
     if($('tools').open)return;
     shiftHeld=e.shiftKey;
     if(letter?.active||collection?.active||instrument?.active||e.defaultPrevented||inspection?.held||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
@@ -1521,84 +1597,80 @@ function hook(){
     keys.delete(keyMap[e.key.toLowerCase()]);
  });
 }
-// Walkable paths in the floor plan's original feet, including the U-shaped stair.
-const mainAreas=[
-  [.54,18.52,.66,9.82],[5.86,18.45,9.78,14.11],
-  [2.45,4.72,10.91,14.1],[3.16,6.23,11.08,13.67],[2.41,4.09,13.85,15.49],
-  [18.28,19.45,5.86,12.24],[19.2,26.79,5.58,12.36],[19.18,20.2,12.06,12.65],
-  [20.01,22.31,4.31,5.96],
-  [5.99,7.99,13.78,20.64],[1.87,10.28,20.36,28.86],
-  // The stair landing leads to the short hall behind the bell. Turn
-  // through the opening between the end of the cooktop and the far jamb.
-  [15.63,17.92,13.77,17.55],[15.99,17.92,17.36,23.44],
-  [16.01,22.13,18.99,20.94],[19.27,22.13,17.38,23.8],
-  [20.47,22.36,23.15,26.16],
-  // The cross hall runs back to the small bedroom, clear of the stair
-  // enclosure. Only the side opening above connects to the galley.
-  [9.45,17.92,21.926,23.44],
-  [14.405,16.002,23.21,24.966],[13.639,15.914,24.54,28.7],
-  [-.66,29.03,-3.21,-.52],[-.66,-.42,-1.1,30.5],[-.53,.56,10.82,15.56],
-  [-.6,4.28,15.22,19.3],[-.6,.61,16.74,30.5],
-  [-.66,29.03,30.25,30.52],[28.04,29.11,-1.91,30.49],
-  [26.49,28.37,13.74,30.37],[19.49,28.8,-.86,4.52],
-  [-.6,.38,11.46,13.4]
-];
-const upperAreas=[
- [15.73,26.87,15.34,26.36],[15.1,16.1,18.53,20.85],
- [9.24,16.63,21.87,23.68],[7.76,10.02,21.96,23.55],
- [.57,8.11,15.22,23.68],[.63,5.26,23.34,29.15],
- [11.2,12.6,23.43,25.11],[6.9,15.15,24.87,28.9],[10.19,11.94,24.57,25.08],
- // Full upper deck and the open half of the bedroom slider, in plan feet.
- [20.32,22.39,13.41,15.97],[19.76,26.78,5.62,13.88]
-];
-const mainObstacles=[
- // Window sofa, dark settee with the hanging throws, and coffee table.
- [5.775,13.99,.5,3.923],[13.83,17.78,1.25,8.56],
- [5.43,10.65,4.19,6.26],
- [.25,3.47,.41,6.42],[1.325,5.114,6.21,9.54],
- // Bench under the keys, projecting keyboard and instrument case.
- [17.86,18.62,12.58,14.18],
- [9.76,13.46,11.4,12.98],[8.87,14.31,12.01,14.39],[13.68,15.47,12.9,14.23],
- [20.10,21.92,11.62,13.36],[24.23,26.05,11.62,13.36],
- [23.119,24.813,5.827,7.58],[22.615,24.31,10.013,11.88],[24.81,26.28,7.815,9.534],
- // Main-floor twin and headboard flush in the window corner. Keep the foot clear.
- [1.3,5.18,19.99,27.04],
- [12.12,13.6,24.47,29.4],[15.886,16.78,24.35,26.84],
- [26.05,29.43,16.01,28.16],[7.12,12.52,-1.65,-.17]
-];
-const upperObstacles=[
- // Floating bed, desk and swivel chair. Leave a clear walk to the overlook.
- [.225,8.5,14.825,18.03],[.22,5.83,26.86,29.6],[2.146,4.91,24.58,27.31],
- // The chest is against the terrace wall. Keep the aisle in front of the closet open.
- [15.939,18.813,14.842,16.771],[19.37,27.4,17.69,25.43],
- [24.93,27.03,16.84,17.92],[24.93,27.03,25.17,26.279],
- // Vanity, glass shower enclosure and toilet, in plan feet.
- [13.52,16.06,25.03,28.52],[6.21,9.01,24.39,29.43],[9.297,11.05,27.047,29.46]];
-const contains=(r,x,z)=>x>=r[0]&&x<=r[1]&&z>=r[2]&&z<=r[3];
-const canStand=(x,z,up)=>{
- if(!up&&x>=-7.43&&x<=-2.98&&z>=-1.51&&z<=282.9){
-   if(z>253.52)return x>=-7.38&&x<=-3.09;
-   if(x>=-3.7&&[4.36,8.9,10.16,18.21,23.01,27.35,29.54,76,111.47,159,203,245].some(y=>Math.abs(z-y)<.86))return false;
-   if(x<=-6.72&&[12.28,13.7,17.23,22.1,31.09,54,96.5,139,183,222].some(y=>Math.abs(z-y)<.84))return false;
-   return true;
- }
- if(!up&&x>=-3.72&&x<.45&&z>=15.64&&z<18.04)return true;
- if(!(up?upperAreas:mainAreas).some(b=>contains(b,x,z)))return false;
- if((up?upperObstacles:mainObstacles).some(b=>contains(b,x,z)))return false;
- if(!up&&Math.hypot(x-1.318,z-15.37)<.72)return false;
- if(!up&&Math.hypot(x-26.645,z+.916)<1.79)return false;
- if(!up&&Math.hypot(x-23.43,z-8.757)<1.99)return false;
- return true;
-};
-const stairHeight=(x,z)=>{
- if(x<9.18||x>15.88||z<15.21||z>20.83)return null;
- // Keep the visitor in front of the pine case on the first half of the turn.
- if(x<9.82&&z<18.29)return null;
- if(x>11.16&&Math.abs(z-18.04)<.29)return null;
- return 4.55+(z<18?-4.55:4.55)*T.MathUtils.clamp((x-11.4)/3.82,0,1);
-};
 let level=0;
 let shiftHeld=false;
+let stride=null;
+function cancelStride(){
+ stride=null;
+ $('stepMark').hidden=true;
+}
+function eyeHeight(){
+ const p=camera.position;
+ const bank=p.x>.72&&p.x<2.39?T.MathUtils.clamp((-p.z/.3048-254)*.14,0,2.8):0;
+ return (4.78+level+bank)*.3048;
+}
+function startStride(e){
+ if(!ready||mode!=='3d'||orbit||layer!=='full'||isLandmark()||previousView||zoomFrame||
+    traffic.following||inspection?.held||instrument?.active||collection?.active||letter?.active||keys.size)return;
+ const point=new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight);
+ const ray=new T.Raycaster();
+ ray.setFromCamera(point,roomView);
+ const p=camera.position,d=ray.ray.direction;
+ const path=planStride(-p.x/.3048,-p.z/.3048,level,p.y/.3048-level,-d.x,-d.z,d.y);
+ if(!path)return;
+ const look=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');
+ const turn=T.MathUtils.euclideanModulo(path.heading-look.y+Math.PI,2*Math.PI)-Math.PI;
+ if(atDock())stopTour(false);
+ pauseForExploration();
+ markExplored();
+ if(camera.near>.025){camera.near=.025;camera.updateProjectionMatrix()}
+ const mark=$('stepMark');
+ mark.style.left=e.clientX+'px';mark.style.top=e.clientY+'px';
+ mark.hidden=false;
+ mark.animate(reduce.matches?[{opacity:1},{opacity:0}]:
+    [{opacity:1,scale:.62},{opacity:.94,scale:1,offset:.36},{opacity:0,scale:1.35}],
+    {duration:410,fill:'forwards'});
+ // A short acceleration and braking phase keeps successive taps responsive.
+ const travel=path.distance*.3048/1.45;
+ const ramp=Math.min(.19,travel*.52);
+ const close=camera.fov<42||Math.abs(p.y-eyeHeight())>.48;
+ const duration=Math.max(close ? .6 : .22,travel+ramp);
+ const bend=path.face===null?0:T.MathUtils.euclideanModulo(path.face-path.heading+Math.PI,2*Math.PI)-Math.PI;
+ stride={path,look,turn,bend,duration,ramp,age:0,initialY:p.y,close,fov:camera.fov};
+ if(reduce.matches)advanceStride(duration);
+}
+function advanceStride(dt){
+ const {path,look,turn,bend,duration,ramp,initialY,close,fov}=stride;
+ const t=stride.age=Math.min(duration,stride.age+dt);
+ const left=duration-t;
+ const along=t<ramp?t*t/(2*ramp):left<ramp?duration-ramp-left*left/(2*ramp):t-ramp/2;
+ const dist=path.distance*along/(duration-ramp);
+ const x=path.x+path.ax*dist,z=path.z+path.az*dist;
+ const p=camera.position;
+ // Reduced motion jumps directly to the already checked end of the path.
+ const floor=t===duration||path.settle?path.level:stepHeight(x,z,level);
+ if(floor===null)return cancelStride();
+ level=floor;
+ p.x=-x*.3048;p.z=-z*.3048;
+ const ease=T.MathUtils.smoothstep(t,0,Math.min(duration,close ? .6 : .42));
+ p.y=T.MathUtils.lerp(initialY,eyeHeight(),ease);
+ const landing=T.MathUtils.smoothstep(t,duration*.46,duration);
+ let pitch=look.x;
+ if(close){
+   pitch=T.MathUtils.lerp(look.x,-.17,ease);
+   camera.fov=T.MathUtils.lerp(fov,64,ease);camera.updateProjectionMatrix();
+ }
+ if(path.face!==null)pitch=T.MathUtils.lerp(pitch,path.face===Math.PI/2?(path.az>0 ? .19 : -.34):-.13,landing);
+ camera.rotation.set(pitch,look.y+turn*ease+bend*landing,0,'YXZ');
+ if(t===duration){
+   stride=null;
+   if(!inWalk()){
+     const place=walkingPlace(x,z,level);
+     if(active!==place){active=select.value=place;labels()}
+   }
+ }
+ queue();
+}
 function markExplored(){
  if(traffic.following){traffic.release();manualLens=true;labels()}
  if(inWalk()&&!previousView)(tour||journey).explored=true;
@@ -1633,28 +1705,24 @@ function walk(dt,panOnly=false){
  const p=camera.position;
  const tryStep=(dx,dz)=>{
    const x=-(p.x+dx)/.3048,z=-(p.z+dz)/.3048;
-   const stair=stairHeight(x,z);
-   let target=level>4.55?9.1:0;
-   if(stair!==null&&Math.abs(level-stair)<.62)target=stair;
-   else if(Math.abs(level-target)>.65||!canStand(x,z,target>0))return;
+   const target=stepHeight(x,z,level);
+   if(target===null)return;
    level=target;p.x+=dx;p.z+=dz;
  };
  tryStep(dir.x,0);tryStep(0,dir.z);
- const bank=p.x>.72&&p.x<2.39?T.MathUtils.clamp((-p.z/.3048-254)*.14,0,2.8):0;
- p.y=T.MathUtils.lerp(p.y,(4.78+level+bank)*.3048,Math.min(1,dt*13));
+ p.y=T.MathUtils.lerp(p.y,eyeHeight(),Math.min(1,dt*13));
  queue();
 }
 const reduce=matchMedia("(prefers-reduced-motion: reduce)");
 let prev=performance.now(),lastWater=0;
-function tick(t){
- if(failed)return;
+function animate(t){
  const elapsed=Math.max(0,(t-prev)*.001);prev=t;
  const dt=Math.min((tour||journey) ? .19 : .072,elapsed);
  const showing=celebration?.active;
- if(showing&&!document.hidden)celebration.advance(t,camera);
+ if(showing&&!document.hidden)celebration.advance(t,lakeView);
  if(inspection?.held||letter?.active){
     if(!document.hidden)(letter?.active?letter:inspection).paint(dt);
-    requestAnimationFrame(tick);return;
+    return;
  }
  if(mode==='3d'){
     if(!document.hidden&&(!reduce.matches||traffic.following)){
@@ -1679,6 +1747,7 @@ function tick(t){
        const walkState=tour||journey;
        if(atDock()||previousView||!walkState||walkState.paused){
           if(keys.size&&!orbit)walk(Math.min(.072,dt),atDock()||!!previousView);
+          else if(stride)advanceStride(Math.min(.072,dt));
        }else if(tour)tourFrame(dt);
        else enter(dt);
     }
@@ -1688,25 +1757,118 @@ function tick(t){
  // Start partway up, in clear view from the lake. Use the same position
  // for full redraws, the idle lake pass, and day/night lighting changes.
  env.elevatorHeight.value=elevatorHeight(23+(reduce.matches?0:Math.max(0,t-elevatorStart)*.001));
- const lakeInterval=showing||active==='Space Needle'||active===lakeName||active===terminalName?32:t-lastInput>65000?185:49;
- if(needFrame&&mode==='3d'&&!document.hidden){
+ // Keep the deck moving smoothly during a long look out the window.
+ // The cheap idle lake pass can slow right down between waves.
+ const idleInterval=floats.moving?65:185;
+ const lakeInterval=showing||active==='Space Needle'||active===lakeName||active===terminalName?32:t-lastInput>65000?idleInterval:49;
+ const afloat=layer==='full'&&!reduce.matches;
+ const lakeDue=!collection?.active&&!instrument?.active&&layer==='full'&&(afloat||showing)&&t-lastWater>=lakeInterval;
+ // Return to level even if Reduce Motion switches on partway through a wake.
+ if(mode==='3d'&&!document.hidden&&(needFrame||lakeDue||(!afloat&&floats.moving))){
    env.timer.value=reduce.matches?0:t*.001;
-   needFrame=false;
-   draw();lastWater=t;
- }else if(!collection?.active&&!instrument?.active&&mode==='3d'&&layer==='full'&&!document.hidden&&(!reduce.matches||showing)&&t-lastWater>=lakeInterval){
-   env.timer.value=reduce.matches?0:t*.001;renderLake();lastWater=t;
+   const changed=floats.update(env.timer.value,afloat?traffic.waves:null,env.isNight.value);
+   if(needFrame||changed)draw();
+   else renderLake();
+   needFrame=false;lastWater=t;
+ }
+}
+// Keep one animation loop through a graphics reset. Three rebuilds GPU
+// resources. The tour must redraw the cached shadows and reflections.
+let interrupted=false,lightweight=false,restoreTimer;
+const sunMaps=[];
+function tick(t){
+ if(failed)return;
+ if(!interrupted){
+   try{animate(t)}
+   catch(error){
+     if(!renderer.getContext().isContextLost())return fallback(error);
+   }
  }
  requestAnimationFrame(tick);
 }
-function fallback(e){
+function fallback(e,message){
  if(failed)return;
+ clearTimeout(restoreTimer);
+ const view=ready?active:initialView();
+ failed=true;
  celebration?.close();
- letter?.close();collection?.close();instrument?.close();inspection?.restore();$('pickup').hidden=true;failed=true;ready=false;console.error(e);
- if(!ready)active=initialView();
+ letter?.close();collection?.close();instrument?.close();inspection?.restore();
+ if(orbitCtrl)orbitCtrl.enabled=false;
+ ready=false;
+ console.error(e);
+ $('navigation').inert=false;
  mode='gallery';$('loading').hidden=true;$('navigation').hidden=false;
- $('error').hidden=false;focus(active);
+ if(e instanceof AssetError&&e.file==='local-assets.js'){
+    $('errorMessage').textContent='The local 3D files are missing. Open Dox 16.html for the standalone tour or browse saved views here.';
+ }else{
+    $('errorMessage').textContent=(message||(e instanceof AssetError?
+       'The tour couldn’t load '+e.file+'.':'The 3D view couldn’t open.'))+' You can browse saved views or try 3D again.';
+ }
+ $('error').hidden=false;focus(view);
+}
+function waitForGraphics(){
+ clearTimeout(restoreTimer);
+ // A background tab may have to become visible before Chrome restores it.
+ if(interrupted&&!failed&&!document.hidden){
+   restoreTimer=setTimeout(()=>fallback(Error('WebGL restoration timed out'),
+     'The 3D view was interrupted.'),10000);
+ }
+}
+function graphicsLost(event){
+ event.preventDefault();
+ if(failed||interrupted)return;
+ interrupted=true;
+ lightweight=true;
+ holdView();
+ $('navigation').inert=true;
+ canvas.inert=true;
+ status.textContent='Restoring your view…';
+ if(mode==='3d')$('loading').hidden=false;
+ waitForGraphics();
+ // Detach Three's disposal callbacks while the old context is lost.
+ // Otherwise a later resize tries to delete handles in the new context.
+ for(const target of [front,bathRT,rt])target?.dispose();
+ contactPass?.release();
+ for(const map of sunMaps)map.release();
+ pierWindows.invalidate();
+ traffic?.releaseBuffers();
+ inspection?.release();
+ letter?.release();
+}
+function present(){
+ if(failed||interrupted)return;
+ try{
+    if(lightweight)front.samples=0;
+    resizeBuffers(Math.max(1,innerWidth),Math.max(1,innerHeight));
+    floats.update(0,null);
+    for(const map of sunMaps)map.render();
+    if(inspection.held||letter.active)(letter.active?letter:inspection).paint(0);
+    else draw();
+ }catch(error){
+    // A reset can interrupt the first upload before Chrome sends the event.
+    if(!renderer.getContext().isContextLost())fallback(error);
+    return;
+ }
+ if(renderer.getContext().isContextLost())return;
+ prev=performance.now();
+ needFrame=false;
+ canvas.inert=false;
+ $('navigation').inert=false;
+ $('navigation').hidden=false;
+ $('loading').hidden=true;
+}
+function graphicsRestored(){
+ if(failed||!interrupted)return;
+ clearTimeout(restoreTimer);
+ interrupted=false;
+ // During startup the pending loads still own the first frame.
+ if(!ready)return;
+ inspection.resize();
+ letter.resize();
+ present();
 }
 function holdView(){
+ cancelStride();
  drag=pressedAt=null;keys.clear();shiftHeld=false;canvas.style.cursor='';
 }
 async function init(){
@@ -1714,46 +1876,62 @@ async function init(){
  // The albums also work in the saved views on devices without WebGL.
  collection=albums({reduce,stop:holdView});
  $('browseStamps').onclick=()=>collection.open();
- renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false});
- renderer.debug.onShaderError=(gl,p,v,f)=>{throw new Error('GL shader: '+gl.getShaderInfoLog(v)+' '+gl.getShaderInfoLog(f))};
- canvas.addEventListener('webglcontextlost',()=>fallback(Error('WebGL context lost')));
+ await prepareLocalFiles();
+ let context=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance',alpha:false});
+ if(!context){
+    lightweight=true;
+    await new Promise(resolve=>setTimeout(resolve,450));
+    context=canvas.getContext('webgl2',{antialias:false,alpha:false});
+ }
+ if(!context)return fallback(Error('WebGL 2 context unavailable'),'The browser couldn’t start WebGL 2.');
+ renderer=new T.WebGLRenderer({canvas,context});
+ renderer.debug.onShaderError=(gl,p,v,f)=>{
+    if(!gl.isContextLost())throw new Error('GL shader: '+gl.getProgramInfoLog(p)+' '+gl.getShaderInfoLog(v)+' '+gl.getShaderInfoLog(f));
+ };
+ // Run after Three's own context listeners have rebuilt its internal state.
+ canvas.addEventListener('webglcontextlost',graphicsLost);
+ canvas.addEventListener('webglcontextrestored',graphicsRestored);
+ document.addEventListener('visibilitychange',waitForGraphics);
  status.textContent='Loading wood, glass and water…';
- const tasks=Object.entries({...images,lights:compact.lights,needle:window.needleDetail||'assets/textures/needle.png',
-    magnetFaces:window.magnetFaces||'assets/textures/magnets.jpg',
-    park:window.parkDetail||'assets/textures/gas-works.jpg',
-    kenmore:window.kenmoreDetail||'assets/textures/kenmore.jpg',
-    west:window.westDetail||'assets/textures/westlake.jpg',
-    aurora:window.auroraDetail||'assets/textures/aurora.jpg'}).map(([i,url])=>loadTexture(i,url));
- if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms',window.roomAtlas||'assets/rooms.jpg?v=daylight'));
- const [data,swell,transfer,daylight]=await Promise.all([decode(),resource(window.swell),resource(window.transferMap||'assets/transfer.bin',true),
-    resource(window.daylightMap||'assets/daylight.bin',true),...tasks,loadTexture('panorama',studies.Kitchen)]);
+ const tasks=Object.entries({...images,lights:compact.lights,needle:'assets/textures/needle.png',
+    magnetFaces:'assets/textures/magnets.jpg',
+    park:'assets/textures/gas-works.jpg',
+    kenmore:'assets/textures/kenmore.jpg',
+    west:'assets/textures/westlake.jpg',
+    aurora:'assets/textures/aurora.jpg'}).map(([i,url])=>loadTexture(i,url));
+ if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms','assets/rooms.jpg?v=daylight'));
+ const [data,swell,transfer,daylight]=await Promise.all([decode(),resource(window.swell),resource('assets/transfer.bin',true),
+    resource('assets/daylight.bin',true),...tasks,loadTexture('panorama',studies.Kitchen)]);
+ if(failed)return;
  compact.mats.forEach((mat,i)=>{if(mat.name.startsWith('zz ')&&mat.extras?.art_gain)textures[i]=textures.panorama});
- status.textContent='Applying light and reflections…';
+ if(!interrupted)status.textContent='Applying light and reflections…';
  build(data,swell,transfer,daylight);
- bell=shipsBell(camera,meshes);
- tableHit=bindAlbums({scene,meshes,camera,night:env.isNight});
- instrument=piano({camera,meshes,queue,resize,sit:holdView});
+ bell=shipsBell(roomView,meshes);
+ tableHit=bindAlbums({scene,meshes,camera:roomView,night:env.isNight});
+ instrument=piano({camera,roomView,meshes,queue,resize,sit:holdView});
  const shadow=sunMap(renderer,scene,meshes,env.sun.value);
  env.sunDepth.value=shadow.depth;env.sunVP.value=shadow.matrix;
  const harborShadow=sunMap(renderer,scene,meshes,env.sun.value,true);
  env.harborDepth.value=harborShadow.depth;env.harborVP.value=harborShadow.matrix;
+ sunMaps.push(shadow,harborShadow);
  const freeze=target=>{
    draw();renderer.setRenderTarget(target);
-   renderer.render(water,camera);renderer.setRenderTarget(null);
+   renderer.render(water,lakeView);renderer.setRenderTarget(null);
  };
- letter=note({camera,renderer,meshes,stop:holdView,freeze,queue,reduce,night:env.isNight});
- inspection=await welcome({scene,meshes,camera,renderer,night:env.isNight,reduce,data:compact.carving,canvas,
+ letter=note({camera:roomView,renderer,meshes,stop:holdView,freeze,queue,reduce,night:env.isNight});
+ inspection=await welcome({scene,meshes,camera:roomView,renderer,night:env.isNight,reduce,data:compact.carving,canvas,
     repaint:queue,
     stopMoving:holdView,
     freeze
  });
+ if(failed)return;
  orbitCtrl=new OrbitControls(camera,canvas);orbitCtrl.enablePan=false;orbitCtrl.maxPolarAngle=Math.PI*.505;
  orbitCtrl.minDistance=6.4;orbitCtrl.maxDistance=38;
  orbitCtrl.addEventListener('change',queue);
  celebration=newYear({renderer,env,reduce,changed:celebrationChanged});
+ if(typeof CAPTURE!=='undefined')for(const map of sunMaps)map.render();
  ready=true;routeFromURL();
- draw();needFrame=false;
- $('navigation').hidden=false;$('loading').hidden=true;
+ present();
  requestAnimationFrame(tick);
 }
 init().catch(fallback);

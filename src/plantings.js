@@ -16,7 +16,7 @@ const vertexShader=`
   varying float kind;
   void main(){
     wp=position;normalAtPoint=normal;color=pigment;leafUV=uv;kind=type;
-    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(wp,1.);
   }`;
 const fragmentShader=common+`
   varying vec3 normalAtPoint,color;

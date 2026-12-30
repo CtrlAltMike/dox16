@@ -69,7 +69,7 @@ export function hillside(env){
       void main(){
         bay=detail;
         world=position;
-        gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`
       varying vec4 bay;

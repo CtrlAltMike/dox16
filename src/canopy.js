@@ -65,7 +65,7 @@ export function canopy(env){
            world=(instanceMatrix*vec4(position,1.)).xyz;
            float direct=dot(normalize(mat3(instanceMatrix)*normal),sun);
            shade=instanceColor*(.74+.39*direct+.31*max(0.,direct));
-           gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+           gl_Position=projectionMatrix*modelViewMatrix*vec4(world,1.);
         }`,
       fragmentShader:`
         uniform float isNight;

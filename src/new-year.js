@@ -114,7 +114,7 @@ export function newYear({renderer,env,reduce,changed}){
       changed();
    }
    // Keep time even during menu, room changes, pickups and guided walks.
-   // Only hiding the document suspends the clock and the audio together.
+   // Hiding the document and graphics interruptions pause audio and visuals together.
    function advance(now,view){
       if(start===null)start=now;
       t=Math.round((now-start-15000)*1000)/1e6;
@@ -124,14 +124,19 @@ export function newYear({renderer,env,reduce,changed}){
       }
       if(t>=0&&t<6)$('greeting').style.opacity=Math.min(1,t*2,6-t);
    }
-   document.addEventListener('visibilitychange',()=>{
+   function syncVisibility(){
       if(!show)return;
-      if(document.hidden){
+      if(document.hidden||renderer.getContext().isContextLost()){
+         if(hiddenAt!==null)return;
          hiddenAt=performance.now();sound.stop();
-      }else if(start!==null&&hiddenAt!=null){
-         start+=performance.now()-hiddenAt;hiddenAt=null;
+      }else if(hiddenAt!==null){
+         if(start!==null)start+=performance.now()-hiddenAt;
+         hiddenAt=null;
       }
-   });
+   }
+   document.addEventListener('visibilitychange',syncVisibility);
+   renderer.domElement.addEventListener('webglcontextlost',()=>{syncVisibility();show?.dispose()});
+   renderer.domElement.addEventListener('webglcontextrestored',syncVisibility);
    $('replayYear').onclick=()=>{sound.unlock();replay();};
    $('endYear').onclick=close;
    return {open,close,advance,render(view){show.render(view,t,reduce.matches);},

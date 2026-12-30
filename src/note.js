@@ -224,5 +224,5 @@ export function note({camera,renderer,meshes,stop,freeze,queue,reduce,night}){
      $('noteText').textContent=message;
    }
  }
- return {sheet,open,close,paint,resize(){capture=true},get active(){return dialog.open}};
+ return {sheet,open,close,paint,release:()=>back.dispose(),resize(){capture=true},get active(){return dialog.open}};
 }

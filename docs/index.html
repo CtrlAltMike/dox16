@@ -13,8 +13,15 @@
 <meta property="og:url" content="https://dox16.hendrick.net/">
 <meta property="og:type" content="website">
 <link rel="preload" href="assets/dock.jpg" as="image">
-<link rel="preload" href="assets/home.bin" as="fetch" crossorigin>
-<link rel="preload" href="assets/light.png" as="image" crossorigin>
+<script id="sitePreload">
+if(location.protocol==='http:'||location.protocol==='https:'){
+  for(const [href,as] of [['assets/home.bin','fetch'],['assets/light.png','image']]){
+    const link=document.createElement('link');
+    Object.assign(link,{rel:'preload',href,as,crossOrigin:'anonymous'});
+    document.head.append(link);
+  }
+}
+</script>
 <link rel="icon" href="data:,">
 <style>
 :root{font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;color:#17323e;background:#c4d7e1}
@@ -24,6 +31,8 @@ body{margin:0;overflow:hidden;background:#c4d7e1}
 canvas,#photo{position:fixed;inset:0;width:100vw;height:100dvh;touch-action:none}
 canvas{cursor:grab}
 canvas:active{cursor:grabbing}
+#stepMark{position:fixed;pointer-events:none;width:30px;height:30px;margin:-15px;border:2px solid #fff;
+ border-radius:50%;box-shadow:0 1px 6px #06253299,inset 0 0 5px #06253280;background:radial-gradient(circle,white 2px,transparent 3px)}
 #photo{display:none;object-fit:contain;background:#152731}
 .photos #photo{display:block}
 .photos #floors,.photos #reset,.photos #exterior{display:none}
@@ -69,7 +78,8 @@ html,body{height:100%;background:#1f343e}
 button{font-weight:500}
 #view{cursor:pointer;background:linear-gradient(45deg,transparent 50%,#204651 50%) right 10px center/5px 5px no-repeat,linear-gradient(135deg,#204651 50%,transparent 50%) right 5px center/5px 5px no-repeat}
 #front,#walk,#exterior{background:#e3ece9}
-#error{position:fixed;top:120px;left:24px;background:#f5f5f0;pointer-events:auto;max-width:320px;padding:12px 14px;border-radius:12px;font-size:14px}
+#error{position:fixed;top:80px;left:16px;display:flex;align-items:center;gap:6px;max-width:min(350px,calc(100vw - 32px));padding:10px 6px 10px 16px;font-size:14px;line-height:1.4}
+#dismissError{font-size:20px;padding:8px 12px}
 #pad{display:none}
 @media(pointer:coarse){
 #pad{position:absolute;right:22px;bottom:94px;display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px);touch-action:none}
@@ -500,7 +510,8 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 </style>
 </head>
 <body>
-<canvas id="scene" aria-label="Dox #16 3D houseboat"></canvas>
+<canvas id="scene" aria-label="Dox #16 3D houseboat. Click or tap to walk, drag to look around."></canvas>
+<div id="stepMark" aria-hidden="true" hidden></div>
 <div id="photoWrap"><img id="photo" alt="Rendered view of Dox #16"></div><div id="veil"></div>
 <div id="loading"><div class="panel"><h1>Dox #16</h1><div id="status" role="status">Opening the houseboat…</div><a id="fallback" href="assets/views/lakefront.jpg" hidden>Open the lakefront view</a></div></div>
 <main id="navigation" hidden>
@@ -567,7 +578,9 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
   </div>
   <div id="duration"></div>
 </section>
-<div id="pad" hidden class="actions"><button data-move="up" aria-label="Forward">↑</button><button data-move="left" aria-label="Left">←</button><button data-move="down" aria-label="Backward">↓</button><button data-move="right" aria-label="Right">→</button></div><div id="error" hidden>3D is unavailable in this browser. You can still browse the rendered views. Open the tour in a current version of Safari or Chrome with WebGL enabled for the walkthrough.</div></main>
+<div id="pad" hidden class="actions"><button data-move="up" aria-label="Forward">↑</button><button data-move="left" aria-label="Left">←</button><button data-move="down" aria-label="Backward">↓</button><button data-move="right" aria-label="Right">→</button></div>
+<div id="error" class="panel" hidden><span id="errorMessage" role="status"></span><button id="dismissError" aria-label="Dismiss message">×</button></div>
+</main>
 <dialog id="tools" aria-labelledby="menuTitle">
   <div id="menuTop"><h2 id="menuTitle">Dox #16</h2><button id="closeMenu" aria-label="Close menu" autofocus>×</button></div>
   <select id="jump" aria-label="Go to a room or view"><option disabled selected value="">Go to a room or view…</option></select>
@@ -682,6 +695,6 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 </dialog>
 
 <script src="scene.js"></script>
-<script src="tour.js?v=73eaca3d87ed"></script>
+<script src="tour.js?v=f93b54e3b6fa"></script>
 </body>
 </html>

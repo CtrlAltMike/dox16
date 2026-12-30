@@ -46,7 +46,7 @@ function keyboard(meshes){
  return {keys,white,black};
 }
 
-export function piano({camera,meshes,queue,sit,resize}){
+export function piano({camera,roomView,meshes,queue,sit,resize}){
  const {keys,white,black}=keyboard(meshes);
  const panel=$('instrument'),stage=$('keybed'),pedal=$('sustain'),sound=upright();
  const held=new Map(),ringing=new Set();
@@ -57,7 +57,7 @@ export function piano({camera,meshes,queue,sit,resize}){
  let previous,octave=4,latched=false,space=false;
  const base=()=>12*(octave+1);
  function point(e){
-   ray.setFromCamera({x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight},camera);
+   ray.setFromCamera({x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight},roomView);
  }
  function hit(e){
    const {x,y,z}=camera.position;

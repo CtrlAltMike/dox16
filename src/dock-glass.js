@@ -56,5 +56,12 @@ export function dockGlass(){
       pane.night=env.isNight.value;
     }
   }
-  return {register,render};
+  function invalidate(){
+    for(const pane of panes){
+      pane.target.dispose();
+      pane.night=null;
+      pane.texture.value=null;
+    }
+  }
+  return {register,render,invalidate};
 }

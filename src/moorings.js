@@ -345,7 +345,7 @@ export function moorings(env,level){
        }
        #endif
        wp=p.xyz;
-       gl_Position=projectionMatrix*viewMatrix*p;
+       gl_Position=projectionMatrix*modelViewMatrix*p;
      }`,fragmentShader:common+finish});
  function add(name,make,L,B,sites){
    const b=marineBatch();make(b);

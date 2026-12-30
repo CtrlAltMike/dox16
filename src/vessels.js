@@ -445,11 +445,18 @@ export function fleet(batch,renderer,skyMap,clock,ripples){
      renderer.setRenderTarget(previous);
      sunView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
    }
-   bake(sign);
+   // Delay the first pass until the scene is ready. A restored context
+   // needs fresh depth pixels even if the sail is still on the same tack.
+   let tack=sign,dirty=true;
+   m.prepareShadow=()=>{
+     if(!dirty)return;
+     bake(tack);
+     dirty=false;
+   };
+   m.invalidateShadow=()=>{rt.dispose();dirty=true};
    if(hunter){
      // Sheet the sails to leeward without swapping the hull lettering
      // or asymmetric cockpit fittings. Recast shadows once per tack.
-     let tack=sign;
      m.setTack=direction=>{
        if(direction===tack)return;
        tack=direction;
@@ -457,9 +464,9 @@ export function fleet(batch,renderer,skyMap,clock,ripples){
          for(let j=rigStart*3+2;j<a.array.length;j+=3)a.array[j]=-a.array[j];
          a.needsUpdate=true;
        }
-       bake(direction);
+       dirty=true;
      };
-   }else shadow.material.dispose();
+   }
    m.material.defines=hunter?{VESSEL:1,HUNTER:1}:{VESSEL:1};
    Object.assign(m.material.uniforms,hunter?tinuvielMaps():{sailcloth,nameplate:unit?graphics:nameplate},{skyMap,clock,boatDepth:{value:depth},
      sunView:{value:sunView},ripples});
@@ -479,5 +486,9 @@ export function fleet(batch,renderer,skyMap,clock,ripples){
    if(!launches.has(unit))launches.set(unit,makeBoat(0,unit));
    return launches.get(unit);
  }
- return {boats:[motor(2),makeBoat(1),makeBoat(2),makeBoat(tinuvielIndex)],motor};
+ const boats=[motor(2),makeBoat(1),makeBoat(2),makeBoat(tinuvielIndex)];
+ function invalidateShadows(){
+   for(const m of new Set([...boats,...launches.values()]))m.invalidateShadow();
+ }
+ return {boats,motor,invalidateShadows};
 }
