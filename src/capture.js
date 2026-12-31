@@ -83,6 +83,8 @@ export async function capture({scene,sky,renderer,env,textures}){
     const link=document.createElement('a');
     link.href=URL.createObjectURL(blob);link.download='rooms.jpg';
     link.textContent='Save room atlas';
-    document.body.replaceChildren(link);
+    // The viewer's pointer handlers still reference the rest of the page.
+    link.style.pointerEvents='auto';
+    document.getElementById('status').replaceChildren(link);
  },'image/jpeg',.965);
 }

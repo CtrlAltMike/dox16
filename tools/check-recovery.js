@@ -1,7 +1,7 @@
 // Run with Playwright CLI on a local copy of the tour. The first request
 // for each of these two assets is deliberately interrupted.
 async page=>{
-  const files=['**/assets/transfer.bin','**/assets/hawaii.jpg'];
+  const files=['**/assets/transfer.bin*','**/assets/hawaii.jpg'];
   const attempts=[0,0];
   const ready=()=>page.locator('#navigation').waitFor({state:'visible',timeout:45000});
   const reset=async expected=>{

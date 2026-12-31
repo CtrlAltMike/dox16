@@ -22,7 +22,11 @@ export function dockTethers(geometry,group,name,mat){
  const weights=new T.BufferAttribute(new Uint8Array(pos.count*2),2,true);
  for(let i=0;i<pos.count;i++){
    const x=pos.getX(i),z=pos.getZ(i);
-   const house=painter?smooth(-9.13,-8.81,x):link?1-bridge(x):0;
+   let house=painter?smooth(-9.13,-8.81,x):link?1-bridge(x):0;
+   // Keep the fenders rigid between the two hulls. Only the short
+   // section of cord outboard of the deck needs to flex.
+   if(painter&&mat===19)house=.5;
+   if(painter&&mat===56)house=.5+.5*smooth(-8.986,-8.929,x);
    weights.setXY(i,painter?0:1-ramp(z),house);
  }
  geometry.setAttribute('tether',weights);

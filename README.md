@@ -14,6 +14,10 @@ From the dock, tap the door or choose **Walk inside** to stop in the living room
 
 Run `node tools/check-walking.mjs` to check short steps, obstacle clearance, the dock, the front door and both flights of stairs.
 
+Choose **Stair landing** to see how the oak rail meets the upstairs post. **Upstairs office / bedroom** shows the round interior window above the daybed. **Living room overlook** looks through it toward the sofa and coffee table downstairs. The opening follows a recollection of the house. Its size and trim are estimates based on the earlier frame.
+
+Run `node tools/check-home.mjs` to check the landing rail joints, round window opening, kitchen and vanity clearances, bedroom furniture bases and fenders alongside the tender. The viewer and the lighting tools both apply the adjustments in `src/home-fit.mjs` to the exported mesh.
+
 ## Lake traffic
 
 From the upper deck, choose **Lake traffic** (`#lake-traffic`). Tap a moving boat to follow it for 22 seconds through a long lens. Look for Seattle Police Harbor Patrol, the green trawler *Fairview*, a blue sloop with a numbered mainsail and a timber-trimmed ketch with tanbark sails. They and the floatplanes also pass during the regular daytime tour. Drag to take over the camera. **Wide view** or Escape returns to the lake while traffic keeps moving.

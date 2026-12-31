@@ -44,6 +44,15 @@ assert.ok(dockTethers(deck,13,'Dock | Approach bridge',26));
 const weights=deck.attributes.tether;
 assert.equal(weights.getY(0),1);assert.equal(weights.getY(2),0);
 assert.ok(weights.getY(1)>.4&&weights.getY(1)<.6);
+// Each fender and the bottom of its cord move together. The deck eye
+// stays rigidly attached to the house all the way through a wake.
+const cord=new T.BufferGeometry();
+cord.setAttribute('position',new T.Float32BufferAttribute([-8.997,-.098,-.686,-8.84,.026,-.686],3));
+for(const [mat,end] of [[19,.5],[56,1]]){
+  assert.ok(dockTethers(cord,20,'Tender | Painter and spring line',mat));
+  assert.ok(Math.abs(cord.attributes.tether.getY(0)-.5)<.002);
+  assert.ok(Math.abs(cord.attributes.tether.getY(1)-end)<.002);
+}
 for(const [x,z,frame] of [[-4,-4,f.houseToLake],[1.58,-6,f.dockToLake],[1.58,-84,still]]){
   camera.position.set(x,1.46,z);
   const original=camera.position.clone();

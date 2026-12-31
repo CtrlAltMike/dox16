@@ -234,6 +234,17 @@ void main(){
         n=normalize(n-grad*(wood*.00185+cloth*.00097)/(abs(det)+.00000003));
     }
     vec3 albedo=pow(max(alb,vec3(.001)),vec3(2.2))*base;
+    #ifdef SHOWER_TILES
+    // Integrate the grout across the pixel footprint. A literal slit
+    // between the old bevelled tiles flickered, especially in the mirror.
+    vec2 cell=vec2(abs(norm.x)>.5?-wp.z-7.432:-wp.x-1.907,wp.y-2.8337);
+    vec2 pitch=vec2(.38715,.25725);
+    vec2 dist=abs(fract(cell/pitch+.5)-.5)*pitch;
+    vec2 reach=.5*max(fwidth(cell),vec2(.0001));
+    vec2 joint=vec2(.00155,.00126);
+    vec2 coverage=clamp((min(dist+reach,joint)-max(dist-reach,-joint))/(2.*reach),0.,1.);
+    albedo*=1.-.69*max(coverage.x,coverage.y);
+    #endif
     vec3 screenX=dFdx(wp),screenY=dFdy(wp);
     if(cloth>.5 && id!=113. && id!=17.)upholstery(albedo,n,screenX,screenY);
     if(id==85.)grainMap(albedo,n,screenX,screenY);
@@ -247,6 +258,48 @@ void main(){
         float clean=smoothstep(-6.92,-6.84,wp.x)*smoothstep(.81,.9,wp.y);
         float shade=1.-smoothstep(-6.91,-6.63,wp.x);
         v.xz=mix(v.xz,vec2(.374-.065*shade,.266+.017*wp.y-.134*shade*shade),clean);
+    }
+    // Carry the plaster lighting across the former square corners on both
+    // sides of the office overlook, with a small contact shadow at the rim.
+    if(id==2. && abs(n.z)>.99 && (abs(wp.z+4.51883)<.0002 || abs(wp.z+4.30574)<.0002)){
+        vec2 p=wp.xy-vec2(-2.1179,3.707);
+        // Follow the original light gradient from the ceiling fixture into
+        // the office corner, and the reverse gradient beneath the roof beam.
+        vec2 level;
+        if(wp.z< -4.4){
+            float corner=smoothstep(-.487,-.32,p.x);
+            level=mix(vec2(.25,.17),vec2(.384,.409)+p.y*vec2(.04,.16),corner);
+        }else{
+            float corner=smoothstep(.23,.506,p.x);
+            level=mix(vec2(.347,.292)-p.y*vec2(.043,.055),vec2(.21,.095),corner);
+            level=mix(level,vec2(.194,.104),smoothstep(.30,.551,p.y));
+        }
+        level*=.68+.32*smoothstep(.446,.47,length(p));
+        float blend=smoothstep(.478,.657,max(abs(p.x),abs(p.y)));
+        v=mix(vec3(level.x,0.,level.y),v,blend);
+    }
+    // The circular opening crosses many narrow triangles with unrelated
+    // light samples. Blend the reveal continuously into the painted wall.
+    if(id==90. && wp.x< -8.27 && wp.x> -8.43){
+        float r=length(wp.yz-vec2(1.22525,-2.9077));
+        float reveal=1.-smoothstep(.786,.852,r);
+        vec3 shade=vec3(.337+.085*n.y,.0,.311+.037*n.y);
+        v=mix(v,shade,reveal);
+    }
+    // Soft contact at the new rim and the folded towels. These small
+    // surfaces are not in the floor and kitchen transfer map.
+    if(id==41. && n.y>.99 && abs(wp.y-(wp.y>2.?3.6515:.8839))<.001){
+        bool upper=wp.y>2.;
+        vec2 p=wp.xz+(upper?vec2(4.4562,8.1656):vec2(3.743,7.9065));
+        vec2 q=abs(p)-vec2(.071,.12);
+        float rim=length(max(q,0.))-.18;
+        float towels=length(max(abs(p+vec2(0.,.4))-vec2(.113,.075),0.));
+        float d=length(p-vec2(upper?-.149:.149,.3875))-.033;
+        if(upper){
+            d=min(d,length(p-vec2(-.044,.396))-.045);
+            d=min(d,length(vec2(abs(p.x-.115)-.0535,p.y-.4036))-.034);
+        }
+        v*=.68+.32*smoothstep(-.006,.023,min(min(rim,towels),d));
     }
     vec3 light=v*v;
     float sky=light.x;

@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 // Continuous porcelain from the outer lip to the drain. The counter cutout
 // is rectangular, so the bowl must fit inside it even at its widest point.
 function basin(x,z,profile){
-  const g=new T.BufferGeometry(),points=[],uv=[],index=[];
+  const g=new T.BufferGeometry(),points=[],normals=[],uv=[],index=[];
   const steps=12,ring=4*(steps+1);
   profile.forEach(([h,w,d,r],j)=>{
     for(let q=0;q<4;q++)for(let k=0;k<=steps;k++){
@@ -14,27 +14,40 @@ function basin(x,z,profile){
       const v=(d-r)*(q<2?1:-1)+r*Math.sin(a);
       const i=points.length/3;
       points.push(x+u,h,z+v);uv.push(u,v);
+      // A fillet's tangents depend on its profile, not which diagonal is
+      // used to triangulate the long straight runs between the corners.
+      const slope=t=>{
+        const [height,width,depth,radius]=profile[t];
+        const dy=height-h;
+        const dr=(width-radius-w+r)*Math.abs(Math.cos(a))+
+          (depth-radius-d+r)*Math.abs(Math.sin(a))+radius-r;
+        const len=Math.hypot(dy,dr)||1;
+        return [dy/len,-dr/len];
+      };
+      const prev=slope(Math.max(0,j-1)),next=slope(Math.min(profile.length-1,j+1));
+      const radial=next[0]-prev[0],up=next[1]-prev[1],len=Math.hypot(radial,up);
+      normals.push(radial*Math.cos(a)/len,up/len,radial*Math.sin(a)/len);
       if(j){
         const next=(i+1)%ring===0?i+1-ring:i+1;
-        index.push(i-ring,next-ring,i,i,next-ring,next);
+        index.push(i-ring,i,next-ring,i,next,next-ring);
       }
     }
   });
   g.setIndex(index);
   g.setAttribute('position',new T.Float32BufferAttribute(points,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  g.computeVertexNormals();
+  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
   return g;
 }
 
-function fittingMesh(g,material,group){
+function fittingMesh(g,material,group,id){
   const pos=g.attributes.position;
   const l=new Float32Array(pos.count*3);
   for(let i=0;i<pos.count;i++){
     const facing=g.attributes.normal.getX(i);
     const atWindow=pos.getZ(i)< -5.45;
-    const depth=group===8?.92-pos.getY(i):.884-pos.getY(i)+(group===10?2.7676:0);
-    const sky=group===8?(atWindow?.21:.137)-.067*facing:.133;
+    const depth=id===41?0:group===8?.92-pos.getY(i):.884-pos.getY(i)+(group===10?2.7676:0);
+    const sky=group===8?(atWindow?.21:.137)-.067*facing:id===41?.128+.021*g.attributes.normal.getY(i):.133;
     l[3*i]=Math.sqrt(sky*(1-.69*T.MathUtils.smoothstep(depth,.0,.18)));
     l[3*i+2]=.29;
   }
@@ -74,7 +87,7 @@ export function galley(mats){
     [.931,.224,.38,.057],[.931,.199,.343,.058],[.929,.188,.331,.055],
     [.923,.181,.325,.051],[.91,.177,.321,.048],[.775,.161,.305,.048],
     [.752,.155,.299,.047],[.738,.143,.287,.046],[.731,.122,.269,.045],
-    [.721,.035,.035,.0349]
+    [.726,.088,.146,.06],[.723,.058,.076,.051],[.721,.035,.035,.0349]
   ]));
   box(chrome,base,.932,tap,.089,.024,.415,.01);
   box(graphite,base,.922,tap,.088,.003,.417,.001);
@@ -107,19 +120,55 @@ export function galley(mats){
     for(const sign of [-1,1])box(3,-7.616,y+.004,outletZ+.00635*sign,.002,.008,.002,.0005);
     box(3,-7.616,y-.008,outletZ,.002,.004,.004,.0008);
   }
-  const result=[];
-  for(const [id,batch] of groups){
-    result.push(fittingMesh(mergeGeometries(batch),mats[id],8));
+  // Tie the utensil rod back to the backsplash, and close the open toe gap.
+  for(const z of [-7.299,-6.594]){
+    box(chrome,-7.774,1.4057,z,.079,.015,.015,.006);
+    box(chrome,-7.802,1.4057,z,.013,.046,.044,.006);
   }
+  box(graphite,-6.573,.012,-8.584,.79,.026,.675);
+  for(let i=0;i<4;i++){
+    const x=-6.2301+(i-1.5)*.06035;
+    box(graphite,x,.9661,-4.882,.003,.0015,.013,.0006);
+  }
+  const result=[];
+  function finish(group){
+    for(const [id,batch] of groups)result.push(fittingMesh(mergeGeometries(batch),mats[id],group,id));
+    groups.clear();
+  }
+  finish(8);
   for(const group of [9,10]){
-    const g=basin(-3.743,-7.9065,[
-      [.881,.251,.346,.209],[.889,.251,.346,.209],[.895,.247,.342,.209],
-      [.897,.24,.335,.205],[.897,.174,.221,.163],[.893,.159,.203,.154],
+    const upper=group===10,sign=upper?1:-1;
+    const x=upper?-4.4562:-3.743,z=upper?-8.1656:-7.9065;
+    const offset=upper?2.7676:0,y=.897+offset,stem=x-sign*.203;
+    // A single continuous vanity top replaces four overlapping blocks.
+    // The rounded inner edge runs under the porcelain on every side.
+    add(41,basin(x,z,[
+      [.640,.173,.219,.12],[.640,.289,.504,.009],[.642,.2926,.5076,.011],
+      [.878,.2926,.5076,.011],[.882,.291,.506,.01],[.8839,.287,.502,.009],
+      [.8839,.277,.492,.009],[.8839,.181,.225,.124],[.8839,.173,.219,.12],
+      [.881,.17,.216,.12],[.875,.17,.216,.12],[.644,.17,.216,.12],[.640,.173,.219,.12]
+    ]),0,offset);
+    add(60,basin(x,z,[
+      [.881,.251,.300,.18],[.889,.251,.300,.18],[.895,.247,.296,.177],
+      [.897,.24,.289,.17],[.897,.174,.221,.163],[.893,.159,.203,.154],
       [.879,.146,.189,.145],[.764,.131,.168,.129],[.718,.112,.151,.111],
-      [.696,.088,.114,.087],[.684,.032,.032,.0319]
-    ]);
-    if(group===10)g.translate(-.7132,2.7676,-.2591);
-    result.push(fittingMesh(g,mats[60],group));
+      [.696,.088,.114,.087],[.687,.059,.073,.053],[.684,.032,.032,.0319]
+    ]),0,offset);
+    // Mirrored three-hole mixers. Seat the escutcheons on the flat lip.
+    for(const side of [-1,1]){
+      const a=z+.101*side;
+      turn(chrome,stem,a,[[y-.003,.029],[y+.005,.029],[y+.01,.023],[y+.043,.019],
+        [y+.045,.023],[y+.063,.023],[y+.066,.019],[y+.066,0]]);
+      box(chrome,stem,y+.055,a+.037*side,.021,.016,.082,.007);
+      turn(side===sign?52:58,stem,a,[[y+.065,.008],[y+.067,.007],[y+.067,0]]);
+    }
+    turn(chrome,stem,z,[[y-.002,.027],[y+.008,.027],[y+.014,.021],[y+.042,.019],[y+.045,.014],[y+.045,0]]);
+    pipe(chrome,z,[[stem,y+.032],[stem+sign*.012,y+.078],[stem+sign*.047,y+.099],
+      [stem+sign*.113,y+.096],[stem+sign*.145,y+.077],[stem+sign*.15,y+.055]],.013);
+    const end=stem+sign*.15;
+    turn(chrome,end,z,[[y+.044,.014],[y+.046,.016],[y+.058,.016],[y+.06,.012]]);
+    turn(graphite,end,z,[[y+.044,0],[y+.044,.014],[y+.045,.014]]);
+    finish(group);
   }
   return result;
 }

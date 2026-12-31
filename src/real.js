@@ -36,6 +36,8 @@ import {canopy} from './canopy.js';
 import {hillside,regrade} from './eastlake.js';
 import {unionHarbor} from './harbor.js';
 import {plantings,oldPlant} from './plantings.js';
+import {fitHome,originalCutoff} from './home-fit.mjs';
+import {showerWalls,houseDetails,fenderBodies,fenderLines} from './house-details.js';
 import {galley} from './galley.js';
 import {shingles} from './shingles.js';
 import {moorings,replaceBoat} from './moorings.js';
@@ -49,7 +51,18 @@ import caustics from './caustics.glsl';
 const $=id=>document.getElementById(id), canvas=$('scene'), select=$('view');
 const status=$('status');
 const [frames,studies,images]=window.library;
+const savedRooms=new Set(['Office bedroom','Living room overlook','Kitchen','Galley','Stair landing','Dining room','Picture window','Boat at the window','Main bath','Upper bath','Shower']);
 const compact=window.compact;
+// Stand clear of the daybed and look through the round opening toward the
+// seating downstairs. Keep the original side-window spot for the fireworks.
+const officeWindow=compact.cams['Office bedroom'][0];
+function interiorView(eye,aim,degrees){
+ const rotation=new T.Matrix4().lookAt(new T.Vector3(...eye),new T.Vector3(...aim),new T.Vector3(0,1,0));
+ return [eye,new T.Quaternion().setFromRotationMatrix(rotation).toArray(),T.MathUtils.degToRad(degrees)];
+}
+compact.cams['Office bedroom']=interiorView([-1.85,4.723,-5.793],[-1.483,3.707,-4.747],83);
+compact.cams['Living room overlook']=interiorView([-1.939,4.815,-5.526],[-2.6,.982,-1.665],39);
+compact.cams['Stair landing']=interiorView([-3.057,2.768,-5.506],[-4.17,2.993,-6.352],70);
 // A closer look from the same spot as Marina. Keep the overhead orbit.
 const harborEye=new T.Vector3().fromArray(compact.cams.Marina[0]);
 const harborAim=new T.Vector3(-70.2,7.72,-38.95);
@@ -169,17 +182,7 @@ const decode=async()=>{
  }
  const positions=field(Int16Array,V,3,true),normals=field(Int8Array,V,3),uv=field(Int16Array,V,2,true),st=field(Uint16Array,V,2),colors=field(Uint8Array,V,3),ids=field(Uint32Array,F,1,true);
  if(at!==raw.length)throw Error('Incomplete model');
- const ps=new Float32Array(positions.length);
- let posIndex=0;
- for(const [,,,n,,x,y,z,k] of compact.lists){
-    const end=posIndex+3*n;
-    for(;posIndex<end;posIndex+=3){
-       ps[posIndex]=positions[posIndex]/k+x;
-       ps[posIndex+1]=positions[posIndex+1]/k+y;
-       ps[posIndex+2]=positions[posIndex+2]/k+z;
-    }
- }
- if(posIndex!==ps.length)throw Error('Mesh length mismatch');
+ const ps=fitHome(positions,compact.lists);
  return {ps,normals,uv,st,colors,ids};
 };
 const geoVert=`
@@ -330,7 +333,8 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  const tethers=new Map();
  let begin=0,first=0;
  for(const [group,name,mat,n,m] of compact.lists){
-   if(name==='Kitchen | Mementos'||replaceBoat(name)||name==='North shore | Waterfront apartments'||name.startsWith('Eastlake | Hillside block')||oldPlant(name,mat)||mat===60&&(name==='Kitchen | Sink & taps'||name.startsWith('Vanity | Basin and fittings'))){
+   const cutoff=originalCutoff(name,mat);
+   if(name==='Kitchen | Mementos'||replaceBoat(name)||name==='North shore | Waterfront apartments'||name.startsWith('Eastlake | Hillside block')||oldPlant(name,mat)||cutoff===-Infinity){
      begin+=n;first+=m;continue;
    }
    if(group===19)regrade(name,ps,begin,n);
@@ -349,17 +353,21 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
    if(name==='Family | Books and stationery'&&!keepStationery(g,mat)){
      begin+=n;first+=m;continue;
    }
-   if(name==='Kitchen | Sink & taps' && mat===29){
+   if(Number.isFinite(cutoff)){
      // Retain only the drain. The new tap is a separate curved assembly.
      const drain=[];
      for(let i=0;i<m;i+=3){
-       if(g.attributes.position.getY(g.index.getX(i))<.8)
+       if(g.attributes.position.getY(g.index.getX(i))<cutoff)
          drain.push(g.index.getX(i),g.index.getX(i+1),g.index.getX(i+2));
      }
      g.setIndex(drain);
    }
    if(group===19)crowns.gather(name,mat,g);
    let material=mats[mat];
+   if(name==='Tender | Painter and spring line'){
+     if(mat===19)g.copy(fenderBodies());
+     if(mat===56)g.copy(fenderLines());
+   }
    if(dockTethers(g,group,name,mat)){
       if(!tethers.has(mat))tethers.set(mat,new T.ShaderMaterial({
          defines:{TETHER:1},vertexShader:geoVert,fragmentShader:materialShader,uniforms:material.uniforms,
@@ -383,6 +391,11 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
       const copy=new T.ShaderMaterial({vertexShader:geoVert,fragmentShader:materialShader,side:material.side,transparent:material.transparent,depthWrite:material.depthWrite,uniforms:{...material.uniforms,door:{value:kind}}});
       material=copy;
    }
+   if(name==='Upper bath | Shower surround'){
+     g.copy(showerWalls());
+     material=new T.ShaderMaterial({defines:{SHOWER_TILES:1},vertexShader:geoVert,
+        fragmentShader:materialShader,uniforms:material.uniforms,side:T.DoubleSide});
+   }
    const obj=new T.Mesh(g,material);obj.name=name;obj.userData.group=group;
    if(name==='Roof | Shingles')Object.assign(obj,shingles(g,env));
    if(kind===1)obj.frustumCulled=false;
@@ -397,7 +410,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  for(const boat of moorings(env,lakeY)){scene.add(boat);meshes.push(boat);}
  if(trees){scene.add(trees);meshes.push(trees);}
  for(const plant of plantings(env)){scene.add(plant);meshes.push(plant);}
- for(const fitting of galley(mats)){scene.add(fitting);meshes.push(fitting);}
+ for(const fitting of [...galley(mats),...houseDetails(mats)]){scene.add(fitting);meshes.push(fitting);}
  fridge=fridgeMagnets(env,textures.magnetFaces,textures.fridgePrints);
  for(const piece of fridge.pieces){scene.add(piece);meshes.push(piece);}
  for(const item of stationery(mats)){scene.add(item);meshes.push(item);}
@@ -454,7 +467,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  sky.renderOrder=-3;sky.frustumCulled=false;
  rt=new T.WebGLRenderTarget(1080,720,{depthBuffer:true,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
  env.reflections.value=rt.texture;
- bathRT=new T.WebGLRenderTarget(1050,710,{depthBuffer:true});
+ bathRT=new T.WebGLRenderTarget(768,768,{depthBuffer:true,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
  front=new T.WebGLRenderTarget(1080,720,{depthBuffer:true,samples:Math.min(4,renderer.capabilities.maxSamples)});
  contactPass=contacts(front);
  env.buildings.value=contactPass.texture;
@@ -502,8 +515,8 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
 // Reflect across each vanity's actual silvered surface. The visible side
 // and projected bounds matter even when the eye is outside the bathroom.
 const bathMirrors=[
-  {plane:-11.431*.3048,sign:-1,disc:new T.Sphere(new T.Vector3(-11.431,5.35,-25.94).multiplyScalar(.3048),.42)},
-  {plane:-15.469*.3048,sign:1,disc:new T.Sphere(new T.Vector3(-15.469,14.37,-26.79).multiplyScalar(.3048),.54)}
+  {plane:-3.4843,sign:-1,disc:new T.Sphere(new T.Vector3(-11.431,5.35,-25.94).multiplyScalar(.3048),.42)},
+  {plane:-4.715,sign:1,disc:new T.Sphere(new T.Vector3(-15.469,14.37,-26.79).multiplyScalar(.3048),.54)}
 ];
 const bathFrustum=new T.Frustum(),bathClip=new T.Matrix4();
 function bathrooms(camera){
@@ -515,11 +528,16 @@ function bathrooms(camera){
   bathFrustum.setFromProjectionMatrix(bathClip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   if(!bathFrustum.intersectsSphere(disc))return;
   env.bathPlane.value.set(plane,sign);
-  const direction=camera.getWorldDirection(new T.Vector3());
+  // Allocate the whole reflection texture to the mirror. Project through
+  // its four edges from the reflected eye, even when viewed obliquely.
   mirror.position.copy(camera.position);mirror.position.x=plane*2-x;
-  direction.x*=-1;
-  mirror.up.set(0,1,0).applyQuaternion(camera.quaternion);mirror.up.y*=-1;mirror.up.z*=-1;
-  mirror.lookAt(direction.add(mirror.position));mirror.projectionMatrix.copy(camera.projectionMatrix);mirror.updateMatrixWorld();
+  mirror.up.set(0,1,0);
+  mirror.lookAt(plane,mirror.position.y,mirror.position.z);
+  const dx=sign*(mirror.position.z-disc.center.z),dy=y-disc.center.y;
+  const half=.403,near=Math.abs(x-plane);
+  mirror.projectionMatrix.makePerspective(-half-dx,half-dx,half-dy,-half-dy,near,45);
+  mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
+  mirror.updateMatrixWorld();
   env.bathVP.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
   sky.visible=false;env.secondary.value=2;
   renderer.setRenderTarget(bathRT);renderer.render(scene,mirror);renderer.setRenderTarget(null);
@@ -617,7 +635,6 @@ function resizeBuffers(w,h){
     renderer.setDrawingBufferSize(w,h,ratio);
  const rw=Math.min(lightweight?1100:1600,Math.ceil(w*ratio*.85));
  front.setSize(width,height);
- bathRT.setSize(Math.min(1050,rw),Math.max(1,Math.round(Math.min(1050,rw)*h/w)));
  rt.setSize(rw,Math.max(1,Math.round(rw*h/w)));
 }
 function resize(){
@@ -846,7 +863,7 @@ function labels(){
  else if(!gallery&&active===hunterName)$('hint').textContent='Tinuviel · Hunter 41 AC';
  else if(!gallery&&active===patrolName)$('hint').textContent='Seattle Police · Harbor Patrol';
  else if(gallery&&active===patrolName)$('hint').textContent='Seattle Police · Patrol 2';
- else if(gallery&&!study&&['Office bedroom','Refrigerator magnets','Kitchen'].includes(active))$('hint').textContent='Saved view';
+ else if(gallery&&!study&&(savedRooms.has(active)||active==='Refrigerator magnets'))$('hint').textContent='Saved view';
  else if(!gallery&&active===terminalName)$('hint').textContent='Kenmore Air · Lake Union terminal';
  else if(!gallery&&active===lakeName)$('hint').textContent=traffic.following||manualLens?
     'Press Esc for the wide view':night||showing?'Lake Union':'Tap a boat to follow it · Yellow flashes signal a seaplane';
@@ -867,9 +884,12 @@ function labels(){
     $('hint').textContent='Click the Space Needle to zoom in · Drag to look';
  if(gallery){
    const file=study?studies[active]:portrait?studies['Tree portrait']:frames[active];
-   $('photo').src=window.tourFiles?.[file]||file;
+   const version=!study&&!portrait&&savedRooms.has(active)?'?v=home3':'';
+   $('photo').src=window.tourFiles?.[file]||file+version;
    $('photo').alt=active===bellName?'A brass ship’s bell above the green notes. Tap to ring it.':
-     active==='Office bedroom'?'A framed watercolor of two girls holding a rope among the trees hangs above the upstairs daybed.':
+     active==='Office bedroom'?'A framed watercolor and round interior window above the upstairs daybed.':
+     active==='Living room overlook'?'The living room sofa and coffee table seen through the round window above the daybed.':
+     active==='Stair landing'?'The oak handrail meets the painted post at the top of the stairs.':
      active==='Refrigerator magnets'?'Seven family pictures pinned to the doors by the Science and Geeks signs, owl, two turtles, star and heart magnets.':
      active==='Kitchen'&&!study?'Kitchen with family photos on the refrigerator at the end of the galley.':
      active==='Homework note'?homeworkMessage:(study?'Original photograph of ':isLandmark()?'View from the deck of ':'Blender render of ')+active;
@@ -1045,16 +1065,17 @@ function homeRoute(deckStart='Primary bedroom'){
    [5.33,12.405,16.479,8.111,-80,-16,68],
    [6.20,11.39,16.458,9.21,-51,-14,68],
    [7.24,10.416,17.323,9.25,0,2,68],
-   [8.21,10.214,18.852,9.21,57,11,66]],true);
+   [8.21,10.151,17.833,9.16,32,8,70]],true);
  stop('Upstairs',3.6,6.96,[snap('Stair landing',0),
    [1.04,11.4,19.547,9.27,88,25,68],
    [2.8,13.777,19.596,12.09,87,17,68],
    [3.86,15.22,19.627,13.752,83,4,67],
    [5.41,16.928,20.31,13.793,92,-5,64]]);
- stop('Office bedroom',3.5,3.85,[[0,12.91,22.81,13.836,-90,-7,67],
-   [1.72,9.493,22.78,13.82,-92,-7,67],[2.87,7.464,22.912,13.55,-127,-8,65]],true);
+ stop('Office bedroom',3.5,4.85,[[0,12.91,22.81,13.836,-90,-7,67],
+   [1.72,9.493,22.78,13.82,-92,-7,67],[2.87,7.464,22.912,13.55,-127,-8,65],
+   [3.83,6.6,21.15,14.37,-148,-25,70]],true);
  stop('Living room overlook',3.52,3.56,[snap('Office bedroom',0),
-   [1.88,6.28,20.421,13.779,-177,-13,60]]);
+   [1.88,6.24,18.56,15.63,-179,-45,57]]);
  stop('iMac desk',3.55,2.88,[[0,6.65,19.317,13.87,-26,-9,64],
    [1.38,5.81,20.365,13.63,-22,-11,62]],true);
  stop('Upper bath',3.5,3.33,[[0,11.83,22.858,13.856,5,-16,67],
@@ -1073,6 +1094,9 @@ function roomFit(name){
  const fit=Math.min(1,Math.max(.57,camera.aspect/1.39));
  // Keep the cruiser, the pool platform and the west condo wing together on phones.
  if(name==='Boat at the window'||name==='Marina')return Math.min(fit,Math.max(.36,camera.aspect*.766));
+ // Keep the circular opening in frame, including the casing on narrow screens.
+ if(name==='Office bedroom')return Math.min(fit,Math.max(.38,camera.aspect/.975));
+ if(name==='Living room overlook'||name==='Stair landing')return Math.min(fit,Math.max(.38,camera.aspect/.86));
  // Keep the whole twin in frame on narrow phones, including both posts.
  return name==='Office'?Math.min(fit,Math.max(.4,camera.aspect*1.04)):fit;
 }
@@ -1383,7 +1407,7 @@ function watchFrom(place){
     mode='3d';focus(place);
     if(showPreset)return;
     // One step along the office windows clears the central mullion.
-    if(place==='Office bedroom')camera.position.z+=.185;
+    if(place==='Office bedroom'){camera.position.fromArray(officeWindow);camera.position.z+=.185;}
     if(place==='Picture window')camera.position.z+=.09;
  }
  // Rotate a normal walking camera. A wall still blocks the line of sight.
@@ -1948,9 +1972,9 @@ async function init(){
     kenmore:'assets/textures/kenmore.jpg',
     west:'assets/textures/westlake.jpg',
     aurora:'assets/textures/aurora.jpg'}).map(([i,url])=>loadTexture(i,url));
- if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms','assets/rooms.jpg?v=daylight'));
- const [data,swell,transfer,daylight]=await Promise.all([decode(),resource(window.swell),resource('assets/transfer.bin',true),
-    resource('assets/daylight.bin',true),...tasks,loadTexture('panorama',studies.Kitchen)]);
+ if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms','assets/rooms.jpg?v=home3'));
+ const [data,swell,transfer,daylight]=await Promise.all([decode(),resource(window.swell),resource('assets/transfer.bin?v=home3',true),
+    resource('assets/daylight.bin?v=home3',true),...tasks,loadTexture('panorama',studies.Kitchen)]);
  if(failed)return;
  compact.mats.forEach((mat,i)=>{if(mat.name.startsWith('zz ')&&mat.extras?.art_gain)textures[i]=textures.panorama});
  if(!interrupted)status.textContent='Applying light and reflections…';
