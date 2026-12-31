@@ -73,9 +73,19 @@ for(let i=0;i<32;i++){
   for(const sign of [-1,1]){
     const through=r=>hits(details,[-2.1179+r*Math.cos(a),3.707+r*Math.sin(a),-4.412-sign*.20],[0,0,sign],.4);
     assert.equal(through(.386).length,0,'Obstruction in the overlook');
-    assert.ok(through(.397).length,'Gap in pine lining');
-    assert.ok(through(.422).length,'Gap in round casing');
-    if(i%8===4)assert.ok(through(.549).length,'Unfilled corner');
+    const face=sign>0?-4.51883:-4.30574;
+    for(const r of [.39,.397,.422,...(i%8===4?[.549]:[])]){
+      const [hit]=through(r);
+      assert.equal(hit?.object.material.id,2,'Drywall must run up to the opening');
+      contact(hit.point.z,face);
+    }
+  }
+  // A ray from inside the bore must meet the same drywall on both
+  // sides of the partition, without a projecting lip or wood lining.
+  for(const z of [-4.518,-4.45,-4.391,-4.389,-4.33,-4.306]){
+    const [hit]=hits(details,[-2.1179,3.707,z],[Math.cos(a),Math.sin(a),0],.425);
+    assert.equal(hit?.object.material.id,2,'Expected drywall through the opening');
+    contact(hit.distance,.388);
   }
 }
 const guard=details.find(m=>m.name.endsWith('Landing posts and spindles'));
@@ -94,4 +104,4 @@ for(let i=1;i<15;i++){
   const up=mesh=>hits([mesh],[x,3.7,-6.553],[0,1,0],.08)[0]?.distance;
   assert.ok(up(guard)>=up(wood),'Spindle stops short of the landing rail');
 }
-console.log('Verified house fittings, landing rail connections and round overlook clearance.');
+console.log('Verified house fittings, landing rail connections and flush drywall through the round overlook.');

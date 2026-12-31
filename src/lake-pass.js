@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {fleet} from './vessels.js';
+import {sailingPass} from './lake-wind.mjs';
 import {yachtMotion,yachtAttitude} from './float-motion.mjs';
 import {builder,beaver,marker} from './lake-models.js';
 import {terminal} from './kenmore.js';
@@ -85,12 +86,14 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false,
  const yacht=boats[tinuvielIndex];
  // Tinuviel first enters the scene at the dock. She only joins passing
  // traffic when the visitor later chooses to watch her from the deck.
- let passing=false;
+ let passing=false,adjustPass=sailingPass();
  yacht.visible=false;
- function tracksAt(dt){
+ function tracksAt(dt,t=env.timer.value){
    const result=clock.advance(dt,follow);
    // Suppress the passing boat's distant wake while it's alongside.
-   if(!passing||yacht.parent!==root)result.boats[tinuvielIndex].power=0;
+   const track=result.boats[tinuvielIndex];
+   if(!passing||yacht.parent!==root)track.power=0;
+   else adjustPass(track,dt,t);
    return result;
  }
  let state=tracksAt(0);
@@ -98,6 +101,7 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false,
  // depth, reflections and window occlusion with the house and dock.
  function visit(parent){
    passing=!parent;
+   adjustPass=sailingPass();
    (parent||root).add(yacht);
    yacht.visible=true;
    yacht.material.uniforms.fade.value=1;
@@ -151,6 +155,7 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false,
    view.zoom=1;
  }
  function sail(view,reverse=false){
+   adjustPass=sailingPass();
    clock.sail(reverse);state=tracksAt(0);
    watchBoat(tinuvielIndex,view);
    tracking.passage=true;
@@ -238,7 +243,9 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false,
        const waves=yachtMotion(tracks[i],-yaw,env.timer.value,reduced?null:state,night);
        m.setTack(Math.sign(v));
        m.position.set(x,level+waves.heave,z);
-       yachtAttitude(m,-yaw,-.052*Math.sign(v),waves);
+       const heel=-.052*Math.sign(v)*(1+(tracks[i].pressure??0));
+       yachtAttitude(m,-yaw,heel,waves);
+       m.foam.material.uniforms.drive.value=.59*Math.abs(v)/2.32;
      }else{
        const heel=i===1?.105:i===2?-.083:0;
        m.position.set(x,level+.044*Math.sin(phase),z);
@@ -289,8 +296,8 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false,
    }
    renderer.setRenderTarget(null);
  }
- function advance(dt,view,reduced){
-   state=tracksAt(dt);
+ function advance(dt,view,reduced,t){
+   state=tracksAt(dt,reduced?null:t);
    if(tracking)return boatShot(view,reduced);
    if(!follow)return;
    const {plane:p,time,departure}=state;

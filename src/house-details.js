@@ -65,35 +65,35 @@ function stairRails(add,box){
 }
 
 function roundOverlook(add){
-  // Both leaves of this partition overlook the living room. Keep the
-  // existing walls and their lighting and close the four square corners.
-  const x=-2.1179,y=3.707,office=-4.51883,living=-4.30574;
-  const wall=new T.Shape();
-  wall.moveTo(-.425,-.447).lineTo(.425,-.447).lineTo(.425,.447).lineTo(-.425,.447).closePath();
-  const opening=new T.Path();
-  opening.absarc(0,0,.402,0,Math.PI*2,true);
-  wall.holes.push(opening);
-  function surround(group,z,end){
-    const plaster=new T.ExtrudeGeometry(wall,{depth:end-z,bevelEnabled:false,curveSegments:64});
-    add(group,'Office bedroom | Round opening',2,[plaster.translate(x,y,z)],.31,.235);
+  // Continue the drywall through the opening at its original clear radius.
+  // Each wall face meets the measured edges of its own cutout in the export.
+  const x=-2.1179,y=3.707,radius=.388,mid=-4.39;
+  const office=-4.51882982,living=-4.30573654;
+  function patch(group,left,right,bottom,top,z,end){
+    const wall=new T.Shape();
+    wall.moveTo(left,bottom).lineTo(right,bottom).lineTo(right,top).lineTo(left,top).closePath();
+    const opening=new T.Path();
+    opening.absarc(x,y,radius,0,Math.PI*2,true);
+    wall.holes.push(opening);
+    const drywall=new T.ExtrudeGeometry(wall,{depth:end-z,bevelEnabled:false,curveSegments:64});
+    // Smooth only the inside curve. Keep a crisp, flush edge at the wall.
+    const part=add(group,'Office bedroom | Round opening',2,[drywall.translate(0,0,z)],.31,.235);
+    const {position,normal,incident}=part.geometry.attributes;
+    for(let i=0;i<position.count;i++){
+      if(Math.abs(normal.getZ(i))>.5)continue;
+      const dx=x-position.getX(i),dy=y-position.getY(i);
+      if(Math.hypot(dx,dy)>radius+.001)continue;
+      const nx=dx/radius,ny=dy/radius;
+      normal.setXYZ(i,nx,ny,0);
+      // Light from the office ceiling falls across the lower curve
+      // and softens toward the living room side of the partition.
+      const depth=(living-position.getZ(i))/(living-office);
+      const spill=Math.max(0,.7*nx+.7*ny);
+      incident.setXYZ(i,.30+.043*ny+.023*nx,0,.235+.04*ny+depth*(.025+.05*spill));
+    }
   }
-  surround(3,office,-4.39);
-  surround(2,-4.39,living);
-  // A continuous pine lining and painted, eased casing on each face.
-  // The opening is clear all the way through, with no glass or sky plane.
-  const ring=profile=>new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),128)
-    .rotateX(Math.PI/2).translate(x,y,0);
-  const casing=(face,s)=>{
-    const profile=[[.402,-.002],[.403,.013],[.405,.017],[.41,.019],
-      [.441,.019],[.445,.017],[.447,.013],[.447,-.002]].map(([r,d])=>[r,face+s*d]);
-    return ring(s>0?profile.reverse():profile);
-  };
-  add(3,'Office bedroom | Circular casing',4,[casing(office,-1)],.356,.287);
-  add(2,'Living | Circular casing',4,[casing(living,1)],.356,.287);
-  add(3,'Office bedroom | Pine reveal',37,[ring([
-    [.404,office-.012],[.396,office-.012],[.391,office-.01],[.388,office-.005],
-    [.388,living+.005],[.391,living+.01],[.396,living+.012],[.404,living+.012]
-  ].reverse())],.323,.247);
+  patch(3,-2.54269433,-1.69304144,3.26031232,4.153368,office,mid);
+  patch(2,-2.54271030,-1.69305742,3.26005960,4.15346241,mid,living);
 }
 
 function deckJoinery(add,box){
@@ -126,6 +126,7 @@ export function houseDetails(mats){
     mesh.userData.group=group;
     mesh.name=name;
     parts.push(mesh);
+    return mesh;
   }
   const box=(x,y,z,w,h,d,r=.004)=>new RoundedBoxGeometry(w,h,d,2,r).translate(x,y,z);
   deckJoinery(add,box);

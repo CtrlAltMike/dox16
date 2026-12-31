@@ -1,4 +1,5 @@
 import {Vector3,CatmullRomCurve3} from 'three';
+import {sailWind,sailResponse} from './lake-wind.mjs';
 import {smooth} from './lake-traffic.mjs';
 
 // X increases south, Z west. The fingers of the marina end at X=-59.
@@ -18,20 +19,30 @@ const run=departure.getLength(),lap=cruise.getLength();
 
 export function passage(){
   const position=new Vector3(),heading=new Vector3();
+  const respond=sailResponse();
   let distance=0,elapsed=0;
-  const state={position,heading,speed:0,spread:0,course:0};
-  return function advance(dt,sailing){
+  const state={position,heading,speed:0,spread:0,course:0,heel:0,gustHeel:0,tack:1};
+  return function advance(dt,sailing,lakeTime){
     if(!sailing)distance=elapsed=0;
     else elapsed+=dt;
-    const wind=1+.058*Math.sin(.43*elapsed)+.03*Math.cos(.26*elapsed);
-    state.speed=(1.49*smooth(0,3,elapsed)+1.40*smooth(5,13,elapsed))*wind;
+    state.spread=smooth(4,10,elapsed);
+    const wind=lakeTime===null||!state.spread?null:sailWind(lakeTime??elapsed,position);
+    const intoWind=(heading.x+heading.z)*Math.SQRT1_2;
+    const {drive,pressure}=respond(dt,wind,state.spread,intoWind);
+    const cruiseSpeed=1.49*smooth(0,3,elapsed)+1.40*smooth(5,13,elapsed);
+    state.speed=cruiseSpeed*(1+drive);
     distance+=dt*state.speed;
     const path=distance<run?departure:cruise;
     const t=path===departure?distance/run:(distance-run)%lap/lap;
     path.getPointAt(t,position);
     path.getTangentAt(t,heading);
     state.course=Math.atan2(heading.z,heading.x);
-    state.spread=smooth(4,10,elapsed);
+    // Project the southwest breeze onto the beam. Keep the boom on
+    // its current side when pointing almost directly into the wind.
+    const across=heading.x-heading.z;
+    if(Math.abs(across)>.08)state.tack=Math.sign(across);
+    state.heel=-.053*state.spread*across;
+    state.gustHeel=state.heel*pressure;
     return state;
   };
 }

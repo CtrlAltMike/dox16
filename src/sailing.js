@@ -212,7 +212,7 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
      if(turn.time===1)turn=null;
      queue();
    }
-   const route=advance(dt,atSea);
+   const route=advance(dt,atSea,reduce.matches?null:t);
    const {speed,position,course,spread}=route;
    reach=atSea?Math.min(1,reach+dt*.21):0;
    if(!reduce.matches)clock+=dt;
@@ -221,13 +221,12 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
    if(rocking&&!moving)queue(); // Restore the still hull, including on Reduce Motion.
    rocking=moving;
    switchPanel.fob.rotation.z=reduce.matches?0:-waves.pitch+.045*speed*Math.sin(3.7*clock);
-   const heel=-.053*spread*route.heading.x;
+   waves.roll+=route.gustHeel;
    const lift=reduce.matches?0:.018*speed*Math.sin(1.26*clock);
-   const tack=route.heading.x>=0?1:-1;
-   boat.setTack(tack);
+   boat.setTack(route.tack);
    boat.setOutfit(true,spread);
    boat.position.set(position.x,level+waves.heave+lift,position.z);
-   yachtAttitude(boat,course,heel,waves,gaze);
+   yachtAttitude(boat,course,route.heel,waves,gaze);
    boat.visible=!below();
    if(below()){
      if(!cabin){cabin=saloon(env.isNight,renderer,traffic.finishes,queue);mount.add(cabin)}

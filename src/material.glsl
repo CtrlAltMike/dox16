@@ -260,7 +260,7 @@ void main(){
         v.xz=mix(v.xz,vec2(.374-.065*shade,.266+.017*wp.y-.134*shade*shade),clean);
     }
     // Carry the plaster lighting across the former square corners on both
-    // sides of the office overlook, with a small contact shadow at the rim.
+    // sides of the office overlook, flush to the edge of the opening.
     if(id==2. && abs(n.z)>.99 && (abs(wp.z+4.51883)<.0002 || abs(wp.z+4.30574)<.0002)){
         vec2 p=wp.xy-vec2(-2.1179,3.707);
         // Follow the original light gradient from the ceiling fixture into
@@ -274,7 +274,6 @@ void main(){
             level=mix(vec2(.347,.292)-p.y*vec2(.043,.055),vec2(.21,.095),corner);
             level=mix(level,vec2(.194,.104),smoothstep(.30,.551,p.y));
         }
-        level*=.68+.32*smoothstep(.446,.47,length(p));
         float blend=smoothstep(.478,.657,max(abs(p.x),abs(p.y)));
         v=mix(vec3(level.x,0.,level.y),v,blend);
     }

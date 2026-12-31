@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {breeze} from './lake-wind.mjs';
 import {mooringWeights} from './mooring-fit.mjs';
 import {smooth,tinuvielIndex} from './lake-traffic.mjs';
 
@@ -57,23 +58,10 @@ export function wakeAge({x,z,v},point){
  return (aft+3-Math.sqrt(8)*Math.abs(z-point.z))/Math.abs(v);
 }
 
-// Follow the same 24-second patches moving NE at 2.8 m/s as lakeBreeze.
-// Average over the footprint rather than responding to individual ripples.
-function breeze(t,p){
- const clock=t+1.2+(p.x+p.z)*Math.SQRT1_2/2.8;
- const event=Math.floor((clock+2)/24);
- const fract=x=>x-Math.floor(x);
- const a=fract(71.4*.1031),b=fract(event*.1031);
- const dot=a*(b+33.33)+b*(a+33.33)+a*(a+33.33);
- const seed=fract((a+b+2*dot)*(a+dot));
- const age=clock-event*24-4.7*seed;
- return [age,.42+.39*seed];
-}
-
 // Sample at each hull's current position. The wave normal (dx,dz) lets
 // a turning boat take the same crest on the beam or over the bow.
 function waveTrains(p,t,traffic,night,train,wash,exclude){
- const [age,power]=breeze(t,p);
+ const {age,power}=breeze(t,p);
  const wind=train({age,strength:power,period:4.65+.53*power,wind:true,
    dx:-Math.SQRT1_2,dz:-Math.SQRT1_2,direction:1});
  let wake=0;
@@ -120,7 +108,7 @@ export function yachtMotion(p,course,t,traffic,night){
 }
 
 // The camera stays at a fixed point on the hull. A standing observer
-// balances out part of each wave, keeping all the heading and sailing heel.
+// balances out waves and gusts, keeping the heading and steady sailing heel.
 const steady=new T.Euler();
 export function yachtAttitude(hull,course,heel,{roll,pitch},gaze){
  hull.rotation.set(heel+roll,-course,pitch,'YZX');

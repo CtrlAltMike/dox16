@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-// Above the daybed, midway between the window wall and the overlook trim.
+// Above the daybed, midway between the window wall and the round opening.
 // Local right and out point toward -X and -Z respectively.
 export function watercolor(wall,mats,image){
   const cx=-.875,cy=4.18,halfW=.285,halfH=.38;

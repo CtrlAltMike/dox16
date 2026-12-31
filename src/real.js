@@ -906,7 +906,7 @@ function labels(){
     $('hint').textContent='Click the Space Needle to zoom in · Drag to look';
  if(gallery){
    const file=study?studies[active]:portrait?studies['Tree portrait']:frames[active];
-   const version=study||portrait?'':savedExteriors.has(active)?'?v=exterior1':savedRooms.has(active)?'?v=home3':'';
+   const version=study||portrait?'':savedExteriors.has(active)?'?v=exterior1':savedRooms.has(active)?'?v=home4':'';
    $('photo').src=window.tourFiles?.[file]||file+version;
    $('photo').alt=active===bellName?'A brass ship’s bell above the green notes. Tap to ring it.':
      active==='Office bedroom'?'A framed watercolor and round interior window above the upstairs daybed.':
@@ -1801,6 +1801,7 @@ const reduce=matchMedia("(prefers-reduced-motion: reduce)");
 let prev=performance.now(),lastWater=0;
 function animate(t){
  const elapsed=Math.max(0,(t-prev)*.001);prev=t;
+ const lakeTime=reduce.matches?0:t*.001;
  const dt=Math.min((tour||journey) ? .19 : .072,elapsed);
  const showing=celebration?.active;
  updateSound(t,lakeView,env.interior.value,floats.wash,mode==='3d'&&layer==='full',
@@ -1813,7 +1814,7 @@ function animate(t){
  }
  if(mode==='3d'){
     if(!document.hidden&&(!reduce.matches||traffic.following)){
-       const shot=traffic.advance(Math.min(.5,elapsed),camera,reduce.matches);
+       const shot=traffic.advance(Math.min(.5,elapsed),camera,reduce.matches,lakeTime);
        if(shot&&shot!=='done'){
           if(traffic.cut&&!reduce.matches)$('veil').animate([{opacity:1},{opacity:0}],{duration:450});
           const hint=trafficHints[shot];
@@ -1841,7 +1842,6 @@ function animate(t){
     moveLeaf(dt);
     if(bell.update(t))queue();
  }
- const lakeTime=reduce.matches?0:t*.001;
  if(!document.hidden)outing.update(Math.min(.25,elapsed),mode==='3d'&&layer==='full'&&!orbit&&!previousView&&
     !instrument.active&&!collection?.active&&!inspection?.held&&!letter?.active&&!isLandmark()&&(!inWalk()||(tour||journey).paused),lakeTime);
  // Start partway up, in clear view from the lake. Use the same position
@@ -1995,9 +1995,9 @@ async function init(){
     kenmore:'assets/textures/kenmore.jpg',
     west:'assets/textures/westlake.jpg',
     aurora:'assets/textures/aurora.jpg'}).map(([i,url])=>loadTexture(i,url));
- if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms','assets/rooms.jpg?v=home3'));
- const [data,swell,transfer,daylight]=await Promise.all([decode(),resource(window.swell),resource('assets/transfer.bin?v=exterior1',true),
-    resource('assets/daylight.bin?v=home3',true),...tasks,loadTexture('panorama',studies.Kitchen)]);
+ if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms','assets/rooms.jpg?v=home4'));
+ const [data,swell,transfer,daylight]=await Promise.all([decode(),resource(window.swell),resource('assets/transfer.bin?v=home4',true),
+    resource('assets/daylight.bin?v=home4',true),...tasks,loadTexture('panorama',studies.Kitchen)]);
  if(failed)return;
  compact.mats.forEach((mat,i)=>{if(mat.name.startsWith('zz ')&&mat.extras?.art_gain)textures[i]=textures.panorama});
  if(!interrupted)status.textContent='Applying light and reflections…';
