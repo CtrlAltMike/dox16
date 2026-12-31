@@ -613,7 +613,7 @@ function cacheScene(){
 }
 function renderLake(){
  if(celebration?.active)celebration.render(lakeView);
- traffic.render(lakeView,env.isNight.value);
+ traffic.render(lakeView,env.isNight.value,reduce.matches);
  renderer.render(water,lakeView);
 }
 function draw(){
@@ -1841,22 +1841,23 @@ function animate(t){
     moveLeaf(dt);
     if(bell.update(t))queue();
  }
+ const lakeTime=reduce.matches?0:t*.001;
  if(!document.hidden)outing.update(Math.min(.25,elapsed),mode==='3d'&&layer==='full'&&!orbit&&!previousView&&
-    !instrument.active&&!collection?.active&&!inspection?.held&&!letter?.active&&!isLandmark()&&(!inWalk()||(tour||journey).paused));
+    !instrument.active&&!collection?.active&&!inspection?.held&&!letter?.active&&!isLandmark()&&(!inWalk()||(tour||journey).paused),lakeTime);
  // Start partway up, in clear view from the lake. Use the same position
  // for full redraws, the idle lake pass, and day/night lighting changes.
  env.elevatorHeight.value=elevatorHeight(23+(reduce.matches?0:Math.max(0,t-elevatorStart)*.001));
  // Keep the deck moving smoothly during a long look out the window.
  // The cheap idle lake pass can slow right down between waves.
- const idleInterval=floats.moving?65:185;
+ const idleInterval=floats.moving||outing.rocking?65:185;
  const lakeInterval=showing||active==='Space Needle'||active===lakeName||active===terminalName?32:t-lastInput>65000?idleInterval:49;
  const afloat=layer==='full'&&!reduce.matches;
  const lakeDue=!collection?.active&&!instrument?.active&&layer==='full'&&(afloat||showing)&&t-lastWater>=lakeInterval;
  // Return to level even if Reduce Motion switches on partway through a wake.
  if(mode==='3d'&&!document.hidden&&(needFrame||lakeDue||(!afloat&&floats.moving))){
-   env.timer.value=reduce.matches?0:t*.001;
+   env.timer.value=lakeTime;
    const changed=floats.update(env.timer.value,afloat?traffic.waves:null,env.isNight.value);
-   if(needFrame||changed)draw();
+   if(needFrame||changed||outing.rocking)draw();
    else renderLake();
    needFrame=false;lastWater=t;
  }

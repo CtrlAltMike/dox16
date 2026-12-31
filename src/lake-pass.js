@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {fleet} from './vessels.js';
+import {yachtMotion,yachtAttitude} from './float-motion.mjs';
 import {builder,beaver,marker} from './lake-models.js';
 import {terminal} from './kenmore.js';
 import {timetable,buoys,smooth,contact,kenmore,tieUp,tinuvielIndex} from './lake-traffic.mjs';
@@ -204,7 +205,7 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false,
    view.updateProjectionMatrix();
    return unit?'patrol'+unit:['trawler','sloop','ketch','tinuviel'][i];
  }
- function position(night){
+ function position(night,reduced){
    const {seconds,plane:p,boats:tracks,lights,lastContact,swellAge}=state;
    const day=night?0:1;
    uniforms.time.value=seconds;
@@ -232,12 +233,19 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false,
        return;
      }
      m.visible=!night&&visibility>0&&(m!==yacht||passing);
-     m.position.set(x,level+.044*Math.sin(phase),z);
-     const heel=i===tinuvielIndex?(-.052-.021*Math.sin(.387*seconds))*Math.sign(v):i===1?.105:i===2?-.083:0;
-     if(i===tinuvielIndex)m.setTack(Math.sign(v));
+     const yaw=v<0?Math.PI:0;
+     if(m===yacht){
+       const waves=yachtMotion(tracks[i],-yaw,env.timer.value,reduced?null:state,night);
+       m.setTack(Math.sign(v));
+       m.position.set(x,level+waves.heave,z);
+       yachtAttitude(m,-yaw,-.052*Math.sign(v),waves);
+     }else{
+       const heel=i===1?.105:i===2?-.083:0;
+       m.position.set(x,level+.044*Math.sin(phase),z);
+       m.rotation.set(heel+.014*Math.sin(phase*.77),yaw,
+         (i===0?.012:0)+.008*Math.sin(phase),'YZX');
+     }
      if(m.visible)m.prepareShadow();
-     m.rotation.set(heel+.014*Math.sin(phase*.77),v<0?Math.PI:0,
-       (i===0?.012:0)+.008*Math.sin(phase),'YZX');
      m.material.uniforms.fade.value=visibility;
      wakes[i].set(x,z,Math.sign(v),power*day);
    });
@@ -257,8 +265,8 @@ export function lakePass(env,level,renderer,openingPass=false,lightweight=false,
    env.taxi.value.set(-Math.sin(p.yaw),Math.min(1,p.speed/4));
    env.trail.value.set(p.foam*day,p.visibility*day,swellAge,Math.min(500,lastContact));
  }
- function render(view,night){
-   position(night);
+ function render(view,night,reduced){
+   position(night,reduced);
    lens.copy(view);
    // The closest traffic lane is 51 m out. Give the float hardware
    // enough depth precision to resolve centimetres across the lake.

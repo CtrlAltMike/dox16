@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {passage,slip} from './passage.mjs';
+import {yachtMotion,yachtAttitude} from './float-motion.mjs';
 import {forestay} from './tinuviel.js';
 import {fender} from './deck-hardware.js';
 import {plotter} from './plotter.js';
@@ -33,23 +34,50 @@ const stations=[
 const outside=stations.length-1;
 const saloonView=stations.findIndex(([name])=>name==='Saloon');
 const compassView=stations.findIndex(([name])=>name==='Compass');
-function dockGear(batch){
- const b=batch();
+function dockGear(batch,level){
+ const b=batch(),lines=[];
  for(const [x,z] of [[-2.35,-2.10],[-.48,-2.14],[1.39,-2.02]])
    fender(b,x,.85,z,.94,[x,2.04,z+.24],0xe7ecec);
  // Two breast lines and a spring, led to the cleats on Dox's west deck.
- for(const [x,z,cleat] of [[-4.72,-1.45,-8.7],[-.35,-1.84,-1.6],[4.89,-.44,-3.4]]){
+ for(const [x,z,cleat] of [[-4.72,-1.45,-8.717],[-.35,-1.84,-1.579],[4.89,-.44,-3.414]]){
    const start=new T.Vector3(x,1.48+.21*(x>4),z);
-   const end=new T.Vector3(cleat-slip.x,.60,.92-slip.z);
+   const anchor=new T.Vector3(cleat,level+.60,.896);
+   const end=anchor.clone().sub(new T.Vector3(slip.x,level,slip.z));
+   const first=b.count;
    b.tube(t=>{
      const p=start.clone().lerp(end,t);
      p.y-=.155*Math.sin(t*Math.PI);
      return p.toArray();
    },18,.017,0x26364a,7);
+   lines.push({first,last:b.count,start,end,anchor});
  }
  // The dark UV strip wraps around the rolled headsail.
  b.rod(forestay(.008),forestay(.979),.083,0x15253f,.046,20);
- return b.finish();
+ // Let each line flex between two independently moving cleats. Work
+ // from the original vertices so repeated docking cannot stretch it.
+ const gear=b.finish(),pos=gear.geometry.attributes.position;
+ const rest=pos.array.slice(),weights=new Float32Array(pos.count);
+ for(const {first,last,start,end} of lines){
+   const dx=end.x-start.x,dz=end.z-start.z;
+   for(let i=first;i<last;i++){
+     const t=((pos.getX(i)-start.x)*dx+(pos.getZ(i)-start.z)*dz)/(dx*dx+dz*dz);
+     weights[i]=clamp((t-.02)/.96,0,1);
+   }
+ }
+ const deck=new T.Matrix4(),delta=new T.Vector3();
+ gear.followDeck=(boat,houseToLake)=>{
+   boat.updateMatrix();
+   deck.copy(boat.matrix).invert().multiply(houseToLake);
+   for(const {first,last,end,anchor} of lines){
+     delta.copy(anchor).applyMatrix4(deck).sub(end);
+     for(let i=first;i<last;i++){
+       const a=weights[i];
+       pos.setXYZ(i,rest[i*3]+a*delta.x,rest[i*3+1]+a*delta.y,rest[i*3+2]+a*delta.z);
+     }
+   }
+   pos.needsUpdate=true;
+ };
+ return gear;
 }
 
 export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,reduce,holdView,queue,labels,keyring,engine}){
@@ -65,7 +93,8 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
  const rail=$('passage'),board=$('board'),select=$('aboardView');
  for(const [name] of stations)select.append(new Option(name,name));
  let boat,gear,instruments,cabin,station=0,yaw,pitch,ashore,turn,atSea=false,clock=0,reach=0;
- let switchPanel;
+ let switchPanel,rocking=false;
+ const gaze=new T.Quaternion();
  const castOff=$('castOff');
  function controls(){
    castOff.disabled=!keyring.carried;
@@ -80,7 +109,7 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
    holdView();
    if(!boat){
      boat=traffic.visit(mount);
-     gear??=dockGear(traffic.batch);
+     gear??=dockGear(traffic.batch,level);
      instruments??=plotter();
      switchPanel??=keyring.ignition();
      switchPanel.fob.visible=false;
@@ -142,7 +171,7 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
    if(!boat)return;
    gear.removeFromParent();instruments.mesh.removeFromParent();switchPanel.lock.removeFromParent();
    if(cabin)cabin.visible=false;
-   traffic.visit(null);boat=null;
+   traffic.visit(null);boat=null;rocking=false;
  }
  function look(dx,dy){
    yaw-=dx;
@@ -166,11 +195,11 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
    }else{
      camera.position.set(x,y,z).applyQuaternion(boat.quaternion).add(boat.position);
      camera.rotation.set(pitch,-Math.PI/2-yaw,0,'YXZ');
-     camera.quaternion.premultiply(boat.quaternion);
+     camera.quaternion.premultiply(gaze);
    }
    camera.updateProjectionMatrix();
  }
- function update(dt,canBoard){
+ function update(dt,canBoard,t){
    if(!boat)return;
    if(turn!=null){
      // Rise from the keys before looking across the room.
@@ -187,14 +216,18 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
    const {speed,position,course,spread}=route;
    reach=atSea?Math.min(1,reach+dt*.21):0;
    if(!reduce.matches)clock+=dt;
-   switchPanel.fob.rotation.z=reduce.matches?0:.043*Math.sin(clock*2.1)+.045*speed*Math.sin(3.7*clock);
-   const roll=reduce.matches?0:Math.sin(1.55*clock)*.009;
-   const heave=reduce.matches?0:.022*Math.sin(1.97*clock)+.031*speed*Math.sin(1.26*clock);
+   const waves=yachtMotion(position,course,t,reduce.matches?null:traffic.waves,env.isNight.value);
+   const moving=!!(waves.roll||waves.pitch||waves.heave);
+   if(rocking&&!moving)queue(); // Restore the still hull, including on Reduce Motion.
+   rocking=moving;
+   switchPanel.fob.rotation.z=reduce.matches?0:-waves.pitch+.045*speed*Math.sin(3.7*clock);
+   const heel=-.053*spread*route.heading.x;
+   const lift=reduce.matches?0:.018*speed*Math.sin(1.26*clock);
    const tack=route.heading.x>=0?1:-1;
    boat.setTack(tack);
    boat.setOutfit(true,spread);
-   boat.position.set(position.x,level+heave,position.z);
-   boat.rotation.set(roll-.053*spread*route.heading.x,-course,roll*.6,'YZX');
+   boat.position.set(position.x,level+waves.heave+lift,position.z);
+   yachtAttitude(boat,course,heel,waves,gaze);
    boat.visible=!below();
    if(below()){
      if(!cabin){cabin=saloon(env.isNight,renderer,traffic.finishes,queue);mount.add(cabin)}
@@ -225,6 +258,7 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
    if(!mount.visible)return;
    mount.matrix.copy(floats.lakeToHouse);
    mount.matrixWorldNeedsUpdate=true;
+   if(gear.visible&&!below())gear.followDeck(boat,floats.houseToLake);
    if(below())cabin.prepareShadow(stations[station]);
    else boat.prepareShadow(boat.quaternion);
  }
@@ -286,5 +320,6 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
  return {turnAround,update,locate,reset,release,boardBoat,hit,atIgnition,tap,look,key,
    invalidateShadow(){cabin?.invalidateShadow()},
    stopTurn(){turn=null},
+   get rocking(){return rocking},
    get aboard(){return !!ashore},get below(){return below()}};
 }
