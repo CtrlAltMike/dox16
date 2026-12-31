@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {mooringWeights} from './mooring-fit.mjs';
 import {smooth} from './lake-traffic.mjs';
 
 // Metres in the lake scene. Both pivots sit at the waterline.
@@ -14,14 +15,30 @@ export function dockTethers(geometry,group,name,mat){
  const painter=name==='Tender | Painter and spring line';
  const dock=group===13&&name!=='Dock | Piles';
  const lines=group===14&&!name.startsWith('Waterfront |');
- const walk=group===15&&mat!==19; // the white guide piles are driven into the bed
- if(!dock&&!lines&&!walk&&!painter)return false;
+ // The white guide piles are fixed. The white insulators and service
+ // panels on the utility poles use the same finish but ride the pier.
+ const walk=group===15&&(mat!==19||name==='Pier | Shore leads and conduit');
+ const mooring=name==='Mooring | Cleats, spring lines and hawsers';
+ const nearby=group>=16&&group<=18&&[20,32,119,124].includes(mat);
+ if(!dock&&!lines&&!walk&&!painter&&!nearby)return false;
  const link=name==='Dock | Approach bridge'||name==='Dock | Stringers, floats and bridge pins'||
     (lines&&!name.startsWith('Utility | Shore trunks'));
  const pos=geometry.attributes.position;
  const weights=new T.BufferAttribute(new Uint8Array(pos.count*2),2,true);
  for(let i=0;i<pos.count;i++){
    const x=pos.getX(i),z=pos.getZ(i);
+   if(mooring){
+     weights.setXY(i,...mooringWeights(mat,i,x));
+     continue;
+   }
+   if(nearby||name==='Pier | Shore leads and conduit'&&(mat===39||mat===127)){
+     // The approach boards, tie-downs and service lines on both sides
+     // hinge at the moving pier. Keep the house ends in the lake frame.
+     const low=nearby?1-smooth(.095,.37,pos.getY(i)):1;
+     const atPier=low*smooth(.30,.65,x)*(1-smooth(2.50,2.89,x));
+     weights.setXY(i,atPier*(1-ramp(z)),0);
+     continue;
+   }
    let house=painter?smooth(-9.13,-8.81,x):link?1-bridge(x):0;
    // Keep the fenders rigid between the two hulls. Only the short
    // section of cord outboard of the deck needs to flex.

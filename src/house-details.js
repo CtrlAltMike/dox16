@@ -96,6 +96,28 @@ function roundOverlook(add){
   ].reverse())],.323,.247);
 }
 
+function deckJoinery(add,box){
+  // The saddles follow the V of each hull at the two timber sleepers.
+  const wood=[],rubber=[];
+  for(const [z,low,high] of [[-5.6965,.0892,.4754],[-7.4403,.0803,.4699]]){
+    for(const x of [-8.797,-8.063])wood.push(box(x,.192,z,.066,.31,.08));
+    wood.push(box(-8.43,.379,z,.816,.079,.094));
+    for(const [x,y,base,slope] of [[-8.428,low,.0412,.214],[-8.433,high,.4185,.244]]){
+      const h=y-base-.017;
+      wood.push(box(x,base+h/2-.001,z,.309,h+.002,.086));
+      for(const side of [-1,1]){
+        const angle=side*Math.atan(slope),offset=.08;
+        rubber.push(box(0,0,0,.127,.034,.081,.006).rotateZ(angle)
+          .translate(x+side*offset,y+offset*slope-.018,z));
+      }
+    }
+  }
+  add(1,'Deck | Kayak stands',31,wood,.49,.14);
+  add(1,'Deck | Padded saddles',127,rubber,.42,.14);
+  add(6,'West deck | Bench end rails',26,[-3.7798,-2.2036].map(x=>
+    box(x,.1615,.3035,.041,.060,.172)),.39,.14);
+}
+
 export function houseDetails(mats){
   const parts=[];
   function add(group,name,id,shapes,sky,lamp){
@@ -106,6 +128,7 @@ export function houseDetails(mats){
     parts.push(mesh);
   }
   const box=(x,y,z,w,h,d,r=.004)=>new RoundedBoxGeometry(w,h,d,2,r).translate(x,y,z);
+  deckJoinery(add,box);
   stairRails(add,box);
   roundOverlook(add);
   // Recess the ledgers behind the face of the wall-mounted pine bed.

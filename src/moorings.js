@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {berths,length as shortLength,beam as shortBeam} from './eastlake-berths.mjs';
 import {marineBatch} from './lake-models.js';
 import {coiledLine,fender,winch} from './deck-hardware.js';
 import common from './boat.glsl';
@@ -215,7 +216,23 @@ function launch(b,cabin){
    b.ball(-.176,.774,.353*s,.181,.102,.147,navy);
    b.rod([-.188,.501,.353*s],[-.218,.001,.353*s],.07,black);
  }
+ return edge;
 }
+
+// Run a bow and stern line to cleats on the neighbouring float. These
+// coordinates are local to the 8 m launch before scaling to the slip.
+function shortLaunch(b){
+ const edge=launch(b,true);
+ const y=.6*8/shortLength,z=-1.30*2.72/shortBeam;
+ for(const [u,x] of [[.062,-.49],[.902,8.33]]){
+   const [a,h,c]=edge(u,-1,.073,.146);
+   b.box(x,y+.025,z,.244,.055,.122,steel);
+   b.rod([x,y+.05,z],[x,y+.122,z],.036,steel);
+   b.rod([x-.21,y+.122,z],[x+.21,y+.122,z],.033,steel);
+   b.tube(t=>[mix(a,x,t),mix(h,y+.089,t)-.057*Math.sin(pi*t),mix(c,z,t)],12,.017,rope);
+ }
+}
+
 function sloop(b){
  topsides(b,9,1.432,.881,true);
  b.box(4.528,.974,0,4.031,.426,1.907,white);
@@ -349,14 +366,17 @@ export function moorings(env,level){
      }`,fragmentShader:common+finish});
  function add(name,make,L,B,sites){
    const b=marineBatch();make(b);
-   const mesh=new T.InstancedMesh(b.geometry(),material,sites.length);
+   instances('North shore | '+name,b.geometry(),L,B,sites,21);
+ }
+ function instances(name,geometry,L,B,sites,group){
+   const mesh=new T.InstancedMesh(geometry,material,sites.length);
    sites.forEach(([x,z,angle,length,beam,c],i)=>{
      const matrix=new T.Matrix4().makeRotationY(angle);
      matrix.scale(new T.Vector3(length/L,length/L,beam/B)).setPosition(x,level,z);
      mesh.setMatrixAt(i,matrix);
      mesh.setColorAt(i,new T.Color().setHex(c,T.LinearSRGBColorSpace));
    });
-   mesh.userData.group=21;mesh.name='North shore | '+name;boats.push(mesh);
+   mesh.userData.group=group;mesh.name=name;boats.push(mesh);
  }
  add('Flybridge cruisers',cruiser,11.98,3.944,[
    [-61.245,4.421,north,11.982,3.944,0xf3f2ed],[-62.502,-21.387,west,11.31,3.72,0xe2e6e6]]);
@@ -364,6 +384,14 @@ export function moorings(env,level){
    [-66.388,8.454,west,8.84,2.806,0xf1eee4],[-102.707,14.099,east,11.75,3.642,0xe3e8e9]]);
  for(const enclosed of [true,false])add(enclosed?'Cabin launches':'Open launches',b=>launch(b,enclosed),
    8,2.72,launches.filter(site=>site[6]===enclosed));
+ // Share the detailed geometry, but cull each pier independently.
+ const batch=marineBatch();
+ shortLaunch(batch);
+ const shape=batch.geometry();
+ for(const [pier,sites] of berths){
+   instances('Eastlake | '+pier+' launches',shape,8,2.72,
+     sites.map(([x,z,color])=>[x,z,east,shortLength,shortBeam,color]),19);
+ }
  function fittings(make,group,name,dy){
    const b=marineBatch();
    make(b);

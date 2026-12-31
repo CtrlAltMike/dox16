@@ -36,10 +36,11 @@ import {canopy} from './canopy.js';
 import {hillside,regrade} from './eastlake.js';
 import {unionHarbor} from './harbor.js';
 import {plantings,oldPlant} from './plantings.js';
-import {fitHome,originalCutoff} from './home-fit.mjs';
+import {fitHome,originalCutoff,removeCoincidentFaces} from './home-fit.mjs';
 import {showerWalls,houseDetails,fenderBodies,fenderLines} from './house-details.js';
 import {galley} from './galley.js';
 import {shingles} from './shingles.js';
+import {removeBlockBoats} from './eastlake-berths.mjs';
 import {moorings,replaceBoat} from './moorings.js';
 import {sunMap} from './sun.js';
 import surface from './material.glsl';
@@ -51,6 +52,7 @@ import caustics from './caustics.glsl';
 const $=id=>document.getElementById(id), canvas=$('scene'), select=$('view');
 const status=$('status');
 const [frames,studies,images]=window.library;
+const savedExteriors=new Set(['North elevation','West elevation','Dock approach','Fairview dock','Dock connections','Front door','Waterline','Lakefront','Deck to downtown','Tender','Bird’s-eye','Moorage']);
 const savedRooms=new Set(['Office bedroom','Living room overlook','Kitchen','Galley','Stair landing','Dining room','Picture window','Boat at the window','Main bath','Upper bath','Shower']);
 const compact=window.compact;
 // Stand clear of the daybed and look through the round opening toward the
@@ -350,6 +352,22 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
    function attr(key,data,d,normalized=false){g.setAttribute(key,new T.BufferAttribute(data.subarray(d*begin,d*(begin+n)),d,normalized));}
    attr('position',ps,3);attr('normal',normals,3,true);attr('uv',uv,2);attr('lightuv',st,2,true);attr('incident',colors,3,true);
    g.setIndex(new T.BufferAttribute(ids.subarray(first,first+m),1));g.computeBoundingSphere();
+   removeCoincidentFaces(name,mat,g);
+   if(name==='Deck | Piling'&&mat===11){
+     // The bottom of the four turns used to be buried in the two
+     // mooring lines. Match the exposed fibre directly above it.
+     const light=g.attributes.incident,turn=n/4;
+     for(let i=0;i<turn;i++)light.copyAt(i,light,i+2*turn);
+   }
+   if(name==='Deck | Mooring cleats'){
+     // The relocated fitting turned a quarter turn. Rotate its normals
+     // and take outdoor illumination from the matching exposed cleat.
+     const {normal,incident,position}=g.attributes;
+     for(let i=0;i<n;i++)if(position.getX(i)>0){
+       normal.setXYZ(i,-normal.getZ(i),normal.getY(i),normal.getX(i));
+       incident.copyAt(i,incident,i%(n/6));
+     }
+   }
    if(name==='Family | Books and stationery'&&!keepStationery(g,mat)){
      begin+=n;first+=m;continue;
    }
@@ -362,7 +380,11 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
      }
      g.setIndex(drain);
    }
-   if(group===19)crowns.gather(name,mat,g);
+   if(group===19){
+     removeBlockBoats(name,mat,g);
+     if(!g.index.count){begin+=n;first+=m;continue;}
+     crowns.gather(name,mat,g);
+   }
    let material=mats[mat];
    if(name==='Tender | Painter and spring line'){
      if(mat===19)g.copy(fenderBodies());
@@ -863,7 +885,7 @@ function labels(){
  else if(!gallery&&active===hunterName)$('hint').textContent='Tinuviel · Hunter 41 AC';
  else if(!gallery&&active===patrolName)$('hint').textContent='Seattle Police · Harbor Patrol';
  else if(gallery&&active===patrolName)$('hint').textContent='Seattle Police · Patrol 2';
- else if(gallery&&!study&&(savedRooms.has(active)||active==='Refrigerator magnets'))$('hint').textContent='Saved view';
+ else if(gallery&&!study&&(savedRooms.has(active)||savedExteriors.has(active)||active==='Refrigerator magnets'))$('hint').textContent='Saved view';
  else if(!gallery&&active===terminalName)$('hint').textContent='Kenmore Air · Lake Union terminal';
  else if(!gallery&&active===lakeName)$('hint').textContent=traffic.following||manualLens?
     'Press Esc for the wide view':night||showing?'Lake Union':'Tap a boat to follow it · Yellow flashes signal a seaplane';
@@ -884,7 +906,7 @@ function labels(){
     $('hint').textContent='Click the Space Needle to zoom in · Drag to look';
  if(gallery){
    const file=study?studies[active]:portrait?studies['Tree portrait']:frames[active];
-   const version=!study&&!portrait&&savedRooms.has(active)?'?v=home3':'';
+   const version=study||portrait?'':savedExteriors.has(active)?'?v=exterior1':savedRooms.has(active)?'?v=home3':'';
    $('photo').src=window.tourFiles?.[file]||file+version;
    $('photo').alt=active===bellName?'A brass ship’s bell above the green notes. Tap to ring it.':
      active==='Office bedroom'?'A framed watercolor and round interior window above the upstairs daybed.':
@@ -1973,7 +1995,7 @@ async function init(){
     west:'assets/textures/westlake.jpg',
     aurora:'assets/textures/aurora.jpg'}).map(([i,url])=>loadTexture(i,url));
  if(typeof CAPTURE==='undefined')tasks.push(loadTexture('rooms','assets/rooms.jpg?v=home3'));
- const [data,swell,transfer,daylight]=await Promise.all([decode(),resource(window.swell),resource('assets/transfer.bin?v=home3',true),
+ const [data,swell,transfer,daylight]=await Promise.all([decode(),resource(window.swell),resource('assets/transfer.bin?v=exterior1',true),
     resource('assets/daylight.bin?v=home3',true),...tasks,loadTexture('panorama',studies.Kitchen)]);
  if(failed)return;
  compact.mats.forEach((mat,i)=>{if(mat.name.startsWith('zz ')&&mat.extras?.art_gain)textures[i]=textures.panorama});
