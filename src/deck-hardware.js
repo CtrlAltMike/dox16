@@ -12,13 +12,13 @@ export function winch(b,x,y,z,k,rope){
  b.tube(t=>at(.083+.076*t,.094-.009*t,t*turn*3.6),49,.011*k,rope);
  b.rod(at(.199,.097,.1),at(.24,.086,.86),.016*k,black);
 }
-export function coiledLine(b,x,y,z,k,rope){
+export function coiledLine(b,x,y,z,k,rope,side=1){
  // A belayed hank hanging from a rail. Each turn settles a little lower.
  b.tube(t=>{
    const a=turn*5*t;
-   return [x+k*(.128+.025*t)*Math.sin(a),y+k*(.228*Math.cos(a)-.164-.073*t),z+k*(.104*t+.016*Math.sin(a*2))];
+   return [x+k*(.128+.025*t)*Math.sin(a),y+k*(.228*Math.cos(a)-.164-.073*t),z+side*k*(.104*t+.016*Math.sin(a*2))];
  },82,.013*k,rope);
- b.tube(t=>[x+.12*k*Math.sin(3*turn*t),y+k*(-.062-.072*t),z+k*(.05+.083*Math.cos(3*turn*t))],35,.014*k,rope);
+ b.tube(t=>[x+.12*k*Math.sin(3*turn*t),y+k*(-.062-.072*t),z+side*k*(.05+.083*Math.cos(3*turn*t))],35,.014*k,rope);
 }
 export function fender(b,x,y,z,size,cord,c=white){
  const p=h=>[x,y+size*h,z];

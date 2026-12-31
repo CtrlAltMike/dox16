@@ -4,7 +4,7 @@ import {resource} from './resources.js';
 // Match the sample centres in tools/yacht-light.cpp. The hull uses broader
 // spacing than the cabin, where small fittings can cast much tighter shadows.
 export const probeGrid={
-  cabin:{low:[-2.7,-.15,-1.6],span:[5.4,2.2,3.2],dim:[108,44,64]},
+  cabin:{low:[-4.9,-.15,-1.6],span:[10,2.2,3.5],dim:[200,44,70]},
   deck:{low:[-6.3,-.1,-2.3],span:[12.6,3.5,4.6],dim:[168,46,62]}
 };
 export function lightField(name,queue){
@@ -18,7 +18,9 @@ export function lightField(name,queue){
    return t;
  }
  const probes={value:texture(new Uint8Array(cabin?[64,67,69,183]:[125,135,141,209]),[1,1,1])};
- resource('assets/tinuviel-'+name+'.bin',true).then(bytes=>{
+ // Keep cached light fields paired with the geometry and grid they were baked for.
+ const version=cabin?'effaa15c510b':'daf1862b5c0d';
+ resource('assets/tinuviel-'+name+'.bin?v='+version,true).then(bytes=>{
    if(bytes.length!==dim.reduce((n,k)=>n*k,4))return;
    probes.value.dispose();
    probes.value=texture(bytes,dim);queue();

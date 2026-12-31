@@ -1,3 +1,4 @@
+import {Shape,ExtrudeGeometry} from 'three';
 import {moulding,cushion} from './yacht-upholstery.js';
 
 const pi=Math.PI,{sin,cos}=Math;
@@ -49,11 +50,6 @@ export function deckDetails(b,edge,roof){
      for(const d of sides)fastener(b,x+.051*d,y,z);
      b.rod([x,y,z],[x,y+.068,z-.004*s],.025,chrome,.019,10);
    }
-   // Mainsheet clutches at the after end of the cabin top.
-   for(let i=0;i<4;i++){
-     const z=s*(.38+.055*i);
-     b.tube(t=>[-2.54-.194*t,2.062-.735*t*t,z+s*.081*t],12,.009,[salt,maroon,navy,salt][i]);
-   }
  }
  // Mast heel collar, exit sheaves, halyard cleats, track and inspection plate.
  for(const [y,r,c] of [[1.955,.169,black],[1.993,.16,chrome],[2.026,.134,metal],[2.257,.119,chrome]])
@@ -70,44 +66,66 @@ export function deckDetails(b,edge,roof){
  for(let i=-2;i<=2;i++)b.box(1.723,2.631+.027*i,0,.003,.006,.064,metal);
 }
 
-// Heading card, index marks and stainless retaining ring under the
-// binnacle dome. The steering wheel itself is leather over a steel hoop.
+// The two stainless legs turn into one handhold over the central plotter.
 export function binnacle(b){
  const x=-3.76;
- for(const [y,rad,c] of [[2.226,.117,chrome],[2.235,.119,black],[2.266,.115,chrome],[2.273,.104,black]])
-   b.rod([x,y,0],[x,y+.012,0],rad,c,rad,36);
- b.ball(x,2.274,0,.096,.066,.096,0x111b21);
- const p=(r,y,a)=>[x+r*cos(a),y,r*sin(a)];
- for(let j=0;j<72;j++){
-   const a=2*pi*j/72;
-   b.rod(p(.094,2.292,a),p(j%6?.088:.076,j%6?2.304:2.319,a),j%6?.0008:.0017,0xf4e3c5,.001,4);
- }
  for(const s of sides){
-   b.tube(t=>p(.084,2.307,pi+(t-.5)*.77+s*1.57),12,.0018,0xdab17f);
-   b.rod([x-.097,2.276,s*.008],[x-.081,2.318,s*.008],.0016,0xca3827);
- }
- // Pedestal access door and quadrant. Place a pair of cup wells within reach.
- moulding(b,x+.109,1.79,0,.028,.298,.144,.012,0xc6c7bc);
- moulding(b,x+.125,1.79,0,.008,.272,.128,.003,white);
- for(const s of sides){
-   b.rod([x,1.43,.192*s],[x,1.47,.192*s],.047,chrome,.031,14);
+   const z=s*.193;
+   b.rod([x,1.44,z],[-3.51,2.702,z],.018,chrome,.018,14);
+   b.rod([x,1.44,z],[x,1.477,z],.047,chrome,.031,14);
    for(let i=0;i<3;i++){
      const a=i*pi*2/3;
-     fastener(b,x+.031*cos(a),1.466,.192*s+.031*sin(a),.005);
+     fastener(b,x+.031*cos(a),1.469,z+.031*sin(a),.005);
    }
-   const z=.16*s;
-   moulding(b,-3.514,1.892,z,.269,.041,.316,.019,teak);
-   b.rod([-3.702,1.897,.192*s],[-3.585,1.897,.192*s],.017,chrome);
-   b.rod([-3.491,1.913,z],[-3.491,1.921,z],.072,chrome,.072,28);
-   b.rod([-3.491,1.921,z],[-3.491,1.922,z],.062,black,.062,28);
-   b.tube(t=>[-3.491+.075*cos(pi*2*t),1.989,z+.075*sin(pi*2*t)],24,.006,chrome,6);
-   for(const v of sides)b.rod([-3.491+.075*v,1.91,z],[-3.491+.075*v,1.99,z],.006,chrome);
+   b.tube(t=>[-3.51+.038*sin(t*pi/2),2.702+.167*sin(t*pi/2),z*cos(t*pi/2)],24,.018,chrome,12);
+   for(const y of [2.52,2.766])b.rod([-3.54,y,z],[-3.467,y,z],.025,chrome,.025,12);
  }
+ moulding(b,-3.52,2.65,0,.112,.32,.484,.039,white);
+ moulding(b,-3.581,2.65,0,.019,.273,.449,.009,black);
+ b.box(-3.59,2.65,-.019,.002,.232,.37,0x28475a);
+ for(let i=0;i<4;i++)b.box(-3.596,2.735-.038*i,.192,.01,.026,.035,metal);
+ b.rod([-3.595,2.56,.192],[-3.608,2.56,.192],.02,chrome,.019,16);
+ for(let i=-3;i<=3;i++)b.box(-3.462,2.571,.033*i,.006,.027,.009,metal);
+
+ // Three instrument covers around the tiered compass bowl.
+ moulding(b,-3.687,2.235,0,.326,.086,.692,.042,white);
+ for(const s of sides){
+   const z=.236*s;
+   moulding(b,-3.711,2.29,z,.161,.037,.159,.017,0xb7b9b6);
+   for(const j of [-1,1])b.tube(t=>[-3.711+.046*j+.009*sin(t*pi),2.308,z+.13*(t-.5)],12,.0015,0xaaaead);
+ }
+ moulding(b,-3.538,2.31,0,.16,.084,.317,.03,white);
+ moulding(b,-3.536,2.358,0,.141,.035,.147,.016,black);
+ for(let j=-4;j<=4;j++)b.rod([-3.55+.011*j,2.375,-.054],[-3.529+.011*j,2.375,.054],.0019,0x343b3e);
+ for(const [y,rad,c] of [[2.267,.142,white],[2.284,.131,white],[2.299,.122,chrome],[2.302,.119,white],[2.313,.1,black]])
+   b.rod([x,y,0],[x,y+.017,0],rad,c,rad-.004,44);
+ for(let j=0;j<6;j++)fastener(b,x+.108*cos(pi*j/3),2.319,.108*sin(pi*j/3),.005);
+ b.ball(x,2.327,0,.095,.065,.095,black);
+ b.rod([x+.099,2.331,0],[x+.07,2.385,0],.002,0xfbd145);
+ b.rod([x-.099,2.331,0],[x-.07,2.385,0],.002,0xfbd145);
+ // Starboard switch block holds the ignition and its hanging key.
+ b.rod([x,2.205,.276],[x,2.205,.565],.02,chrome,.02,14);
+ moulding(b,-3.745,2.229,.565,.057,.145,.176,.022,white);
+ moulding(b,x+.109,1.79,0,.028,.298,.144,.012,0xc6c7bc);
+ moulding(b,x+.125,1.79,0,.008,.272,.128,.003,white);
+ // Recessed drink holders and the centreline brace down to the sole.
+ moulding(b,-3.475,1.911,0,.272,.058,.416,.029,white);
+ for(const [a,z] of [[-3.52,-.107],[-3.52,.107],[-3.408,0]]){
+   b.rod([a,1.937,z],[a,1.945,z],.059,white,.056,26);
+   b.rod([a,1.945,z],[a,1.946,z],.049,0x686965,.048,26);
+   b.rod([a,1.946,z],[a,1.947,z],.039,0x424344,.038,26);
+ }
+ for(const s of sides){
+   b.rod([x+.04,1.894,.192*s],[-3.466,1.894,.192*s],.016,chrome);
+   b.rod([x+.036,1.894,.192*s],[x+.036,1.894,.09*s],.016,chrome);
+ }
+ b.tube(t=>[-3.36+.449*sin(t*pi/2),1.443+.458*cos(t*pi/2)**.44,0],36,.021,chrome,12);
+ b.rod([-2.911,1.44,0],[-2.911,1.48,0],.052,chrome,.026,16);
  b.rod([-3.764,2.047,-.102],[-3.764,2.047,-.203],.046,chrome,.043,16);
  b.rod([-3.764,2.047,-.203],[-3.764,2.047,-.216],.031,black,.031,16);
  // VHF remote clipped to the starboard rail of the pedestal, with a
  // small speaker grille and a coiled lead returning under the console.
- b.rod([x,2.085,.19],[x,2.085,.296],.015,chrome);
+ b.rod([x,2.085,.097],[x,2.085,.296],.015,chrome);
  moulding(b,x,2.085,.296,.053,.115,.066,.014,metal);
  moulding(b,x-.046,2.085,.296,.055,.156,.083,.023,black);
  b.box(x-.074,2.116,.296,.004,.046,.057,0x5d9e97);
@@ -123,28 +141,61 @@ export function binnacle(b){
  }
 }
 
-export function seats(b){
- const col=0xb263d5f;
- for(const s of sides){
-   for(const x of [-3.104,-4.111]){
-     cushion(b,x,1.76,.986*s,.995,.106,.511,col,0x8696a8);
-     cushion(b,x,1.87,1.219*s,.979,.241,.088,col,0x8191a1,'z');
-     // Moulded cockpit lockers with finger latches.
-     moulding(b,x,1.575,.755*s,.901,.244,.021,.009,0x898f90);
-     moulding(b,x,1.575,.741*s,.889,.229,.022,.01,white);
-     b.rod([x,1.627,.732*s],[x,1.627,.724*s],.029,chrome,.029,18);
-     b.rod([x,1.627,.724*s],[x,1.627,.718*s],.02,black,.019,18);
-     b.box(x,1.627,.715*s,.039,.007,.009,chrome);
-   }
-   // Caulked cockpit sole, screw plugs and drain grates.
-   for(let i=0;i<=8;i++)for(const x of [-2.707,-4.691])
-     b.rod([x,1.445,.081*i*s],[x,1.447,.081*i*s],.006,0x5724026);
-   moulding(b,-4.001,1.446,.626*s,.292,.012,.089,.005,chrome);
-   for(let i=0;i<12;i++)b.box(-4.116+i*.021,1.452,.626*s,.011,.002,.065,black);
+// Aft cushions wrap around the wheel but leave the walk-through clear.
+// The foam, piping and glass moulding use the same outline.
+function corner(b,s,col){
+ const path=new Shape();
+ path.moveTo(-4.047,.662);path.lineTo(-4.047,1.202);path.lineTo(-4.572,1.202);
+ path.quadraticCurveTo(-4.94,1.202,-4.94,.852);
+ path.lineTo(-4.94,.396);path.quadraticCurveTo(-4.94,.337,-4.87,.337);
+ path.lineTo(-4.65,.337);path.bezierCurveTo(-4.508,.337,-4.594,.662,-4.363,.662);
+ path.closePath();
+ function pad(y,h,r,c){
+   const g=new ExtrudeGeometry(path,{depth:h-2*r,curveSegments:12,bevelSegments:4,bevelSize:r,bevelThickness:r});
+   b.solid(g.rotateX(-pi/2).scale(1,1,-s).translate(0,y+r,0),c);
  }
- cushion(b,-4.441,1.768,.018,.447,.089,.794,col,0x7690a6);
+ pad(1.409,.327,.026,white);pad(1.736,.061,.014,col);
+ b.tube(t=>{const p=path.getPointAt(t);return [p.x,1.794,p.y*s]},80,.0034,0x524d45);
+}
+export function seats(b){
+ const col=0xb938573;
+ moulding(b,-3.783,1.424,0,2.38,.043,1.578,.02,white);
+ moulding(b,-3.786,1.445,0,2.312,.003,1.242,.001,0xcfcfcf7);
+ moulding(b,-4.411,1.447,0,1.068,.004,.527,.002,0x666966);
+ moulding(b,-4.411,1.449,0,1.06,.004,.519,.002,0xcfffff9);
+ b.rod([-4.023,1.45,0],[-4.023,1.453,0],.024,black,.024,18);
+ for(const s of sides){
+   corner(b,s,col);
+   for(const x of [-3.923,-4.875])fastener(b,x,1.451,.226*s);
+   moulding(b,-3.32,1.565,s*.961,1.453,.36,.636,.051,white);
+   moulding(b,-3.657,1.673,s*1.287,2.126,.389,.16,.043,white);
+   // Rounded ends of the quarter coamings above the swim steps.
+   moulding(b,-5.055,1.642,s*.941,.162,.443,.041,.017,white);
+   b.skin((u,v)=>{
+     const a=u*pi/2,r=.266+.16*v;
+     return [-4.71-r*sin(a),1.864,s*(.941+r*cos(a))];
+   },16,1,white);
+   for(const r of [.266,.426])b.skin((u,v)=>[-4.71-r*sin(u*pi/2),1.413+.451*v,s*(.941+r*cos(u*pi/2))],16,1,white);
+   for(const x of [-2.963,-3.682]){
+     cushion(b,x,1.768,.93*s,.713,.077,.543,col,0x625648);
+     moulding(b,x,1.577,.641*s,.582,.215,.012,.006,0x8c908f);
+     moulding(b,x,1.577,.634*s,.574,.206,.011,.005,white);
+     b.rod([x,1.636,.63*s],[x,1.636,.61*s],.022,chrome,.019,16);
+     b.box(x,1.636,.609*s,.029,.006,.004,black);
+   }
+   moulding(b,-4.024,1.447,.555*s,.183,.009,.065,.004,chrome);
+   for(let i=-4;i<=4;i++)b.box(-4.024+i*.018,1.452,.555*s,.009,.002,.05,black);
+ }
+ moulding(b,-3.991,1.866,1.226,.633,.128,.084,.014,0x5b6062);
+ moulding(b,-3.991,1.866,1.18,.604,.112,.016,.008,black);
+ for(const x of [-4.18,-4.065,-3.95]){
+   b.rod([x,1.866,1.176],[x,1.866,1.168],.05,chrome,.05,24);
+   b.rod([x,1.866,1.168],[x,1.866,1.165],.044,0x232b31,.044,24);
+   b.rod([x,1.866,1.163],[x+.021,1.888,1.163],.002,0xe6ded2);
+ }
+ b.box(-3.802,1.866,1.165,.043,.064,.018,0x9e3022);
  // Hatch boards slide into black channels on either side of the steps.
- for(let i=0;i<3;i++)moulding(b,-2.698,1.526+i*.179,0,.026,.171,.641,.011,teak);
+ for(let i=0;i<3;i++)moulding(b,-2.698,1.526+i*.179,0,.026,.174,.66,.009,teak);
  for(const s of sides)b.rod([-2.716,1.439,.341*s],[-2.716,2.01,.341*s],.016,chrome);
  b.rod([-2.74,1.927,-.128],[-2.74,1.927,.128],.011,chrome);
  for(const s of sides)b.rod([-2.74,1.927,s*.123],[-2.697,1.927,s*.123],.011,chrome);

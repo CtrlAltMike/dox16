@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {passage,slip} from './passage.mjs';
+import {forestay} from './tinuviel.js';
 import {fender} from './deck-hardware.js';
 import {plotter} from './plotter.js';
 import {saloon} from './cabin.js';
@@ -9,17 +10,29 @@ const {clamp,smoothstep,degToRad,radToDeg}=T.MathUtils;
 // Eye points in the boat's frame. The companionway and the canvas
 // enclosure make a straight-line camera tween through the cockpit unsafe.
 const stations=[
-  ['Helm',-4.85,2.56,.11,8,-15,80],
-  ['Cockpit',-3.02,2.44,-.96,140,-18,81],
+  ['Helm',-4.92,2.79,.075,-3,-19,74],
+  ['Cockpit',-2.47,2.594,-.121,176,-23,81],
   ['Port deck',-2.04,2.89,-1.72,6,-16,78],
   ['Bow',4.92,3.02,0,180,-10,81],
   ['Starboard',1.29,2.98,1.52,151,-18,79],
   ['Stern',-4.766,2.54,-.34,159,-38,81],
-  ['Saloon',-1.52,1.42,.228,-11,-12,76],
-  ['Galley',.61,1.34,.346,205,-14,80],
+  ['Compass',-3.944,2.874,0,0,-65,54],
+  ['Saloon',-1.604,1.42,.194,-7,-14,74],
+  ['Companionway',-2.331,1.824,.092,-17,-29,73],
+  ['Galley',-1.63,1.596,.367,-80,-32,78],
+  ['Dinette',.83,1.445,1.021,-94,-26,72],
+  ['Chart table',-.946,1.281,.266,67,-21,69],
+  ['Forward cabin',3.745,1.391,.087,183,-23,79],
+  ['Forward head',3.824,1.364,.016,1,-27,82],
+  ['Looking aft',1.782,1.408,.264,184,-14,78],
+  ['Aft head',-2.018,1.452,.851,91,-28,84],
+  ['Aft cabin',-2.809,1.153,.479,201,-17,82],
+  ['Aft vanity',-3.248,1.052,.509,-42,9,79],
   ['Alongside',0,0,0,112,-13,54]
 ];
 const outside=stations.length-1;
+const saloonView=stations.findIndex(([name])=>name==='Saloon');
+const compassView=stations.findIndex(([name])=>name==='Compass');
 function dockGear(batch){
  const b=batch();
  for(const [x,z] of [[-2.35,-2.10],[-.48,-2.14],[1.39,-2.02]])
@@ -35,7 +48,7 @@ function dockGear(batch){
    },18,.017,0x26364a,7);
  }
  // The dark UV strip wraps around the rolled headsail.
- b.rod([5.55,1.83,0],[1.46,17.06,0],.083,0x15253f,.046,12);
+ b.rod(forestay(.008),forestay(.979),.083,0x15253f,.046,20);
  return b.finish();
 }
 
@@ -59,7 +72,7 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
    castOff.textContent=atSea?'Dock':keyring.carried?'Start engine':'Key needed';
    $('stepOff').textContent=atSea?'Back to house':'Step ashore';
  }
- const below=()=>!!ashore&&['Saloon','Galley'].includes(stations[station][0]);
+ const below=()=>!!ashore&&station>=saloonView&&station<outside;
  const fade=()=>{
    if(!reduce.matches)$('veil').animate([{opacity:.9},{opacity:0}],{duration:390,easing:'ease-out'});
  };
@@ -198,7 +211,7 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
      if(atSea||!reduce.matches)queue();
      const heading=Math.round(180+radToDeg(course))%360;
      const degrees=String(heading).padStart(3,'0')+'°',knots=(speed*1.94384).toFixed(1);
-     if(station===0)instruments.paint(route,degrees,knots,performance.now()/1000);
+     if(!below())instruments.paint(route,degrees,knots,performance.now()/1000);
      const log=atSea?degrees+'  ·  '+knots+' kn':'At the dock';
      if($('shipLog').textContent!==log)$('shipLog').textContent=log;
    }
@@ -212,7 +225,7 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
    if(!mount.visible)return;
    mount.matrix.copy(floats.lakeToHouse);
    mount.matrixWorldNeedsUpdate=true;
-   if(below())cabin.prepareShadow();
+   if(below())cabin.prepareShadow(stations[station]);
    else boat.prepareShadow(boat.quaternion);
  }
  function aim(event,view){
@@ -238,14 +251,20 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
  }
  function tap(event){
    if(station===outside)return change(0);
-   if(below())return change(station===6?7:1);
+   if(below()){
+     // Keep tap-to-tour available inside, including a way back on deck.
+     return change(station+1===outside?1:station+1);
+   }
+   if(station===compassView)return change(0);
    if(atIgnition(event))return trip(true);
    aim(event,floats.roomView);
    const hit=ray.intersectObject(boat,false)[0];
    if(!hit)return;
    const v=boat.worldToLocal(hit.point);
+   if(station===0&&Math.abs(v.z)<.343&&v.y>2.22&&v.x> -3.87&&v.x< -3.4)
+     return change(compassView);
    const next=v.x>1.9?3:v.x< -4.9?5:v.x< -3.66?0:
-     Math.abs(v.x+2.67)<.2&&Math.abs(v.z)<.45&&v.y<2.08?6:v.x< -2.55?1:v.z<0?2:4;
+     Math.abs(v.x+2.67)<.2&&Math.abs(v.z)<.45&&v.y<2.08?saloonView:v.x< -2.55?1:v.z<0?2:4;
    if(next!==station)change(next);
  }
  function key(e){

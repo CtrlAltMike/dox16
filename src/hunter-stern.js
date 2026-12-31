@@ -205,17 +205,21 @@ export function railGear(b,edge){
          foot(x+.032*Math.cos(a),z+.032*Math.sin(a),1.446),.006,dark);
      }
    }
-   b.rod(foot(-5.08,1.36,1.45),foot(-4.79,1.285,1.768),.014,steel);
-   // Slatted corner seats, inset cup recess and rolled seat back.
-   for(let j=0;j<6;j++){
-     const span=.49-.032*(j-2.5)**2;
-     b.box(-5.079+j*.075,1.792,s*(1.18+.026*j),.069,.043,span,teak);
+   // Stand the teak seats on the coaming. The inboard corners clear
+   // both the padded quarter seats and the curved fibreglass return.
+   for(const [x,z] of [[-4.794,1.28],[-5.034,1.11]]){
+     b.rod(foot(x,z,1.853),foot(x,z,1.896),.023,steel,.023,14);
+     b.rod(foot(x,z-.069,1.889),foot(x,z+.163,1.889),.014,steel);
+     b.rod(foot(x,z,1.89),foot(x-.033,1.468,1.749),.012,steel);
    }
-   b.rod(foot(-4.79,1.178,1.804),foot(-4.79,1.178,1.828),.054,steel,.054,18);
-   b.rod(foot(-4.79,1.178,1.827),foot(-4.79,1.178,1.83),.041,dark,.041,18);
+   for(let j=0;j<6;j++){
+     const span=.419-.032*(j-2.5)**2;
+     casework(b,-5.079+j*.075,1.919,s*(1.184+.041*j),.069,.037,span,.008,teak);
+   }
+   b.rod(foot(-4.854,1.251,1.93),foot(-4.854,1.251,1.948),.054,steel,.054,18);
+   b.rod(foot(-4.854,1.251,1.947),foot(-4.854,1.251,1.95),.041,dark,.041,18);
    b.rod(foot(-5.122,1.418,2.104),foot(-4.764,1.553,2.104),.043,canvas);
-   casework(b,-4.829,1.537,s*.835,.363,.255,.774,.052,white);
-   casework(b,-4.821,1.694,s*.835,.34,.077,.747,.034,canvas);
+   casework(b,-4.976,1.567,s*.75,.06,.299,.5,.023,white);
    b.rod(foot(-5.029,.594,1.556),foot(-5.029,.87,1.556),.013,steel);
    for(const z of [.594,.87])b.rod(foot(-5.029,z,1.556),foot(-4.999,z,1.556),.013,steel);
  }
@@ -225,7 +229,7 @@ export function railGear(b,edge){
  b.box(-5.239,2.096,-.693,.074,.082,.149,dark);
  b.box(-5.28,2.096,-.693,.026,.056,.116,white);
  // Starboard ice chest, stainless shelf and its diagonal braces.
- casework(b,-5.417,1.763,.937,.493,.044,.842,.019,teak);
+ casework(b,-5.417,1.769,.937,.493,.044,.842,.019,teak);
  for(const z of [.542,1.336]){
    const x=-5.24+.041*z;
    bent(b,[[-5.112,1.45,z],[-5.647,1.735,z,.034],[-5.647,1.934,z]],.015);

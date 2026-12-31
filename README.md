@@ -24,6 +24,8 @@ After your first departure, choose **Tinuviel** for a 41-second pass from the up
 
 Her navy hull, silver scrolls, lettering and cockpit gear follow the family photographs. The swim platform, locker lids, grab rails and folding ladder follow the [Hunter 41 deck plan](https://sbo.sailboatowners.com/downloads/Hunter_41_94116216.pdf#page=46). The dimensions come from [Sailboatdata’s Hunter 41 AC](https://sailboatdata.com/sailboat/hunter-41-ac/) and the furling sail plan in the [Hunter 41 manual](https://sbo.sailboatowners.com/downloads/Hunter_41_94116216.pdf#page=44). The 19.15 m mast height above the water matches the furling option. The hull sections, sail curvature and smaller fittings are approximations.
 
+The cockpit and interior use the two-cabin Hunter 41 Aft Cockpit drawing and reference photos from 2004 and 2006 boats. The ivory wheel and navy canvas reflect Tinuviel’s own fittings. The soft furnishings and instrument models are interpretations of the reference boats. From the helm, tap the instrument pod for the compass and tap again to return. The onboard view selector includes the companionway, saloon, galley, dinette, chart table, cabins and heads.
+
 Every flight uses the [Kenmore Air Lake Union terminal on Westlake](https://kenmoreair.com/Terminals/). Choose **Kenmore Air** (`#kenmore-air`) for a view of the float. Its placement uses the [W55 airport reference point](https://www.airnav.com/airport/LKE), with an illustrative pier, building and berths. In the ordinary tour the plane taxis all the way in, stops for 34 seconds and heads out from the same berth. **Watch landing** and **Watch takeoff** follow the plane from the deck, including the dock and pilot signal. These replays skip the middle of the taxi while leaving boat and wake timing alone.
 
 The tour shows the summer buoy installation. The five positions, white spars with orange markings, four-second white flashes and quick yellow warnings come from the [Coast Guard Light List, Volume VI, entries 18215.1–18215.5](https://www.navcen.uscg.gov/sites/default/files/pdf/lightLists/LightList_V6_2025.pdf#page=126). The [FAA Chart Supplement for W55](https://aeronav.faa.gov/afd/22JAN2026/NW_268_22JAN2026.pdf#page=2) describes five microphone clicks on 122.9 MHz and a 60-second warning. The tour simulates those clicks locally. The aircraft is modeled after [Kenmore Air’s DHC-2 Beaver](https://kenmoreair.com/fleet/). Times, courses and wake strengths are illustrative.
@@ -124,7 +126,7 @@ To check the local loading path, open the file in Chrome with Playwright CLI and
     playwright-cli open "file://$PWD/docs/index.html" --browser chrome
     playwright-cli run-code --filename=tools/check-local.js
 
-To exercise recovery with Playwright CLI, open the local preview and run the check from the project directory. It deliberately interrupts two asset requests and simulates two graphics resets in Chrome, first while following Tinuviel and then while holding the candy dish.
+To exercise recovery with Playwright CLI, open the local preview and run the check from the project directory. It deliberately interrupts two asset requests and simulates three graphics resets in Chrome, in the aft head, while following Tinuviel and while holding the candy dish.
 
     playwright-cli open http://localhost:8000/ --browser chrome
     playwright-cli run-code --filename=tools/check-recovery.js

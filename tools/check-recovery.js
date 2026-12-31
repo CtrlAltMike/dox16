@@ -51,6 +51,24 @@ async page=>{
   await board();
   if(await page.isEnabled('#castOff')||await page.locator('option[value=Tinuviel]').count())
     throw Error('Departure was available without the key');
+  // Check every deck and cabin station before leaving for the key. Reset in front of
+  // the vanity to exercise both its reflected view and the sun shadow.
+  for(const view of ['Helm','Compass','Cockpit','Port deck','Bow','Starboard','Stern',
+        'Alongside','Saloon','Companionway','Galley','Dinette',
+        'Chart table','Forward cabin','Forward head','Looking aft','Aft cabin','Aft vanity','Aft head']){
+    await page.selectOption('#aboardView',view,{timeout:4000});
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+    if(await page.isVisible('#error')||await page.isEnabled('#castOff'))throw Error('Lost boarding state in '+view);
+    const good=await page.evaluate(()=>{
+      const gl=document.querySelector('#scene').getContext('webgl2');
+      return gl&&!gl.isContextLost()&&gl.getError()===gl.NO_ERROR;
+    });
+    if(!good)throw Error('Graphics error in '+view);
+  }
+  await reset('Piano');
+  if(await page.inputValue('#aboardView')!=='Aft head'||!await page.isVisible('#passage'))
+    throw Error('Lost the cabin view during recovery');
+  await page.selectOption('#aboardView','Helm');
   await page.click('#stepOff');
   await page.selectOption('#view','Window sofa');
   const scene=page.locator('#scene');
@@ -79,5 +97,5 @@ async page=>{
   if(!await page.isVisible('#inspect'))throw Error('The dish was put back during recovery');
   await page.keyboard.press('Escape');
   await page.locator('#inspect').waitFor({state:'hidden'});
-  return 'Verified asset retries, boarding before finding the key, departure and two graphics resets.';
+  return 'Verified asset retries, boarding before finding the key, all deck and cabin views, departure and three graphics resets.';
 }

@@ -2,14 +2,19 @@ uniform highp sampler3D probes;
 uniform vec3 gridLow,gridSpan;
 uniform sampler2D woodGrain,fabric;
 varying vec3 boatNormal;
+// Orient the interpolated normal once per pixel. Flipping vertices on
+// opposite sides of a silhouette creates a seam down a round tube.
+vec3 facingNormal(){
+   return normalize(boatNormal)*(dot(n,cameraPosition-world)<0.?-1.:1.);
+}
 
 vec3 yachtAtNight(vec3 c){
-   vec3 n=normalize(boatNormal);
+   vec3 n=facingNormal();
    vec3 color=c*vec3(.138,.174,.232);
    // Courtesy lights below the coamings and cool spill from the chartplotter.
    vec3 d=vec3(-3.62,1.9,sign(local.z)*.68)-local;
    float spot=(.35+.65*max(0.,dot(n,normalize(d))))/(1.+3.2*dot(d,d));
-   vec3 screen=vec3(-3.84,2.39,.514)-local;
+   vec3 screen=vec3(-3.61,2.65,-.019)-local;
    float glow=(.17+.83*max(0.,dot(n,normalize(screen))))/(1.+12.*dot(screen,screen));
    color+=(c+.13)*(vec3(.98,.628,.322)*spot+vec3(.255,.494,.62)*glow);
    // Let cabin light through the smoked acrylic, retaining reflections near the edge.
@@ -24,7 +29,8 @@ vec3 yachtAtNight(vec3 c){
 // woven canvas remain registered while the hull heels and turns.
 vec3 finishYacht(vec3 c,vec3 normal,vec3 r,float rim,float sun,float sparkle){
    float id=-st.x;
-   vec3 n=normalize(boatNormal);
+   vec3 n=facingNormal();
+   float spread=smoothstep(.04,.86,length(fwidth(r)));
    float high=smoothstep(3.06,3.43,local.y);
    vec3 tc=(local+.072*n-gridLow)/gridSpan;
    vec4 field=mix(texture(probes,tc),vec4(.49,.52,.57,.96),high);
@@ -80,6 +86,7 @@ vec3 finishYacht(vec3 c,vec3 normal,vec3 r,float rim,float sun,float sparkle){
      float shade=under*smoothstep(.14,.52,r.y)*(1.-smoothstep(2.72,3.07,local.y));
      c*=.92-.56*shade;
      c+=vec3(.41,.43,.41)*exp(-23.*abs(r.y+.032))+.11*rim;
+     c=mix(c,vec3(.48,.53,.56)*(.82+.18*sun),.58*spread);
    }else if(abs(id-2.)<.25){
      c*=.85+.16*sun;
      c+=.052*rim;

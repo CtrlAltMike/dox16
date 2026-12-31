@@ -60,7 +60,7 @@ const vertex=`
    #endif
    n=mat3(modelMatrix)*norm;
    #ifdef HUNTER
-   boatNormal=dot(n,cameraPosition-world)<0.?-norm:norm;
+   boatNormal=norm;
    #endif
    paint=color;
    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
@@ -82,12 +82,17 @@ const fragment=`
  varying vec3 local;
  float shade(){
    vec3 q=lightRay-vec3(0.,0.,.00020);
+   vec2 slope=vec2(0.);
+   #ifdef HUNTER
+   vec3 plane=cross(dFdx(q),dFdy(q));
+   slope=clamp(-plane.xy*sign(plane.z)/max(1.e-12,abs(plane.z)),vec2(-1.),vec2(1.));
+   #endif
    if(any(greaterThan(abs(q.xy-.5),vec2(.499))))return 1.;
    float visible=0.;
    vec2 tap=vec2(.63,.29);
    vec2 pixel=1./vec2(textureSize(boatDepth,0));
    for(int i=0;i<4;i++){
-      visible+=texture(boatDepth,q+vec3(tap*pixel,0.));
+      visible+=texture(boatDepth,q+vec3(tap*pixel,dot(slope,tap*pixel)));
       tap=vec2(-tap.y,tap.x);
    }
    return .25*visible;
@@ -171,12 +176,16 @@ const fragment=`
    #ifdef HUNTER
    }else if(st.x>3.5&&st.x<5.){
      vec2 uv=st-vec2(4.,0.);
-     // Leave space for the forward quarter port on the starboard side.
+     // The starboard wordmark mirrors the horizontal mapping around
+     // the portlight. Differentiate the original UVs so this cut never
+     // samples the whole atlas at the edge of the lettering.
+     vec2 dx=dFdx(uv),dy=dFdy(uv);
      if(local.z>0.&&uv.x<.409&&uv.y>.516){
        uv.x=.559+.25*local.x;
+       dx.x=-dx.x;dy.x=-dy.x;
        if(uv.x>.407)uv.x=0.;
      }
-     vec4 art=texture2D(nameplate,uv,-.38);
+     vec4 art=textureGrad(nameplate,uv,.77*dx,.77*dy);
      float run=clock*.97+local.x;
      float shimmer=.5+.5*sin(4.*run+2.8*r.y+sin(7.*local.x-clock));
      vec3 ray=r;ray.y+=.011*sin(3.*local.x+clock+shimmer)+.006*sin(5.*h+4.5*local.x);

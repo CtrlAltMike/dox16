@@ -1,138 +1,212 @@
 import {fitCabin} from './cabin-detail.js';
-import {cushion as seat,moulding} from './yacht-upholstery.js';
+import {sleepingCabins} from './staterooms.js';
+import {cushion,moulding,pillow} from './yacht-upholstery.js';
 import {marineBatch} from './lake-models.js';
+import {teak,light,trim,steel,milk,navy,linen,glow,black,sides,post,counter,rectangle,bulkhead,extinguisher} from './cabin-joinery.js';
 
-// An interior cutaway in the same frame as the cockpit. Actual openings
-// between the frames look out on the moving lake, on both sides of the hull.
-export function cabinGeometry(){
- const b=marineBatch(),{box,rod,ball}=b;
- const teak=0x58b4c2e,light=0x5b36c3f,trim=0x562301c,holly=0xe8bc79,steel=0x2c2c6c7,
-   milk=0xf2eadd,linen=0x3efdfc7,black=0x1b2228,navy=0x327465a,glow=0x4fff4de;
- const sides=[-1,1];
- const bar=(p,q,r=.014,c=steel)=>rod(p,q,r,c,r,12);
- const foot=(x,y,z,h,r,c)=>rod([x,y,z],[x,y+h,z],r,c,r,18);
- const cushion=(x,y,z,l,h,d,col)=>seat(b,x,y,z,l,h,d,col,col===linen?0xbba47c:0x6d8193,
-   h>d?'z':h>l?'x':'y');
- // A gently arched headliner, teak and holly sole and a pair of deck lights.
- box(0,-.143,0,5.6,.08,3.44,trim);
- for(let i=-13;i<=13;i++){
-   box(0,-.094,.127*i,5.6,.025,.121,i%3?teak:light);
-   box(0,-.097,.127*i+.063,5.6,.024,.006,holly);
+const {PI,sin,cos}=Math;
+// The teak and holly planks run all the way through both open doorways.
+function sole(b){
+ b.box(.08,-.144,0,10.02,.08,3.76,trim);
+ for(let i=-14;i<=14;i++){
+   const z=.114*i;
+   b.box(.08,-.094,z,10.02,.025,.109,i%3?0x58e5734:0x59b603b);
+   b.box(.08,-.095,z+.057,10.02,.025,.005,0xf6dca2);
  }
- for(const side of sides){
-   box(0,1.996,.945*side,5.6,.079,1.124,milk);
-   box(0,1.918,1.59*side,5.6,.15,.29,milk);
-   bar([-2.39,1.87,.798*side],[2.38,1.87,.798*side],.027,light);
-   for(let i=-2;i<=2;i++){
-     const x=i*1.135;
-     foot(x,1.869,.798*side,.103,.018,steel);
-     foot(x,1.93,.57*side,.03,.071,steel);foot(x,1.92,.57*side,.015,.052,glow);
-   }
-   const z=side*1.59;
-   box(0,.63,z,5.6,1.54,.08,teak);
-   box(0,1.856,z,5.6,.119,.10,milk);
-   box(0,1.39,z,5.6,.063,.14,light);
-   moulding(b,0,1.342,1.442*side,5.21,.031,.203,.008,light);
-   for(let i=0;i<=5;i++)box(-2.65+1.06*i,1.61,z,.266,.41,.089,milk);
-   for(let i=0;i<5;i++){
-     const x=-2.12+i*1.06;
-     for(const h of [1.444,1.782])box(x,h,z,.815,.047,.108,black);
-     for(const end of sides)box(x+.394*end,1.616,z,.047,.365,.107,black);
-     for(const end of sides)box(x+.29*end,1.458,side*1.508,.092,.039,.062,steel);
-   }
-   // Raised-panel lockers along the hull.
-   for(let i=0;i<7;i++){
-     const x=-2.248+.749*i;
-     box(x,1.153,1.452*side,.739,.36,.196,light);
-     box(x,1.153,1.351*side,.682,.327,.016,trim);
-     moulding(b,x,1.153,1.339*side,.661,.308,.011,.005,teak);
-     moulding(b,x,1.153,1.33*side,.59,.236,.011,.005,light);
-     ball(x+.249,1.077,1.303*side,.02,.02,.026,steel);
-   }
-   box(0,.967,side*1.41,5.49,.048,.326,trim);
-   moulding(b,.991,.907,1.412*side,2.66,.053,.276,.011,light);
-   box(.988,.077,side*1.02,2.66,.311,.97,teak);
-   for(let j=0;j<3;j++){
-     const x=.111+j*.86;
-     cushion(x,.31,.99*side,.859,.166,.857,linen);
-     cushion(x,.617,1.344*side,.859,.519,.164,linen);
-     box(x,.105,.533*side,.77,.212,.034,light);
-     ball(x,.147,.505*side,.019,.019,.026,steel);
-   }
- }
- for(const x of [-1.88,.119,1.98])box(x,1.995,0,x<0?1.81:x>1?1.54:.823,.08,.771,milk);
- for(const x of [-.645,.878]){
-   for(const side of sides){
-     box(x+.342*side,1.954,0,.04,.075,.762,steel);
-     box(x,1.954,.37*side,.716,.075,.042,steel);
-   }
+ for(const [x,z,w,d] of [[.29,.285,1.22,.46],[1.38,.285,.91,.46],[-1.34,.17,.67,.8],[2.84,.171,1.19,.456]]){
    for(const s of sides){
-     bar([x+.099*s,1.916,.313],[x+.099*s,1.93,.36],.018,black);
-     bar([x+.099*s,1.916,.313],[x+.099*s,1.916,.217],.011,black);
+     b.box(x,-.081,z+s*d/2,w,.002,.004,trim);
+     b.box(x+s*w/2,-.081,z,.004,.002,d,trim);
+     post(b,x+s*(w/2-.079),-.081,z,.002,.017,0x261910);
    }
  }
- // Port dinette, starboard settee, compression post and compass rose.
- for(const x of [-.057,1.994]){
-   cushion(x,.316,-.616,.51,.184,.75,linen);
-   cushion(x,.592,-.602,.157,.483,.719,linen);
- }
+}
 
- foot(1.54,-.08,.026,2.04,.063,steel);
- for(const y of [-.077,1.917])foot(1.54,y,.026,.038,.096,trim);
- foot(.952,-.08,-.718,.728,.074,steel);
- foot(.952,-.08,-.718,.034,.17,steel);
- moulding(b,.952,.669,-.718,1.42,.082,.831,.027,trim);
- moulding(b,.952,.71,-.718,1.361,.015,.773,.007,holly);
- moulding(b,.952,.718,-.718,1.345,.012,.757,.005,light);
- for(let i=0;i<16;i++){
-   const p=(r,j)=>[.952+r*Math.sin(j*Math.PI/8),.725,-.718+r*Math.cos(j*Math.PI/8)];
-   b.tri(p(.212-i%2*.092,i),p(.051,i+.5),p(.051,i-.5),i%2?trim:holly);
+// Inward-sloping liner and tapered, radiused portlights. The middle of
+// each frame is open to the animated surroundings and casts a real shadow.
+function ports(b,s){
+ const pos=(x,y,inset=0)=>[x,y,s*(1.57-(y-1.34)*.52-inset)];
+ const bays=[-2.61,-1.89,-1.16,-.22,.86,1.94];
+ for(let i=s>0?2:0;i<5;i++){
+   const l=bays[i],r=bays[i+1],x=(l+r)/2,w=(r-l)/2;
+   const a=t=>2*PI*(t+.5/48);
+   const edge=(t,f,d)=>{
+     const u=cos(a(t)),v=sin(a(t)),h=.128-f;
+     const dx=(w-.153)*Math.sign(u)+(.062-f)*u;
+     const dy=.064*Math.sign(v)+(.064-f)*v;
+     const cut=i===4?.18*(dx>0?1:0)*(dy+h)/(2*h):0;
+     return pos(x+dx-cut,1.61+dy-.047*dx*(i===4?1:0),d);
+   };
+   b.skin((u,v)=>{
+     const c=cos(a(u)),q=sin(a(u)),m=Math.max(Math.abs(c),Math.abs(q));
+     const p=pos(x+w*c/m,1.61+.265*q/m);
+     return edge(u,-.01,0).map((k,i)=>k+v*(p[i]-k));
+   },48,1,milk);
+   for(const [f,g,d,e,c] of [[-.01,0,0,.01,steel],[0,.021,.01,.016,0x9b9c96],[.021,.032,.016,.01,black],[.032,.037,.01,-.046,steel]])
+     b.skin((u,v)=>edge(u,f+(g-f)*v,d+(e-d)*v),48,1,c);
+   if(i<2)for(const dx of [-.17,.17])for(const h of [1.51,1.71]){
+     b.rod(pos(x+dx,h,.014),pos(x+dx,h,.04),.014,black);
+     b.rod(pos(x+dx,h,.04),pos(x+dx,1.61+.05*Math.sign(h-1.61),.05),.009,black);
+   }
+   b.rod(pos(l,1.818,.051),pos(r,1.818,.051),.012,milk);
  }
- // Forward bulkhead, surround and louvered door.
- for(const end of sides)box(2.656*end,.925,0,.119,2.17,3.32,teak);
- box(2.55,.874,.046,.12,1.988,.87,trim);
- moulding(b,2.481,.872,.046,.036,1.885,.754,.014,light);
- for(const h of [.417,1.32]){
-   box(2.46,h,.046,.025,.742,.625,trim);
-   for(let j=-7;j<=7;j++)box(2.438,h+j*.046,.046,.039,.038,.604,teak);
- }
- for(const h of [.119,.85,1.633])foot(2.449,h,-.325,.082,.012,steel);
- bar([2.474,.799,.337],[2.433,.799,.337],.039);
- bar([2.433,.799,.337],[2.398,.799,.337],.016);
- bar([2.398,.799,.337],[2.398,.799,.213],.014);
- ball(2.398,.799,.213,.014,.014,.014,steel);
- // Aft face of the same three washboards seen from the helm.
- box(-2.581,1.69,0,.036,.566,.728,trim);
- for(let i=0;i<3;i++)moulding(b,-2.556,1.511+.174*i,0,.031,.169,.641,.009,light);
+}
+function overhead(b){
  for(const s of sides){
-   moulding(b,-2.542,1.686,.358*s,.059,.554,.065,.008,trim);
-   bar([-2.543,1.857,.131*s],[-2.499,1.857,.131*s],.011);
+   b.box(-.34,1.995,.804*s,4.56,.08,.842,milk);
+   b.box(-.34,1.914,1.234*s,4.56,.142,.175,milk);
+   const start=s>0?-1.19:-2.62,mid=(start+1.94)*.5;
+   b.box(mid,.608,1.586*s,1.94-start,1.502,.08,teak);
+   b.box(mid,1.344,1.487*s,1.94-start,.076,.199,milk);
+   b.rod([start,1.377,1.38*s],[1.91,1.377,1.38*s],.036,light,.036,16);
+   ports(b,s);
+   for(let i=-2;i<=1;i++){
+     const x=i*1.135;
+     post(b,x,1.945,.57*s,.018,.065,steel);
+     post(b,x,1.94,.57*s,.011,.051,glow);
+     for(const z of [.772,.934])post(b,x,1.948,z*s,.01,.048,0xe4decd);
+   }
  }
- bar([-2.499,1.857,-.136],[-2.499,1.857,.136],.012);
- // Beaded service panels and catches on either side of the ladder.
- for(const s of sides){
-   const z=s*.887;
-   moulding(b,-2.585,1.317,z,.047,1.152,.76,.021,trim);
-   moulding(b,-2.558,1.317,z,.022,1.075,.691,.009,teak);
-   for(let j=0;j<6;j++)box(-2.543,1.75-j*.036,z,.016,.019,.527,trim);
-   bar([-2.55,1.197,s*.628],[-2.527,1.197,s*.628],.035);
-   bar([-2.527,1.197,s*.628],[-2.508,1.197,s*.628],.023,black);
-   for(const y of [.903,1.604])foot(-2.543,y,1.231*s,.07,.009,steel);
+ for(const [l,r] of [[-2.62,-.989],[-.301,.534],[1.222,1.94]])b.box((l+r)/2,1.995,0,r-l,.08,.77,milk);
+ for(const x of [-.645,.878]){
+   for(const s of sides){
+     moulding(b,x+.342*s,1.956,0,.055,.077,.762,.016,steel);
+     moulding(b,x,1.956,.37*s,.716,.077,.055,.016,steel);
+     b.rod([x+.099*s,1.916,.313],[x+.099*s,1.93,.36],.018,black);
+     b.rod([x+.099*s,1.916,.313],[x+.099*s,1.916,.237],.011,black);
+   }
  }
- // Companionway steps and handrails.
+}
+const lockerX=i=>-2.351+i*.446;
+export const cupboards=[lockerX(3),lockerX(4)],glassZ=-1.421;
+function chinaLocker(b,x){
+ // Recessed shelves with a full depth behind the four glazed lights.
+ b.box(x,1.083,-1.53,.445,.302,.02,trim);
+ for(const t of sides){
+   b.box(x+t*.211,1.083,-1.467,.023,.302,.114,teak);
+   moulding(b,x+t*.195,1.086,-1.399,.05,.285,.033,.006,teak);
+   moulding(b,x,1.086+t*.126,-1.399,.34,.033,.033,.005,teak);
+ }
+ b.box(x,1.085,-1.472,.402,.012,.11,light);
+ b.box(x,1.086,-1.403,.34,.016,.03,light);
+ for(const y of [1.027,1.145])b.box(x,y,-1.403,.016,.102,.03,light);
+ for(const t of sides)for(const high of [false,true]){
+   const a=x+t*.089,y=high?1.091:.936,z=-1.474;
+   const c=high?0x8599097:0x8f0efdf,h=high?.084:.105;
+   post(b,a,y,z,h,.034,c,.043,24);
+   post(b,a,y+h-.007,z,.008,.044,milk,.044,24);
+   post(b,a,y+h+.001,z,.001,.039,high?0x356469:0xb2afa0,.039,24);
+   b.tube(u=>[a+t*(.037+.025*sin(PI*u)),y+.54*h+.027*cos(PI*u),z],12,.0055,c,8);
+ }
+}
+function shelf(b,s){
+ // The shallow port lockers leave room to reach the back of the sink.
+ const inset=s<0?.1:0,z=s*(1.424+inset/2),rail=s*(1.275+inset);
+ const start=s>0?-1.24:-2.57,lower=s>0?-.04:start;
+ moulding(b,(start+1.9)/2,1.26,z,1.9-start,.055,.29-inset,.018,teak);
+ moulding(b,(1.9+lower)/2,.91,z,1.9-lower,.051,.29-inset,.014,light);
+ for(const y of [.93,1.275])b.rod([y<1?lower:start,y,rail],[1.89,y,rail],.024,light,.024,16);
+ for(let i=0;i<10;i++){
+   const x=lockerX(i);
+   if(i===7||i===8||(s===1&&i<9))continue;
+   if(cupboards.includes(x)){
+     chinaLocker(b,x);
+     continue;
+   }
+   b.box(x,1.078,z,.445,.309,.23-inset,trim);
+   moulding(b,x,1.079,(1.299+inset)*s,.44,.302,.033,.013,teak);
+   if(!i)continue; // microwave recess
+   const handle=x+(i%2?-.172:.172);
+   b.rod([handle,1.07,rail+.01*s],[handle,1.07,rail-.009*s],.012,steel,.015,16);
+   b.ball(handle,1.07,rail-.01*s,.015,.015,.009,steel);
+ }
+ post(b,s<0?1.176:.967,.925,z,.325,.008);
+ if(s>0){
+   // Cruising guides in the open bay above the starboard settee.
+   const colors=[0x265b6d,0xede1c2,0x15253c,0xb94f38,0x3c7095,0xe0daca,0x29324a];
+   for(let i=0;i<19;i++){
+     const x=.594+i*.041+(i>8?.067:0),h=.188+.083*sin(i*7.3)**2;
+     b.box(x,.935+h/2,1.42,.04,h,.171,colors[i%7]);
+     for(const t of [.034,.046,h-.028])b.box(x,.935+t,1.333,.032,.005,.003,0xefd695);
+   }
+ }else{
+   b.box(.909,1.228,-1.453,.442,.026,.165,trim);
+   for(let j=0;j<4;j++){
+     const x=.753+.104*j;
+     post(b,x,1.203,-1.435,.013,.042,steel);
+     post(b,x,1.141,-1.435,.067,.004);
+     b.ball(x,1.108,-1.435,.039,.052,.039,0x29fadaa);
+   }
+ }
+}
+function dinette(b){
+ const pad=(x,y,z,l,h,d,axis)=>cushion(b,x,y,z,l,h,d,navy,0x293b52,axis);
+ // The port returns are long enough for the table to sit athwartships.
+ b.box(.745,.071,-1.068,2.275,.303,.793,teak);
+ for(const x of [-.107,1.602]){
+   b.box(x,.071,-.32,.57,.303,.704,teak);
+   pad(x,.311,-.31,.569,.18,.746);
+   pad(x<0?-.311:1.801,.628,-.565,.158,.522,1.275,'x');
+ }
+ for(let i=0;i<3;i++){
+   const x=-.001+i*.744;
+   pad(x,.309,-1.056,.746,.178,.746);
+   pad(x,.628,-1.288,.752,.524,.192,'z');
+ }
+ // The opposing settee has two broad cushions and upholstered arms.
+ moulding(b,.921,.007,1.079,1.864,.176,.732,.028,teak);
+ moulding(b,.921,.153,1.049,1.734,.196,.802,.051,navy);
+ for(const x of [.498,1.35]){
+   pad(x,.334,1.028,.856,.175,.741);
+   pad(x,.624,1.31,.853,.51,.202,'z');
+ }
+ for(const x of [.003,1.84])pad(x,.366,1.031,.15,.65,.816,'x');
+ for(const [x,z,angle,motif] of [[.33,1.114,-.15,0],[1.57,1.107,.23,1],[1.213,1.07,-.1,2],
+   [-.026,-1.048,.17,2],[1.531,-1.059,-.21,0]])
+   pillow(b,x,.591,z,.376,angle,linen,0xb5ac91,motif);
+ for(const z of [-.527,-.145]){
+   post(b,.747,-.081,z,.724,.06);
+   post(b,.747,-.08,z,.048,.141,steel,.085,28);
+   post(b,.747,.568,z,.079,.069);
+ }
+ counter(b,rectangle(.747,-.571,.88,1.238),.71,.067,trim,[],.131);
+ counter(b,rectangle(.747,-.571,.861,1.218),.728,.032,0xdbc7640,[],.129);
+ for(const z of [-.929,-.211])moulding(b,.747,.731,z,.592,.005,.394,.002,0xccfc3ab);
+ // Coiled wicker centrepiece.
+ post(b,.747,.728,-.572,.016,.082,trim,.096,32);
+ for(let j=0;j<9;j++)b.tube(t=>{
+   const a=t*2*PI,r=.087+.005*j+.0025*sin(24*a+PI*j);
+   return [.747+r*cos(a),.74+j*.008,-.572+r*sin(a)];
+ },76,.005,j%2?teak:0x5ab7b4c);
+ post(b,-.334,-.081,.094,2.064,.027);
+ for(const y of [-.081,1.924])post(b,-.334,y,.094,.032,.057);
+}
+function companionway(b){
+ bulkhead(b,-2.585,.636,.518,1.72,1.818,.923);
+ for(let j=0;j<3;j++)moulding(b,-2.54,1.51+.174*j,0,.031,.169,.641,.009,light);
  for(let i=0;i<6;i++){
-   const x=-1.79-i*.134,y=.061+i*.241;
-   moulding(b,x,y,0,.237,.062,.641,.015,light);
-   for(let j=0;j<3;j++)box(x+.024*j,y+.031,0,.011,.002,.57,trim);
+   const x=-1.816-i*.127,y=.063+i*.24;
+   moulding(b,x,y,0,.236,.059,.662,.013,light);
+   b.box(x-.088,y-.117,0,.047,.221,.664,teak);
+   for(let j=-2;j<=2;j++)b.box(x+.037*j,y+.03,0,.008,.002,.574,trim);
  }
  for(const s of sides){
-   bar([-1.72,-.083,s*.281],[-2.606,1.45,s*.281],.048,trim);
-   bar([-1.761,.52,.343*s],[-2.553,1.965,.343*s],.022);
-   bar([-1.761,.52,.343*s],[-1.761,.06,.3*s],.019);
+   b.rod([-1.744,.07,.332*s],[-2.504,1.51,.332*s],.056,teak,.056,10);
+   b.rod([-1.761,.52,.343*s],[-2.553,1.925,.343*s],.021,steel);
+   b.rod([-1.761,.52,.343*s],[-1.761,.06,.33*s],.019,steel);
  }
- fitCabin(b);
- foot(-1.32,-.083,.535,.374,.048,steel);
- foot(-1.32,-.083,.535,.034,.14,steel);
- cushion(-1.32,.363,.535,.574,.153,.452,navy);
+ moulding(b,-2.541,.855,-.701,.05,1.794,.533,.018,trim);
+ moulding(b,-2.517,.855,-.701,.034,1.752,.5,.014,light);
+ b.ball(-2.491,.838,-.524,.019,.019,.019,steel);
+ moulding(b,-1.502,-.073,.182,.434,.017,.901,.008,0x3253f5a);
+ extinguisher(b,-.473,-.0815,.106);
+}
+export function cabinGeometry(){
+ const b=marineBatch();
+ sole(b);overhead(b);
+ bulkhead(b,1.929,.339,.56,1.65);
+ companionway(b);
+ for(const s of sides)shelf(b,s);
+ dinette(b);fitCabin(b);sleepingCabins(b);
  return b.geometry();
 }

@@ -1,8 +1,10 @@
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 // In metres. Rolled edges pick up the windows even on the narrow mouldings.
-export function moulding(b,x,y,z,l,h,d,r,c){
- b.solid(new RoundedBoxGeometry(l,h,d,1,r).translate(x,y,z),c);
+export function moulding(b,x,y,z,l,h,d,r,c,angle=0){
+ const g=new RoundedBoxGeometry(l,h,d,1,r);
+ if(angle)g.rotateY(angle);
+ b.solid(g.translate(x,y,z),c);
 }
 
 const {sin,cos,PI,abs,pow,sign}=Math;
@@ -43,17 +45,18 @@ export function cushion(b,x,y,z,l,h,d,col,thread,axis='y'){
 }
 
 // Two pieces of fabric meeting in a pinched seam at the four corners.
-export function pillow(b,x,y,z,size,angle,col,cord){
+export function pillow(b,x,y,z,size,angle,col,cord,motif){
  const shape=(u,v,s)=>{
    const m=(1-u*u)*(1-v*v);
    const a=size*.5*u*(1-.143*(1-v*v)),d=size*.5*v*(1-.108*(1-u*u));
    const wrinkle=sin(19*u+2*v)*sin(13*v-u)*.012*pow(Math.max(m,0),.3);
    const depth=.217*size*pow(Math.max(m,0),.52)+.005+wrinkle;
    return [x+a*cos(angle)-d*sin(angle),y+.9*d*cos(angle)+a*sin(angle)-.43*s*depth,
-     z+.47*d+.9*s*depth];
+     z+sign(z)*(.47*d+.9*s*depth)];
  };
  for(const s of [-1,1]){
-   b.skin((u,v)=>shape(u*2-1,v*2-1,s),18,18,col);
+   b.skin((u,v)=>shape(u*2-1,v*2-1,s),18,18,col,
+     motif==null?undefined:(u,v)=>[2+motif+.01+.98*(z>0?1-u:u),.01+.98*v]);
    for(const along of [true,false])b.tube(t=>along?shape(s,t*2-1,0):shape(t*2-1,s,0),16,.006,cord);
  }
 }

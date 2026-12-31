@@ -113,7 +113,7 @@ function helm(b,x,y,z){
  skipper(b,x,y,z);
 }
 // A seated helmsman looking along the course, hands on the rim.
-function skipper(b,x,y,z){
+function skipper(b,x,y,z,footrest=0){
  const skin=0xc88c64,denim=0x263547,jacket=0x8d251b,hat=0xf6e6b9;
  const p=(dx,dy,dz)=>[x+dx,y+dy,z+dz];
  const limb=(a,d,r,c,top)=>b.rod(p(...a),p(...d),r,c,top);
@@ -121,8 +121,8 @@ function skipper(b,x,y,z){
  b.ball(...p(.042,.31,0),.152,.335,.221,jacket);
  for(const s of sides){
    limb([0,.026,.11*s],[.39,-.1,.175*s],.106,denim,.092);
-   limb([.39,-.1,.175*s],[.31,-.49,.18*s],.092,denim,.065);
-   b.ball(...p(.36,-.52,.18*s),.14,.066,.066,ivory);
+   limb([.39,-.1,.175*s],[.31,-.49+footrest,.18*s],.092,denim,.065);
+   b.ball(...p(.36,-.52+footrest,.18*s),.14,.066,.066,ivory);
    limb([.05,.49,s*.181],[.244,.266,s*.27],.08,jacket,.063);
    limb([.244,.266,s*.27],[.48,.415,s*.433],.062,jacket,.046);
    b.ball(...p(.5,.415,s*.44),.049,.064,.048,skin);
