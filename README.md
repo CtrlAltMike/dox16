@@ -104,6 +104,8 @@ Look for the green plush doll on the dark leather couch in the living room, or c
 
 Picking him up wakes the googly eyes on the Christmas tree for the rest of the 3D tour. Look through the dining room windows or visit **Deck tree** and **Christmas tree**. The eyes follow your position and blink occasionally. With **Reduce Motion** on, the eyes follow without easing or blinking. Reloading the tour resets them.
 
+The tree decorations respond to the lake breeze from the start of the tour. The baubles swing from their hooks and the ribbon tails flutter below the bow. **Reduce Motion** keeps them still.
+
 The 3D model uses the family photos as references and measures about 21 inches from the crown tuft to the tips of the feet. Its fabric, fur and little lock are built locally. The lock has decorative dial markings.
 
 ## Stamp albums

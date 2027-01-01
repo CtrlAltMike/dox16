@@ -21,6 +21,7 @@ uniform float door;
 uniform float hingeAngle;
 uniform float wood;
 uniform float cloth;
+uniform float pillowLift;
 uniform float cedar;
 uniform float glow;
 #ifdef FIR
@@ -251,6 +252,14 @@ void main(){
     if(id==79.||id==80.||id==94.)hideGrain(albedo,n,screenX,screenY);
     vec3 v=atlas.x<.00001?vertexLight:texture2D(illumination,atlas).rgb;
     if(atlas.x>.00001 && (id==2.||id==4.||id==8.||id==41.||id==50.))v.x=denoiseSky(atlas,v.x);
+    // As the case comes up, soften the baked contact shadow on the two
+    // fabric surfaces that were touching. Leave the quilt and seams alone.
+    if(pillowLift>0. && id==50. && wp.y>.54 && wp.y<.71){
+        vec2 q=abs(wp.xz-vec2(-.974,-6.44));
+        float contactArea=1.-smoothstep(.76,1.18,length(q/vec2(.4,.26)));
+        vec2 fill=vec2(.304,.221)+.043*norm.y;
+        v.xz=mix(v.xz,max(v.xz,fill),contactArea*smoothstep(.0,.52,pillowLift));
+    }
     // The door light map still contains the silhouettes of the old papers.
     // Continue the clean enamel's sky and lamp levels across their footprints,
     // retaining the darker strip behind the handles and the recessed seam.

@@ -18,10 +18,15 @@ export function savedPostItHit(e,image,[pos,rotation,fov]){
 }
 
 export function readSavedPostIt(){
+  readSavedNote(noteFace(true),reading,'Post-it');
+}
+
+export function readSavedNote(paper,text,title){
   const dialog=document.getElementById('savedPostIt');
-  const paper=noteFace(true);
+  dialog.setAttribute('aria-label',title);
   paper.setAttribute('role','img');
-  paper.setAttribute('aria-label',reading);
+  paper.setAttribute('aria-label',text);
+  if(paper.height>paper.width)paper.style.width='min(92vw, (100dvh - 115px) / 1.2, 680px)';
   dialog.prepend(paper);
   dialog.onclose=()=>paper.remove();
   dialog.showModal();

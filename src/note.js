@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {padCenter,padRotation,sheetCenter,sheetRotation,pens,nibAt} from './stationery.js';
 import {writing,message} from './handwriting.js';
+import {fairyMessage} from './fairy-letter.js';
+import {underPillow} from './pillow.js';
 import surface from './note.glsl';
 
 const $=id=>document.getElementById(id);
@@ -13,7 +15,7 @@ const vertex=`
    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`;
 
-export function note({camera,renderer,meshes,stop,freeze,queue,reduce,night}){
+export function note({camera,renderer,meshes,stop,freeze,draw,queue,reduce,night}){
  const dialog=$('note'),controls=$('noteActions'),again=$('writeAgain');
  const items=meshes.filter(m=>m.userData.stationery);
  const stage=new T.Scene(),lens=new T.OrthographicCamera();
@@ -79,6 +81,12 @@ export function note({camera,renderer,meshes,stop,freeze,queue,reduce,night}){
  const page=new T.Mesh(paper,loose);
  models.sheet={group:page,anchor:sheetCenter,rotation:sheetRotation};
  stage.add(page);
+ const pillow=underPillow(meshes,camera,new T.ShaderMaterial({
+   vertexShader:vertex,fragmentShader:surface,defines:{FAIRY:1},
+   uniforms:{ink:{value:null},night,lift}
+ }));
+ models.pillow=pillow;
+ stage.add(pillow.group);
  const padInk=models.pad.group.children[0].material.uniforms.ink;
  const storageKey='dox16.christmasNote.pen';
  let script,selected,elapsed,capture,dirty,closing,progress,signed,finished,reading,hold;
@@ -109,7 +117,7 @@ export function note({camera,renderer,meshes,stop,freeze,queue,reduce,night}){
  }
  function open(key='black'){
    if(dialog.open)return;
-   stop();reading=key==='sheet';selected=key==='pad'?'black':key;
+   stop();reading=key==='sheet'||key==='pillow';selected=key==='pad'?'black':key;
    for(const [id,{group}] of Object.entries(models))group.visible=id===selected||(!reading&&id==='pad');
    for(const item of items)item.visible=!models[item.userData.stationery].group.visible;
    sheet.visible=false;
@@ -117,7 +125,7 @@ export function note({camera,renderer,meshes,stop,freeze,queue,reduce,night}){
    again.hidden=reading;
    if(reading){
      finished=true;dirty=true;
-     $('noteText').textContent=message;
+     $('noteText').textContent=key==='pillow'?fairyMessage:message;
    }else{
      padInk.value=ink;
      replay(reduce.matches);
@@ -127,6 +135,8 @@ export function note({camera,renderer,meshes,stop,freeze,queue,reduce,night}){
  }
  function close(){
    if(!dialog.open)return;
+   if(selected==='pillow')pillow.raise(0,false);
+   $('noteText').textContent='';
    for(const item of items)item.visible=true;
    sheet.visible=hasNote;
    lift.value=0;
@@ -163,6 +173,23 @@ export function note({camera,renderer,meshes,stop,freeze,queue,reduce,night}){
    group.scale.setScalar(T.MathUtils.lerp(initial,scale,k));
  }
  function paint(dt){
+   if(finished&&!reading&&!closing){
+     hold+=dt;
+     if(hold>=2.5){putBack();if(!dialog.open)return}
+   }
+   if(!dirty&&!capture&&finished&&!closing&&progress===1)return;
+   dirty=false;
+   const bedroom=selected==='pillow';
+   const speed=bedroom?(closing?-1.32:.94):(closing?-1.55:1.8);
+   progress=reduce.matches?(closing?0:1):T.MathUtils.clamp(progress+dt*speed,0,1);
+   if(closing&&progress===0){close();return}
+   if(bedroom){
+     // First lift the actual pillow. Only freeze the room when the
+     // letter comes up to eye level. Reverse the sequence on return.
+     const onBed=progress<.43;
+     pillow.raise(ease(progress,0,.35),onBed);
+     if(onBed){lift.value=0;draw();return}
+   }
    if(capture){
      const w=Math.min(1600,Math.ceil(innerWidth*renderer.getPixelRatio()));
      back.setSize(w,Math.max(1,Math.round(w*innerHeight/innerWidth)));
@@ -170,22 +197,15 @@ export function note({camera,renderer,meshes,stop,freeze,queue,reduce,night}){
      const x=innerWidth/2,y=innerHeight/2;
      Object.assign(lens,{left:-x,right:x,bottom:-y,top:y,near:1,far:10000});
      lens.position.z=5000;lens.updateProjectionMatrix();
-     capture=false;dirty=true;
+     capture=false;
    }
-   if(finished&&!reading&&!closing){
-     hold+=dt;
-     if(hold>=2.5){putBack();if(!dialog.open)return}
-   }
-   if(!dirty&&finished&&!closing&&progress===1)return;
-   dirty=false;
-   progress=T.MathUtils.clamp(progress+dt*(closing?-1.55:1.8),0,1);
-   if(closing&&progress===0){close();return}
-   lift.value=ease(progress,0,1);
+   lift.value=ease(progress,bedroom ? .43 : 0,1);
    const space=controls.getBoundingClientRect().top;
    const angle=new T.Quaternion().setFromEuler(new T.Euler(-.145,.028,.034));
    if(reading){
-     const fit=Math.min(innerWidth/112,Math.max(1,space-30)/128,7.8);
-     pose(models.sheet,new T.Vector3(0,(innerHeight-space)*.5,0),angle,fit);
+     const fit=bedroom?Math.min(innerWidth/178,Math.max(1,space-14)/211,5.5):
+       Math.min(innerWidth/112,Math.max(1,space-30)/128,7.8);
+     pose(models[selected],new T.Vector3(0,(innerHeight-space)*.5,0),angle,fit);
      renderer.render(stage,lens);
      return;
    }
@@ -224,5 +244,5 @@ export function note({camera,renderer,meshes,stop,freeze,queue,reduce,night}){
      $('noteText').textContent=message;
    }
  }
- return {sheet,open,close,paint,release:()=>back.dispose(),resize(){capture=true},get active(){return dialog.open}};
+ return {sheet,pillowAt:pillow.hit,open,close,paint,release:()=>back.dispose(),resize(){capture=true},get active(){return dialog.open}};
 }

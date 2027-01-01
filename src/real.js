@@ -5,7 +5,9 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {note} from './note.js';
 import {bellView,shipsBell,chime,savedBellHit} from './bell.js';
 import {fridgeMagnets,fridgeView} from './magnets.js';
-import {savedPostItHit,readSavedPostIt} from './fridge-note.js';
+import {savedPostItHit,readSavedPostIt,readSavedNote} from './fridge-note.js';
+import {savedPillowHit} from './pillow.js';
+import {fairyPaper,fairyMessage} from './fairy-letter.js';
 import {homeworkMessage,homeworkView,labelHomework} from './homework.js';
 import {newYear,showPosition,showFraming} from './new-year.js';
 import midnight from './midnight.glsl';
@@ -20,6 +22,7 @@ import {dockSound} from './dock-sound.js';
 import {sailing} from './sailing.js';
 import {grinchView} from './grinch.js';
 import {treeEyes} from './tree-eyes.mjs';
+import {treeWind} from './tree-wind.mjs';
 import {dishView} from './hawaii.js';
 import {belizeView} from './belize.js';
 import {schoolProjectView} from './school-project.js';
@@ -142,10 +145,10 @@ const bedroomViews=['Upstairs','Primary bedroom','Bedroom windows'];
 const viewLabel=name=>name==='Office'?'Downstairs bedroom':name==='Main bath'?'Downstairs bathroom':name==='Office bedroom'?'Upstairs office / bedroom':name==='Terrace'?'Upper deck':name;
 const viewHash=name=>'#'+name.toLowerCase().replaceAll(' ','-').replace('’','');
 const initialView=()=>!location.hash||location.hash==='#home-tour'?'Dock approach':['#small-bedroom','#downstairs-bedroom'].includes(location.hash)?'Office':location.hash==='#hall-walk'?'Kitchen passage':location.hash==='#dressing-room'?'Office bedroom':location.hash==='#upper-deck'?'Terrace':spots.find(name=>location.hash===viewHash(name))||'Family room';
-let textures={},meshes=[],fridge,eyes,keys=new Set();
+let textures={},meshes=[],fridge,eyes,decorations,keys=new Set();
 const env={blueHour:{value:0},
  houseToLake:{value:floats.houseToLake},dockToLake:{value:floats.dockToLake},
- hatScale:{value:hatScale},
+ hatScale:{value:hatScale},pillowLift:{value:0},
  needleDetail:{value:null},
  elevatorHeight:{value:elevatorHeight(23)},
  parkDetail:{value:null},
@@ -202,11 +205,20 @@ const geoVert=`
  attribute vec3 festoon;
  varying vec3 holiday;
  #endif
+ #ifdef TREE_JOINTS
+ attribute float joint;
+ uniform mat4 sway[TREE_JOINTS];
+ #endif
  attribute vec2 lightuv; attribute vec3 incident;
  varying vec3 wp; varying vec3 norm; varying vec2 tex;
  varying vec3 vertexLight; varying vec2 atlas;
  void main(){
    wp=position;norm=normal;tex=uv/1024.;atlas=lightuv;
+   #ifdef TREE_JOINTS
+   mat4 pose=sway[int(joint)];
+   wp=(pose*vec4(position,1.)).xyz;
+   norm=mat3(pose)*normal;
+   #endif
    if(door==1.){
      float angle=hingeAngle;
      mat2 swing=mat2(cos(angle),-sin(angle),sin(angle),cos(angle));
@@ -430,6 +442,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
 
  const trees=crowns.finish();
  eyes=treeEyes(meshes,env.isNight);
+ decorations=treeWind(meshes);
  const homes=hillside(env);
  scene.add(homes);meshes.push(homes);
  for(const part of unionHarbor(env)){scene.add(part);meshes.push(part);}
@@ -636,7 +649,10 @@ function draw(){
  if(outing.aboard)env.interior.value=Number(outing.below);
  camera.updateMatrixWorld();
  floats.views(camera,orbit||outing.aboard,instrument?.active);
- if(layer==='full')eyes.look(roomView,reduce.matches);
+ if(layer==='full'){
+    eyes.look(roomView,reduce.matches);
+    decorations.pose(roomView,reduce.matches?null:env.timer.value);
+ }
  outing.locate(layer==='full');
  locateHome();
  const onDock=atDock()||(onApproach()&&x>0);
@@ -1358,8 +1374,9 @@ function doorAt(e){
  const x=-camera.position.x/.3048,z=-camera.position.z/.3048;
  return (atDock()||(x<5.95&&x> -6&&z>10.8&&z<19.9))&&doorHit(e);
 }
-function tableAt(e){
- return ready&&!orbit&&mode==='3d'&&!atDock()&&!previousView?tableHit(e,letter.sheet):null;
+function readingAt(e){
+ if(!ready||orbit||mode!=='3d'||atDock()||previousView)return null;
+ return letter.pillowAt(e)?'pillow':tableHit(e,letter.sheet);
 }
 function bellAt(e){
  return ready&&!orbit&&mode==='3d'&&!atDock()&&!previousView&&bell.hit(e);
@@ -1510,12 +1527,14 @@ function hook(){
  $('ringBell').onclick=ringBell;
  const savedMacAt=e=>active==='iMac desk'&&computer.photoHit(e);
  const savedNoteAt=e=>!study&&fridgeViews.includes(active)&&savedPostItHit(e,$('photo'),compact.cams[active]);
+ const savedPillowAt=e=>!study&&active==='Office'&&savedPillowHit(e,$('photo'));
  $('postItKey').onclick=()=>mode==='gallery'?readSavedPostIt():inspection?.openPostIt();
  $('savedPostIt').onkeydown=e=>e.stopPropagation();
- $('photo').onpointermove=e=>{$('photo').style.cursor=photoBellAt(e)||savedMacAt(e)||savedNoteAt(e)?'pointer':'';};
+ $('photo').onpointermove=e=>{$('photo').style.cursor=photoBellAt(e)||savedMacAt(e)||savedNoteAt(e)||savedPillowAt(e)?'pointer':'';};
  $('photo').onclick=e=>{
    if(savedMacAt(e))return computer.open();
    if(savedNoteAt(e))return readSavedPostIt();
+   if(savedPillowAt(e))return readSavedNote(fairyPaper(),fairyMessage,'Handwritten note');
    if(photoBellAt(e))return ringBell();
    if(!document.body.classList.contains('wide'))return;
    const large=document.body.classList.toggle('enlarged');
@@ -1594,7 +1613,7 @@ function hook(){
     if(!e.isPrimary)return;
     if(!drag&&!pressedAt){
        if(outing?.aboard){canvas.style.cursor=outing.atIgnition(e)?'pointer':'';return}
-       canvas.style.cursor=bellAt(e)||tableAt(e)!=null||pianoAt(e)||screenAt(e)||inspection?.hit(e)||doorAt(e)?'pointer':
+       canvas.style.cursor=bellAt(e)||readingAt(e)!=null||pianoAt(e)||screenAt(e)||inspection?.hit(e)||doorAt(e)?'pointer':
           !e.buttons&&outing?.hit(e,true)?'pointer':
           !e.buttons&&boatAt(e)>=0?'zoom-in':
           !e.buttons&&landmarkAt(e)?(previousView||active===homeName?'zoom-out':'zoom-in'):'';
@@ -1616,7 +1635,7 @@ function hook(){
    if(pressedAt&&Math.hypot(pressedAt[0]-e.clientX,pressedAt[1]-e.clientY)<(e.pointerType==='touch'?10:5)){
       if(outing.aboard){drag=pressedAt=null;return outing.tap(e)}
       const boat=boatAt(e),landmark=boat<0&&landmarkAt(e);
-      const pick=tableAt(e);
+      const pick=readingAt(e);
       if(bellAt(e))ringBell();
       else if(pick!=null)pendingPick=pick;
       else if(inspection?.hit(e,true))inspection.open();
@@ -1809,6 +1828,7 @@ function walk(dt,panOnly=false){
  queue();
 }
 const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+reduce.addEventListener('change',queue);
 let prev=performance.now(),lastWater=0;
 function animate(t){
  const elapsed=Math.max(0,(t-prev)*.001);prev=t;
@@ -1864,6 +1884,7 @@ function animate(t){
  const idleInterval=floats.moving||outing.rocking?65:185;
  const lakeInterval=showing||active==='Space Needle'||active===lakeName||active===terminalName?32:t-lastInput>65000?idleInterval:49;
  const afloat=layer==='full'&&!reduce.matches;
+ if(afloat&&!collection?.active&&!instrument?.active&&decorations.due(lakeTime))needFrame=true;
  const lakeDue=!collection?.active&&!instrument?.active&&layer==='full'&&(afloat||showing)&&t-lastWater>=lakeInterval;
  // Return to level even if Reduce Motion switches on partway through a wake.
  if(mode==='3d'&&!document.hidden&&(needFrame||lakeDue||(!afloat&&floats.moving))){
@@ -2029,7 +2050,7 @@ async function init(){
    draw();renderer.setRenderTarget(target);
    renderer.render(water,lakeView);renderer.setRenderTarget(null);
  };
- letter=note({camera:roomView,renderer,meshes,stop:holdView,freeze,queue,reduce,night:env.isNight});
+ letter=note({camera:roomView,renderer,meshes,stop:holdView,freeze,draw,queue,reduce,night:env.isNight});
  inspection=await welcome({scene,meshes,fridge,camera:roomView,renderer,night:env.isNight,reduce,data:compact.carving,canvas,
     wakeTree:eyes.wake,
     repaint:queue,

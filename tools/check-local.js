@@ -66,6 +66,39 @@ async page=>{
     await page.click('#more');
     await page.click('#mode');
     await verify('Candy dish');
+    await page.selectOption('#view','Office');
+    const scene=page.locator('#scene'),photo=page.locator('#photo');
+    const {width,height}=await scene.boundingBox();
+    const pillow=h=>({x:width/2+.206*h,y:height/2-.029*h});
+    const scale=Math.min(height,Math.max(height*.57,width/1.39),Math.max(height*.4,width*1.04));
+    const position=pillow(scale);
+    const hint=await page.textContent('#hint');
+    await scene.hover({position:{x:width/2,y:height/2+.09*scale}});
+    if(await scene.evaluate(el=>el.style.cursor==='pointer'))throw Error('The quilt responds as the pillow');
+    await scene.hover({position});
+    if(await scene.evaluate(el=>el.style.cursor!=='pointer')||await page.isVisible('#pickup')||
+       await page.textContent('#hint')!==hint||await page.textContent('#noteText'))
+      throw Error('The pillow should have only a pointer cue');
+    await scene.click({position});
+    await page.locator('#note').waitFor({state:'visible',timeout:3500});
+    const fairy=await page.textContent('#noteText');
+    if(!['Tooth Fairy','Thank you','$1','$5','$20'].every(word=>fairy.includes(word))||await page.isVisible('#writeAgain'))
+      throw Error('Missing or editable Tooth Fairy letter');
+    await page.click('#putNoteBack');
+    await page.locator('#note').waitFor({state:'hidden'});
+    if(await page.textContent('#noteText'))throw Error('Letter still exposed after returning the pillow');
+    await page.click('#more');
+    await page.click('#mode');
+    await photo.evaluate(image=>image.decode());
+    await photo.click({position:pillow(Math.min(height,width/1.5))});
+    const saved=page.locator('#savedPostIt canvas');
+    await saved.waitFor({state:'visible',timeout:3500});
+    if(await saved.getAttribute('aria-label')!==fairy)throw Error('Wrong saved letter');
+    await page.keyboard.press('Escape');
+    await saved.waitFor({state:'detached'});
+    await page.click('#more');
+    await page.click('#mode');
+    await verify('Office');
     const checkHidden=async()=>{
       if(await page.locator('[aria-label*="Grinch123"],[aria-description*="Grinch123"],[alt*="Grinch123"]').count())
         throw Error('Password exposed before selecting the Post-it');
@@ -75,8 +108,6 @@ async page=>{
     await page.selectOption('#view','Refrigerator magnets');
     await checkHidden();
     // The small square between the sailing and tennis photos on the lower door.
-    const scene=page.locator('#scene');
-    const {width,height}=await scene.boundingBox();
     const notePosition=h=>({x:width/2+.0755*h,y:height/2+.25*h});
     await scene.click({position:notePosition(Math.min(height,width/.74))});
     await inspect.waitFor({state:'visible',timeout:4000});
@@ -91,7 +122,6 @@ async page=>{
     await inspect.waitFor({state:'hidden'});
     await page.click('#more');
     await page.click('#mode');
-    const photo=page.locator('#photo');
     await photo.evaluate(image=>image.decode());
     await checkHidden();
     await photo.click({position:notePosition(Math.min(height,width*1540/1200))});
@@ -135,7 +165,7 @@ async page=>{
     await page.click('#mailClose');
     await page.locator('#mac').waitFor({state:'hidden'});
     await verify('iMac desk');
-    return 'Verified local 3D, cap and key, saved views, kitchen clue, iMac retries, Santa mail and relocking without network requests.';
+    return 'Verified local 3D, cap and key, hidden pillow letter, saved views, kitchen clue, iMac retries, Santa mail and relocking without network requests.';
   }finally{
     page.off('pageerror',onError);
     page.off('requestfailed',onFailure);

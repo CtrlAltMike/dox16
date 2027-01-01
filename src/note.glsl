@@ -18,7 +18,12 @@ void main(){
   vec3 normal=normalize(n);
   vec3 light=normalize(vec3(-.54,.74,.88));
   vec3 color;
-#ifdef PAPER
+#ifdef FAIRY
+  vec2 st=p.xy/vec2(165.,198.)+.5;
+  vec3 inked=texture2D(ink,st).rgb;
+  float shade=1.-.34*(1.-lift)-.14*(1.-normal.z)+.18*normal.y;
+  color=inked*shade;
+#elif defined(PAPER)
   vec2 st=p.xy/vec2(100.,114.)+.5;
   vec4 mark=texture2D(ink,st);
   float fiber=noiseAt(st*vec2(830.,950.))-.5;
