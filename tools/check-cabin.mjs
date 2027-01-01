@@ -50,6 +50,7 @@ const mirrors=vanityMirrors(assembly,{
  render(_,view){view.updateMatrixWorld();camera=view}
 });
 for(const eye of [
+ [-1.964,1.521,.882],[-3.578,.896,.58],
  [-2.018,1.452,.851],[-2.18,1.35,1.03],[-1.94,1.31,1.17],
  [-3.248,1.052,.509],[3.745,1.391,.087]
 ]){
@@ -80,6 +81,21 @@ await build({entryPoints:['src/saloon.js'],bundle:true,format:'esm',loader:{'.gl
   outfile:'output/check-cabin.mjs'});
 const {cabinGeometry}=await import('../output/check-cabin.mjs');
 const cabin=new T.Mesh(cabinGeometry(),new T.MeshBasicMaterial({side:T.DoubleSide}));
+// From the pillow, check that the port recess is open all the way to
+// the saloon bulkhead and that the locker has a curved, solid underside.
+const trace=(origin,direction)=>{
+  const ray=new T.Raycaster(new T.Vector3(...origin),new T.Vector3(...direction),0,2);
+  const [hit]=ray.intersectObject(cabin);
+  assert.ok(hit,'Open berth joinery at '+origin);
+  return hit.point;
+};
+for(const z of [-.907,-.5855,-.246]){
+  near(trace([2.65,.808,z],[-1,0,0]).x,1.9595);
+  near(trace([2.65,1.21,z],[-1,0,0]).x,2.243);
+}
+near(trace([2.1,.81,-.5855],[0,1,0]).y,1.071);
+assert.ok(trace([2.1,.81,-.907],[0,1,0]).y<1.05);
+console.log('Verified port berth recess depth and curved locker opening.');
 const a=.595,c=Math.cos(a),s=Math.sin(a);
 const sample=(u,v,up=false)=>{
   const p=new T.Vector3(-.945+s*u+c*v,.82,-.974+c*u-s*v);

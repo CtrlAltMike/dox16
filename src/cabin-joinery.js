@@ -29,8 +29,7 @@ function contour(path,points,r){
 export function rectangle(x,z,w,d){
  return sides.flatMap(s=>sides.map(t=>[x+s*w/2,z+s*t*d/2]));
 }
-function slab(b,panel,y,thick,c){
- const bevel=Math.min(.008,thick*.4);
+function slab(b,panel,y,thick,c,bevel=Math.min(.008,thick*.4)){
  b.solid(new ExtrudeGeometry(panel,{depth:thick-2*bevel,curveSegments:12,bevelSegments:3,
    bevelSize:bevel,bevelThickness:bevel}).rotateX(PI/2).translate(0,y-bevel,0),c);
 }
@@ -84,7 +83,7 @@ export function counter(b,points,y,thick,c=stone,basins=[],r=.045){
    if(oval)hole.absellipse(x,z,w/2,d/2,0,2*PI,false,angle);
    else contour(hole,rectangle(0,0,w,d).map(at),.054);
    panel.holes.push(hole);
-   bowl(b,hole,x,y,z);
+   bowl(b,hole,x,y,z,rolled,0x2c2c9ca);
  }
  slab(b,panel,y,thick,c);
 }
@@ -97,7 +96,17 @@ export function galleyCounter(b,points,y){
  const cut=(path,u,w,d,r)=>contour(path,rectangle(u,0,w,d).map(([x,z])=>at(x,z)),r);
  const top=contour(new Shape(),points,.045);
  top.holes.push(cut(new Path(),0,.62,.312,.039));
+ // Removable worktop panel by the aisle. Cut through the stone so
+ // the finger hole and the narrow reveal have real depth.
+ const lip=(path,w,d)=>contour(path,rectangle(-.691,-.251,w,d),.036);
+ top.holes.push(lip(new Path(),.413,.443));
  slab(b,top,y,thick,stone);
+ const cover=lip(new Shape(),.39,.42);
+ const pull=new Path();
+ pull.absarc(-.691,-.12,.017,0,2*PI,false);
+ cover.holes.push(pull);
+ slab(b,cover,y,thick,stone,.002);
+ b.box(-.691,y-thick-.022,-.251,.425,.017,.451,black);
 
  // The lip hides the flange. Eight millimetres of sheet remain between
  // the two radiused pressings, so the divider stays below the worktop.
@@ -158,14 +167,20 @@ function galleyMixer(b,x,y,z,angle){
  b.rod(nozzle(.008),nozzle(.009),.018,brushed,.018,28);
 }
 
-export function tap(b,x,y,z,dx,dz,height=.066){
- const pos=(t,h)=>[x+t*dx,y+h,z+t*dz];
- post(b,x,y,z,.009,.037,steel,.036,24);
- post(b,x,y+.009,z,.045,.029,steel,.026,24);
- b.tube(t=>pos(.5-.5*cos(t*PI),.054+height*sin(t*PI)),32,.015,steel,16);
- post(b,x+dx,y+.022,z+dz,.036,.019,steel,.018,24);
- post(b,x+dx,y+.019,z+dz,.004,.016,brushed);
- b.rod(pos(0,.039),[x-.064,y+.074,z-.005],.009,steel,.013,16);
+// The two vanities have a short mixer with opposed, colour-coded knobs.
+export function tap(b,x,y,z){
+ moulding(b,x,y+.009,z,.153,.016,.047,.007,steel);
+ post(b,x,y+.015,z,.036,.026,steel,.022,22);
+ for(const s of sides){
+   const at=d=>[x+s*d,y+.041,z-.34*d];
+   b.rod(at(.009),at(.061),.017,steel,.017,16);
+   b.rod(at(.057),at(.079),.028,steel,.024,8);
+   b.rod(at(.079),at(.081),.016,milk,.016,18);
+   b.rod(at(.081),at(.083),.008,s>0?0xa3211b:0x234b84,.008,16);
+ }
+ b.tube(t=>[x,y+.043+.032*sin(PI*t),z-.067*(1-cos(PI*t))],28,.013,steel,16);
+ post(b,x,y+.022,z-.134,.025,.015,steel,.015,20);
+ post(b,x,y+.021,z-.134,.002,.011,brushed);
 }
 
 // Arched teak door casing with a raised, curved sill. Keep the opening

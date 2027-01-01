@@ -38,6 +38,8 @@ The boats travel east of the buoy line. Their wakes follow the hulls at a 19.5°
 
 The float home and dock rock gently as a breeze crosses the slips or a boat or seaplane wake arrives. The dock responds faster. From the front door, watch the house move against the fixed piles. On the upper deck, look across the water as the rail rises and falls. Turn on **Reduce Motion** in your system settings for a steady view. Run `node tools/check-float-motion.mjs` to check timing, movement and camera alignment.
 
+Choose **Forward cabin** to look aft from the bow. The port berth tucks into a shallow recess under the curved locker beside the saloon doorway. The hanging locker, extinguisher and vanity are opposite. **Forward head** turns toward the folding teak shower seat. The size of the berth recess and the placement of fittings are estimated from the photos.
+
 Choose **Companionway** below or **Sliding hatch** in the cockpit. Tap the smoked panel or its handle to slide it along the rails. Tap again to close it. The two louvered teak doors stay shut. **Top of steps** looks down into the saloon.
 
 From **Dinette**, watch the sunlight coming through the starboard ports move across the cushions as the boat rolls. In **Aft head**, the rectangular mirror looks back through the doorway toward the steps and stove. The small round mirror faces the nearby wall.

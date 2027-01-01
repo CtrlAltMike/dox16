@@ -66,6 +66,17 @@ function covers(panel){
    const decal=label.clone();
    decal.position.set(-3.711,2.3095,.236*s);panel.add(decal);
  }
+ const pilot=document.createElement('canvas');
+ pilot.width=512;pilot.height=128;
+ const title=pilot.getContext('2d');
+ title.fillStyle='#eee';title.font='bold 82px Arial';title.textAlign='center';
+ title.fillText('Raymarine',256,94);
+ const logo=new T.Mesh(new T.PlaneGeometry(.107,.027),new T.MeshBasicMaterial({
+   map:new T.CanvasTexture(pilot),alphaTest:.45,toneMapped:false
+ }));
+ logo.rotation.copy(label.rotation);
+ logo.position.set(-3.498,2.378,0);
+ panel.add(logo);
  label.scale.setScalar(2.21);
  label.rotation.set(0,Math.PI/2,0);label.position.set(-3.462,2.653,0);
  panel.add(label);

@@ -28,20 +28,24 @@ function sole(b){
 // each frame is open to the animated surroundings and casts a real shadow.
 function ports(b,s){
  const pos=(x,y,inset=0)=>[x,y,s*(1.57-(y-1.34)*.52-inset)];
- const bays=[-2.61,-1.89,-1.16,-.22,.86,1.94];
- for(let i=s>0?2:0;i<5;i++){
-   const l=bays[i],r=bays[i+1],x=(l+r)/2,w=(r-l)/2;
+ // Two opening ports over the galley and two long fixed panes to
+ // each side of the saloon. The aft head has its own pair to starboard.
+ const bays=[-2.61,-1.041,-.046,1.037,1.94];
+ if(s>0)b.quad(pos(-1.19,1.34),pos(bays[2],1.34),pos(bays[2],1.875),pos(-1.19,1.875),milk);
+ for(let i=s>0?2:0;i<4;i++){
+   const l=bays[i],r=bays[i+1],x=[-1.56,-.54,.53,1.49][i],w=[.401,.401,.567,.496][i];
    const a=t=>2*PI*(t+.5/48);
    const edge=(t,f,d)=>{
      const u=cos(a(t)),v=sin(a(t)),h=.128-f;
      const dx=(w-.153)*Math.sign(u)+(.062-f)*u;
      const dy=.064*Math.sign(v)+(.064-f)*v;
-     const cut=i===4?.18*(dx>0?1:0)*(dy+h)/(2*h):0;
-     return pos(x+dx-cut,1.61+dy-.047*dx*(i===4?1:0),d);
+     const cut=i===3?.173*(dx>0?1:0)*(dy+h)/(2*h):0;
+     return pos(x+dx-cut,1.61+dy-.071*dx*(i===3?1:0),d);
    };
    b.skin((u,v)=>{
-     const c=cos(a(u)),q=sin(a(u)),m=Math.max(Math.abs(c),Math.abs(q));
-     const p=pos(x+w*c/m,1.61+.265*q/m);
+     // Meet the adjacent panels all the way into the corners.
+     const q=cos(2*PI*u),h=sin(2*PI*u),m=Math.max(Math.abs(q),Math.abs(h));
+     const p=pos(.5*(r+l+(r-l)*q/m),1.61+.265*h/m);
      return edge(u,-.01,0).map((k,i)=>k+v*(p[i]-k));
    },48,1,milk);
    for(const [f,g,d,e,c] of [[-.01,0,0,.01,steel],[0,.021,.01,.016,0x9b9c96],[.021,.032,.016,.01,black],[.032,.037,.01,-.046,steel]])
@@ -51,6 +55,10 @@ function ports(b,s){
      b.rod(pos(x+dx,h,.04),pos(x+dx,1.61+.05*Math.sign(h-1.61),.05),.009,black);
    }
    b.rod(pos(l,1.818,.051),pos(r,1.818,.051),.012,milk);
+   if(i>1)for(const dx of [-.294,.294]){
+     b.rod(pos(x+dx,1.438),pos(x+dx,1.438,.024),.008,milk);
+     b.rod(pos(x+dx,1.438,.024),pos(x+dx+.024,1.445,.024),.006,milk);
+   }
  }
 }
 function overhead(b){
@@ -141,6 +149,19 @@ function shelf(b,s){
    }
  }
 }
+function readingLights(b,s){
+ // The starboard speaker sits aft by the chart desk, clear of the TV.
+ const z=1.195*s,wall=s>0?-1.166:1.898;
+ moulding(b,wall+.085*s,1.294,z,.131,.162,.211,.033,black);
+ moulding(b,wall+.154*s,1.294,z,.014,.14,.19,.007,0x3262a2d);
+ b.box(wall+.163*s,1.27,z,.005,.009,.024,0xd3bc82);
+ b.rod([wall,1.24,z],[wall+.099*s,1.198,z],.019,black);
+ const x=1.459;
+ post(b,x,1.269,z,.034,.032);
+ b.rod([x,1.29,z],[x,1.35,1.443*s],.014,steel);
+ b.rod([x,1.274,z],[x-.052,1.201,z-.065*s],.019,steel,.033,16);
+ b.rod([x-.052,1.201,z-.065*s],[x-.053,1.199,z-.066*s],.026,milk,.026,16);
+}
 function dinette(b){
  const pad=(x,y,z,l,h,d,axis)=>cushion(b,x,y,z,l,h,d,navy,0x293b52,axis);
  // The port returns are long enough for the table to sit athwartships.
@@ -148,12 +169,12 @@ function dinette(b){
  for(const x of [-.107,1.602]){
    b.box(x,.071,-.32,.57,.303,.704,teak);
    pad(x,.311,-.31,.569,.18,.746);
-   pad(x<0?-.311:1.801,.628,-.565,.158,.522,1.275,'x');
+   for(const t of sides)pad((x<0?-.311:1.801)+Math.sign(x)*t*.009,.628+t*.13,-.565,.158,.265,1.275,'x');
  }
  for(let i=0;i<3;i++){
    const x=-.001+i*.744;
    pad(x,.309,-1.056,.746,.178,.746);
-   pad(x,.628,-1.288,.752,.524,.192,'z');
+   for(const t of sides)pad(x,.628+t*.13,-1.288-t*.009,.752,.265,.192,'z');
  }
  // The opposing settee has two broad cushions and upholstered arms.
  moulding(b,.921,.007,1.079,1.864,.176,.732,.028,teak);
@@ -163,17 +184,23 @@ function dinette(b){
    pad(x,.624,1.31,.853,.51,.202,'z');
  }
  for(const x of [.003,1.84])pad(x,.366,1.031,.15,.65,.816,'x');
- for(const [x,z,angle,motif] of [[.33,1.114,-.15,0],[1.57,1.107,.23,1],[1.213,1.07,-.1,2],
+ for(const [x,z,angle,motif] of [[.336,1.114,-.12,4],[.737,1.097,.08,3],
+   [1.526,1.1,.09,0],[1.13,1.064,-.1,1],
    [-.026,-1.048,.17,2],[1.531,-1.059,-.21,0]])
    pillow(b,x,.591,z,.376,angle,linen,0xb5ac91,motif);
  for(const z of [-.527,-.145]){
-   post(b,.747,-.081,z,.724,.06);
-   post(b,.747,-.08,z,.048,.141,steel,.085,28);
-   post(b,.747,.568,z,.079,.069);
+   post(b,.747,-.081,z,.049,.124,steel,.071,28);
+   post(b,.747,-.034,z,.388,.051);
+   post(b,.747,.354,z,.288,.043);
+   for(const h of [.077,.319,.35,.615])post(b,.747,h,z,.022,.056);
+   b.rod([.747,.32,z],[.665,.32,z],.012,steel);
+   b.ball(.665,.32,z,.019,.019,.019,black);
+   post(b,.747,.626,z,.029,.068,steel,.093,24);
  }
  counter(b,rectangle(.747,-.571,.88,1.238),.71,.067,trim,[],.131);
  counter(b,rectangle(.747,-.571,.861,1.218),.728,.032,0xdbc7640,[],.129);
  for(const z of [-.929,-.211])moulding(b,.747,.731,z,.592,.005,.394,.002,0xccfc3ab);
+ b.box(.747,.7281,-.571,.861,.0007,.002,trim);
  // Coiled wicker centrepiece.
  post(b,.747,.728,-.572,.016,.082,trim,.096,32);
  for(let j=0;j<9;j++)b.tube(t=>{
@@ -198,7 +225,7 @@ export function cabinGeometry(){
  sole(b);overhead(b);
  bulkhead(b,1.929,.339,.56,1.65);
  companionway(b);
- for(const s of sides)shelf(b,s);
+ for(const s of sides){shelf(b,s);readingLights(b,s);}
  dinette(b);fitCabin(b);sleepingCabins(b);
  const hatch=companion(b,true);
  const geometry=b.geometry();

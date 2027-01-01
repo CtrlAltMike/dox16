@@ -19,7 +19,7 @@ export function lightField(name,queue){
  }
  const probes={value:texture(new Uint8Array(cabin?[64,67,69,183]:[125,135,141,209]),[1,1,1])};
  // Keep cached light fields paired with the geometry and grid they were baked for.
- const version=cabin?'be9d76505e12':'07a3ccb89284';
+ const version=cabin?'ffd9d65c9efd':'154ab776beca';
  resource('assets/tinuviel-'+name+'.bin?v='+version,true).then(bytes=>{
    if(bytes.length!==dim.reduce((n,k)=>n*k,4))return;
    probes.value.dispose();

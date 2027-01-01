@@ -58,7 +58,7 @@ void main(){
    float gloss=0.,sheen=0.;
    vec2 planar=abs(n.y)>.69?p.zx:abs(n.z)>.65?p.yx:p.zy;
    if(coord.x>=2.) {
-     albedo=texture2D(motifs,vec2((coord.x-2.)/3.,coord.y)).rgb*(.7+.38*texture2D(fabric,planar*3.).r);
+     albedo=texture2D(motifs,vec2((coord.x-2.)/5.,coord.y)).rgb*(.7+.38*texture2D(fabric,planar*3.).r);
      sheen=.11*edge;
    }else if(id<0.)albedo=texture2D(printMap,coord).rgb;
    else if(abs(id-5.)<.5||abs(id-13.)<.5){
@@ -74,8 +74,9 @@ void main(){
      float board=floor((p.z+.057)/.114);
      if(p.y<-.079&&n.y>.69)uv+=vec2(.177,.427)*board;
      if(abs(p.z)>1.25)uv+=vec2(.41,.263)*floor((p.x+.3745)/.749);
-     float grain=texture2D(woodGrain,uv*vec2(1.06,.6)).g;
-     float fine=texture2D(woodGrain,uv*vec2(3.14,1.25)+.18).r;
+     // The thin teak veneer has long, fine streaks along the joinery.
+     float grain=texture2D(woodGrain,uv*vec2(1.82,.136)).g;
+     float fine=texture2D(woodGrain,uv*vec2(3.87,.273)+.18).r;
      albedo*=clamp(.645+.89*grain+.27*fine,.84,1.26);
      gloss=id>12. ? .71 : .15+.15*grain;
    }else if(abs(id-10.)<.5){

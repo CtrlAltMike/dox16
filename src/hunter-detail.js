@@ -1,4 +1,4 @@
-import {Shape,ExtrudeGeometry} from 'three';
+import {Shape,Path,ExtrudeGeometry} from 'three';
 import {moulding,cushion} from './yacht-upholstery.js';
 
 const pi=Math.PI,{sin,cos}=Math;
@@ -66,6 +66,35 @@ export function deckDetails(b,edge,roof){
  for(let i=-2;i<=2;i++)b.box(1.723,2.631+.027*i,0,.003,.006,.064,metal);
 }
 
+// Four recessed cups in the folded cockpit table. The brace runs
+// down the centre between the wells and meets the cockpit sole.
+function drinkTray(b){
+ const top=new Shape();
+ top.moveTo(-3.61,-.155);
+ top.quadraticCurveTo(-3.61,-.201,-3.565,-.201);
+ top.lineTo(-3.387,-.201);
+ top.quadraticCurveTo(-3.345,-.201,-3.345,-.151);
+ top.lineTo(-3.345,.151);
+ top.quadraticCurveTo(-3.345,.201,-3.387,.201);
+ top.lineTo(-3.565,.201);
+ top.quadraticCurveTo(-3.61,.201,-3.61,.155);
+ top.closePath();
+ for(const s of sides)for(const t of sides){
+   const x=-3.477+.065*s,z=t*(s<0?.108:.078);
+   const hole=new Path();
+   hole.absarc(x,z,.054,0,2*pi,true);
+   top.holes.push(hole);
+   b.rod([x,1.852,z],[x,1.875,z],.043,white,.05,28);
+   b.rod([x,1.875,z],[x,1.876,z],.044,0x939693,.044,28);
+   b.skin((u,v)=>[x+.05*cos(2*pi*u),1.875+.019*v,z+.05*sin(2*pi*u)],28,1,white);
+   b.skin((u,v)=>[x+(.044+.006*v)*cos(2*pi*u),1.875+.067*v,
+     z+(.044+.006*v)*sin(2*pi*u)],28,1,0xc6c7bd);
+   b.tube(u=>[x+.054*cos(2*pi*u),1.942,z+.054*sin(2*pi*u)],32,.006,white,8);
+ }
+ b.solid(new ExtrudeGeometry(top,{depth:.047,bevelSize:.004,bevelThickness:.005,
+   bevelSegments:3,curveSegments:16}).rotateX(pi/2).translate(0,1.936,0),white);
+}
+
 // The two stainless legs turn into one handhold over the central plotter.
 export function binnacle(b){
  const x=-3.76;
@@ -88,7 +117,17 @@ export function binnacle(b){
  for(let i=-3;i<=3;i++)b.box(-3.462,2.571,.033*i,.006,.027,.009,metal);
 
  // Three instrument covers around the tiered compass bowl.
- moulding(b,-3.687,2.235,0,.326,.086,.692,.042,white);
+ const pod=new Shape();
+ pod.moveTo(-3.525,-.295);
+ pod.quadraticCurveTo(-3.525,-.347,-3.586,-.347);
+ pod.lineTo(-3.763,-.347);
+ pod.bezierCurveTo(-3.933,-.347,-3.933,.347,-3.763,.347);
+ pod.lineTo(-3.586,.347);
+ pod.quadraticCurveTo(-3.525,.347,-3.525,.295);
+ pod.closePath();
+ b.solid(new ExtrudeGeometry(pod,{depth:.046,bevelSize:.012,bevelThickness:.018,
+   bevelSegments:5,curveSegments:26}).rotateX(pi/2).translate(0,2.26,0),white);
+ b.rod([x,2.203,0],[x,2.275,0],.154,white,.14,44);
  for(const s of sides){
    const z=.236*s;
    moulding(b,-3.711,2.29,z,.161,.037,.159,.017,0xb7b9b6);
@@ -96,10 +135,20 @@ export function binnacle(b){
  }
  moulding(b,-3.538,2.31,0,.16,.084,.317,.03,white);
  moulding(b,-3.536,2.358,0,.141,.035,.147,.016,black);
- for(let j=-4;j<=4;j++)b.rod([-3.55+.011*j,2.375,-.054],[-3.529+.011*j,2.375,.054],.0019,0x343b3e);
+ for(let j=-3;j<=3;j++)b.tube(t=>[-3.547+.01*j+.014*sin(pi*(t-.5)),
+   2.375,.126*(t-.5)],14,.0017,0x313637,6);
  for(const [y,rad,c] of [[2.267,.142,white],[2.284,.131,white],[2.299,.122,chrome],[2.302,.119,white],[2.313,.1,black]])
    b.rod([x,y,0],[x,y+.017,0],rad,c,rad-.004,44);
  for(let j=0;j<6;j++)fastener(b,x+.108*cos(pi*j/3),2.319,.108*sin(pi*j/3),.005);
+ // The raised compass hood is open aft so the dial can be read
+ // from behind the wheel. Leave the moving card clear of the rim.
+ const guard=(t,r,h)=>{
+   const a=(t-.5)*1.36*pi;
+   return [x+r*cos(a),2.317+h*(.68+.32*cos(a)),r*sin(a)];
+ };
+ for(const r of [.098,.116])b.skin((u,v)=>guard(u,r,.042*v),52,1,white);
+ b.skin((u,v)=>guard(u,.098+.018*v,.042),52,1,white);
+ for(const u of [0,1])b.skin((v,t)=>guard(u,.098+.018*v,t*.042),1,1,white);
  b.ball(x,2.327,0,.095,.065,.095,black);
  b.rod([x+.099,2.331,0],[x+.07,2.385,0],.002,0xfbd145);
  b.rod([x-.099,2.331,0],[x-.07,2.385,0],.002,0xfbd145);
@@ -109,12 +158,7 @@ export function binnacle(b){
  moulding(b,x+.109,1.79,0,.028,.298,.144,.012,0xc6c7bc);
  moulding(b,x+.125,1.79,0,.008,.272,.128,.003,white);
  // Recessed drink holders and the centreline brace down to the sole.
- moulding(b,-3.475,1.911,0,.272,.058,.416,.029,white);
- for(const [a,z] of [[-3.52,-.107],[-3.52,.107],[-3.408,0]]){
-   b.rod([a,1.937,z],[a,1.945,z],.059,white,.056,26);
-   b.rod([a,1.945,z],[a,1.946,z],.049,0x686965,.048,26);
-   b.rod([a,1.946,z],[a,1.947,z],.039,0x424344,.038,26);
- }
+ drinkTray(b);
  for(const s of sides){
    b.rod([x+.04,1.894,.192*s],[-3.466,1.894,.192*s],.016,chrome);
    b.rod([x+.036,1.894,.192*s],[x+.036,1.894,.09*s],.016,chrome);

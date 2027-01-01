@@ -1,4 +1,4 @@
-import {SphereGeometry} from 'three';
+import {SphereGeometry,Shape,ExtrudeGeometry} from 'three';
 import {moulding,cushion} from './yacht-upholstery.js';
 import {teak,light,trim,black,steel,stone,milk,linen,navy,glow,post,counter,rectangle,tap,bulkhead,extinguisher,sides} from './cabin-joinery.js';
 
@@ -31,47 +31,102 @@ function toilet(b,x,z){
  oval(.309,.182,.026,.212,0x8fcfaf6);
  for(const s of sides)moulding(b,x+.082*s,.279,z+.168,.047,.052,.057,.014,milk);
 }
-// The bow wall tapers sharply. Locate the valve and the slider independently,
-// then hang the hose entirely on the room side of both fittings.
+// The aft handset is on the transverse bulkhead, the forward one
+// on the tapering port side. Work in distance along and off each wall.
 function shower(b,fore){
- const wall=x=>fore?.77-(x-3.888)*.329/1.165:1.846;
- const x=fore?4.39:-2.89,z=wall(x)-.064;
- const valve=x+.305,out=wall(valve)-.087;
- post(b,x,.899,z,.739,.012);
- for(const h of [.916,1.621])b.rod([x,h,z-.008],[x,h,wall(x)+.009],.021,steel);
- b.rod([valve,.917,wall(valve)+.02],[valve,.917,out],.037,steel,.026,20);
- post(b,valve,.864,out+.012,.041,.014);
- b.rod([x,1.246,z],[x+.047,1.246,z-.025],.021,steel);
- const a=x+.047;
- b.rod([a,1.207,z],[a,1.41,z-.135],.017,milk,.03,16);
+ const at=(u,y,d)=>fore?[4.338+u,y,-.77+(.45+u)*.329/1.165+d]:[-2.96+d,y,1.535+u];
+ const rod=(a,q,r,c=steel,R=r)=>b.rod(at(...a),at(...q),r,c,R,16);
+ rod([0,.858,.061],[0,1.583,.061],.012);
+ for(const y of [.877,1.566])rod([0,y,-.003],[0,y,.074],.022);
+ const v=fore?.291:.236;
+ rod([v,.902,-.004],[v,.902,.077],.034,steel,.024);
+ rod([v,.9,.061],[v,.847,.061],.012);
+ rod([0,1.185,.061],[.048,1.185,.095],.023);
+ rod([.048,1.143,.073],[.048,1.345,.208],.017,milk,.026);
  b.tube(t=>{
    const f=.5-.5*cos(PI*t);
-   return [a+(valve-a)*f,1.209-.341*f-(fore?.285:.656)*sin(PI*t),
-     z+(out+.012-z)*f-.045*sin(PI*t)];
- },44,.009,steel,10);
- const face=(d,u=0,v=0)=>[a+u,1.41-.6*d+.8*v,z-.135-.8*d-.6*v];
- b.rod(face(-.015),face(.025),.034,steel,.049,28);
- b.rod(face(.024),face(.027),.043,0x667077,.043,28);
+   return at(.048+(v-.048)*f,1.146-.298*f-(fore?.166:.496)*sin(PI*t),
+     .073-.012*f+.053*sin(PI*t));
+ },38,.008,steel,10);
+ const face=(d,u=0,w=0)=>at(.048+u,1.345-.77*d+.638*w,.208+.638*d+.77*w);
+ b.rod(face(-.018),face(.024),.028,milk,.04,28);
+ b.rod(face(.023),face(.026),.035,0x667077,.035,28);
  for(const n of [6,12])for(let i=0;i<n;i++){
-   const r=n*.0027,t=i*2*PI/n;
-   b.ball(...face(.027,r*cos(t),r*sin(t)),.0026,.0026,.0026,milk);
+   const r=n*.00235,t=i*2*PI/n;
+   b.ball(...face(.026,r*cos(t),r*sin(t)),.0023,.0023,.0023,milk);
  }
 }
-function basin(b,x,z,w){
- counter(b,rectangle(x,z,w,.432),.768,.054,stone,[[x,z-.043,.344,.235,0,true]],.078);
- moulding(b,x,.252,z,w-.056,.657,.394,.042,milk);
- for(const s of sides)moulding(b,x+s*(w/2-.05),.642,z,.048,.166,.384,.017,milk);
- b.box(x,.64,z-.185,w-.085,.162,.026,milk);
- moulding(b,x,.308,z-.201,w-.118,.577,.014,.007,0x9e9179);
- moulding(b,x,.308,z-.209,w-.128,.567,.01,.005,milk);
- b.ball(x-.122,.487,z-.227,.015,.016,.02,steel);
- tap(b,x,.768,z+.116,.023,-.143,.066);
- // A wood surround recessed behind the leading edge of the counter.
+function showerStall(b){
+ // Slatted tray, with four thin frosted leaves folded against the hull.
+ moulding(b,-2.659,.007,1.438,.599,.053,.812,.025,milk);
+ for(let j=0;j<8;j++)moulding(b,-2.658,.057,1.114+.093*j,.532,.035,.08,.01,0x571472a);
+ post(b,-2.545,.074,1.393,.001,.017,black);
+ b.box(-2.648,.868,1.016,.627,1.821,.046,milk);
+ for(const z of [1.044,1.822]){
+   moulding(b,-2.357,.881,z,.045,1.79,.041,.013,trim);
+   b.box(-2.331,.896,z,.013,1.75,.028,steel);
+ }
+ for(const y of [.081,1.75]){
+   b.box(-2.346,y,1.437,.057,.044,.809,steel);
+   b.box(-2.345,y+.023,1.437,.027,.004,.731,black);
+ }
+ b.box(-2.351,.025,1.431,.076,.075,.799,milk);
+ for(let j=0;j<4;j++){
+   const z=1.797-.041*j;
+   moulding(b,-2.439,.915,z,.194,1.622,.027,.009,steel);
+   b.box(-2.439,.915,z,.166,1.573,.03,0x9a3afaf);
+   for(const s of sides)b.box(-2.439+.084*s,.915,z,.005,1.582,.031,black);
+   if(j<3)for(const h of [.371,1.381]){
+     const x=j%2?-2.351:-2.527;
+     b.rod([x,h,z],[x,h,z-.041],.009,steel);
+   }
+ }
+ for(const h of [.735,1.014])b.rod([-2.344,h,1.675],[-2.291,h,1.675],.009,steel);
+ post(b,-2.292,.735,1.675,.279,.012);
+ shower(b,false);
+}
+function basin(b,x,z,w,fore=false){
+ const wood=fore?teak:milk,bowl=fore?x-.068:x;
+ counter(b,rectangle(x,z,w,.432),.768,.054,stone,[[bowl,z-.043,.348,.244,0,true]],fore?.061:.107);
+ moulding(b,x,.252,z,w-.056,.657,.394,fore?.027:.072,wood);
+ for(const s of sides)moulding(b,x+s*(w/2-.05),.642,z,.048,.166,.384,.017,wood);
+ b.box(x,.64,z-.179,w-.124,.162,.028,wood);
+ if(fore){
+   // Teak drawer stack on the cabin side and double doors below the sink.
+   for(let i=0;i<3;i++){
+     const y=.055+i*.248;
+     moulding(b,x+.278,y,z-.2,.253,.238,.022,.01,light);
+     b.ball(x+.278,y+.04,z-.218,.016,.016,.014,steel);
+   }
+   for(const s of sides){
+     moulding(b,x-.125+.139*s,.305,z-.2,.27,.736,.022,.01,light);
+     b.ball(x-.125+.04*s,.465,z-.218,.016,.016,.014,steel);
+   }
+ }else{
+   moulding(b,x-.033,.296,z-.197,.31,.543,.014,.007,0x9e9179);
+   moulding(b,x-.033,.296,z-.205,.30,.533,.01,.005,milk);
+   b.ball(x+.065,.452,z-.221,.015,.016,.02,steel);
+   moulding(b,x+.232,.552,z-.136,.019,.075,.068,.009,black);
+ }
+ tap(b,bowl,.768,z+.113);
+ // The forward medicine cabinet has two sliding mirror panels.
  moulding(b,x,1.092,z+.133,w-.054,.474,.093,.018,teak);
  b.box(x,1.092,z+.084,w-.116,.419,.01,0xfbec8c7);
- post(b,x+.218,.768,z+.032,.113,.033,0x8729a8c);
- post(b,x+.218,.881,z+.032,.032,.014,black);
- b.box(x+.208,.911,z+.032,.043,.009,.01,black);
+ for(const s of sides){
+   const a=x+s*(w/2-.038);
+   b.skin((u,v)=>[a, .769+.557*u,z+.179-(.173-.093*u)*v],1,1,trim);
+   moulding(b,a,1.092,z+.081,.023,.461,.038,.009,light);
+ }
+ if(fore){
+   b.box(x,1.092,z+.071,.005,.42,.008,steel);
+   b.rod([x+.028,1.07,z+.079],[x+.028,1.07,z+.059],.01,steel);
+   moulding(b,x,1.34,z+.102,w-.021,.035,.154,.012,light);
+ }else{
+   post(b,x-.198,.768,z+.04,.113,.033,0x8729a8c);
+   post(b,x-.198,.881,z+.04,.032,.014,black);
+   b.box(x-.188,.911,z+.04,.043,.009,.01,black);
+   b.rod([x+.17,1.309,z+.072],[x+.127,1.243,z+.007],.024,steel,.032,22);
+ }
 }
 function aftHead(b){
  // The enclosed shower occupies the aft end of the starboard head.
@@ -91,24 +146,19 @@ function aftHead(b){
  b.box(-2.087,-.047,1.406,1.774,.074,.926,milk);
  for(const x of [-2.643,-1.78])port(b,x,1.601,1.831,.424);
  toilet(b,-1.482,1.518);basin(b,-1.981,1.62,.54);
- towel(b,-2.302,1.332,1.8,blue);
+ towel(b,-2.281,1.352,1.806,linen);
  b.box(-1.778,.004,1.235,.85,.024,.412,0x3172f4d);
- for(let j=0;j<8;j++)moulding(b,-2.639,.049,1.071+.099*j,.587,.043,.085,.012,0x5805331);
- shower(b,false);
- b.box(-2.625,.029,1.009,.662,.086,.036,steel);
- for(const x of [-2.944,-2.845,-2.356])post(b,x,.052,1.046,1.726,.016);
- for(const x of [-2.937,-2.898]){
-   moulding(b,x,.893,1.325,.026,1.684,.643,.012,steel);
-   b.box(x,.893,1.323,.032,1.616,.587,0x9c6ccc4);
- }
- b.box(-2.394,.885,1.054,.089,1.676,.028,0x9b5bdb9);
- for(const x of [-2.353,-2.439])post(b,x,.052,1.047,1.725,.014);
- for(const h of [.699,1.014])b.rod([-2.439,h,1.048],[-2.432,h,.995],.011,steel);
- post(b,-2.432,.699,.995,.315,.014);
- b.box(-2.659,1.749,1.048,.616,.025,.027,steel);
- b.box(-2.653,.105,1.05,.59,.034,.025,steel);
+ showerStall(b);
  post(b,-1.869,1.759,1.349,.019,.067,glow);
- b.rod([-1.373,1.147,1.848],[-1.373,1.147,1.707],.029,steel);
+ // Pivoting round mirror, yoke and wall support behind the glass.
+ moulding(b,-1.496,1.059,1.843,.397,.588,.014,.007,0xb5ae9c);
+ moulding(b,-1.496,1.059,1.835,.389,.579,.013,.006,milk);
+ for(const s of sides)for(const t of sides)
+   b.rod([-1.496+s*.168,1.059+t*.262,1.833],[-1.496+s*.168,1.059+t*.262,1.825],.005,steel);
+ b.rod([-1.373,.914,1.84],[-1.373,.914,1.716],.017,steel);
+ post(b,-1.373,.914,1.716,.127,.008);
+ b.tube(t=>[-1.373+.106*cos(PI*t),1.147-.106*sin(PI*t),1.716],32,.005,steel,8);
+ b.rod([-1.484,1.147,1.716],[-1.262,1.147,1.716],.008,steel);
  b.rod([-1.373,1.147,1.731],[-1.373,1.147,1.7],.096,steel,.096,40);
  b.rod([-1.373,1.147,1.701],[-1.373,1.147,1.698],.084,0xfbec8c7,.084,40);
 }
@@ -128,15 +178,36 @@ function foreHead(b){
  }
  toilet(b,4.749,0);
  for(let j=0;j<7;j++)moulding(b,4.467+.078*j,.52,0,.068,.05,.726,.009,teak);
- for(const [x,c,w,h] of [[4.983,0xb9ae95,.487,.765],[4.967,milk,.473,.75],[4.951,0xc0b6a2,.415,.691],[4.938,milk,.403,.68]])
-   moulding(b,x,1.142,0,.024,h,w,.012,c);
- b.ball(4.915,1.125,.142,.016,.015,.015,steel);
- shower(b,true);
- for(const x of [4.423,4.557]){
-   b.rod([x,.653,-.54],[x,.653,-.396],.055,blue,.055,22);
-   for(let j=0;j<3;j++)b.rod([x,.653,-.416-.043*j],[x,.653,-.421-.043*j],.0555,linen,.0555,22);
-   b.tube(t=>[x+(.006+.045*t)*cos(PI*5*t),.653+(.006+.045*t)*sin(PI*5*t),-.396],48,.002,0x3547589);
+ // Rounded access hatch in the bow and a small keeper on the port shelf.
+ for(const [x,c,w,h] of [[4.998,0xb9ae95,.55,.801],[4.985,milk,.544,.794],[4.972,0xb4aa95,.478,.739],[4.959,milk,.467,.728]]){
+   const plate=new Shape();
+   const r=.142;
+   for(const s of sides){
+     const a=s*w/2,t=s*h/2;
+     if(s===-1)plate.moveTo(a,t-s*r);
+     plate.quadraticCurveTo(a,t,a-s*r,t);
+     plate.lineTo(-a+s*r,t);
+     plate.quadraticCurveTo(-a,t,-a,t-s*r);
+     plate.lineTo(-a,-t+s*r);
+   }
+   const g=new ExtrudeGeometry(plate,{depth:.015,bevelSize:.003,bevelThickness:.003,curveSegments:10});
+   b.solid(g.rotateY(-PI/2).translate(x,1.12,0),c);
  }
+ b.ball(4.934,1.116,.175,.017,.016,.016,steel);
+ shower(b,true);
+ for(const s of sides){
+   // The angled brackets fold with the teak seat.
+   const at=(x,d,h)=>[x,h,s*d];
+   for(const x of [4.444,4.479])b.tri(at(x,.337,.5),at(x,.203,.5),at(x,.337,.369),teak);
+   b.quad(at(4.444,.337,.369),at(4.444,.203,.5),at(4.479,.203,.5),at(4.479,.337,.369),teak);
+   b.rod(at(4.44,.317,.477),at(4.452,.317,.477),.01,steel);
+ }
+ for(const x of [4.875,4.913])b.rod([x,.598,-.455],[x,.747,-.455],.005,steel);
+ b.rod([4.874,.69,-.455],[4.914,.69,-.455],.005,steel);
+ b.rod([4.559,.672,.399],[4.559,.672,.531],.067,blue,.067,22);
+ for(let i=0;i<4;i++)b.rod([4.559,.672,.413+.033*i],[4.559,.672,.416+.033*i],.068,linen,.068,22);
+ moulding(b,4.284,.361,-.61,.185,.123,.138,.034,milk);
+ b.rod([4.287,.349,-.579],[4.287,.349,-.526],.054,linen,.054,20);
  moulding(b,4.244,.026,0,.391,.014,.576,.007,0x334505b);
 }
 function sleepingPillow(b,x,z,w,d,cloth,thread){
@@ -188,16 +259,55 @@ function berth(b,aft){
    b.tube(t=>surface(t,edge),72,.006,thread);
  }
  if(aft){
+   moulding(b,-3.878,.656,1.285,1.702,.553,.074,.034,teak);
    cushion(b,-3.878,.657,1.236,1.625,.469,.115,navy,trim,'z');
    for(const x of [-4.249,-3.507])sleepingPillow(b,x,.894,.727,.477,quilt,navy);
  }else{
    sleepingPillow(b,2.315,-.55,.492,.797,quilt,linen);
-   moulding(b,1.993,.731,-.531,.072,.369,.999,.032,light);
-   const arch=(u,v)=>[2.029,.866+(.084+.149*(1-(2*u-1)**2))*v,-1.029+.996*u];
-   b.skin(arch,36,1,light);
-   b.tube(t=>arch(t,1),36,.014,teak,10);
+   foreCubby(b);
  }
 }
+
+// The port berth runs into a shallow alcove in the saloon bulkhead.
+// Its arched edge is the bottom of the locker, well above the pillow.
+function foreCubby(b){
+ const back=1.958,face=2.243,left=-1.052,right=-.119;
+ const arch=u=>1.012+.059*(1-(2*u-1)**2);
+ const point=(u,x,y)=>[x,y,left+(right-left)*u];
+ const crown=(u,v)=>point(u,face,arch(u)+(1.93-arch(u))*v);
+ b.skin(crown,32,1,teak);
+ b.skin((u,v)=>point(u,back+(face-back)*v,arch(u)),32,1,trim);
+ b.tube(t=>crown(t,0),32,.006,light,10);
+ // A narrow cheek closes the end of the recess alongside the doorway.
+ b.box(2.099,.927,-.048,.288,2.004,.144,teak);
+ b.box(2.101,1.475,-1.044,.286,.926,.021,teak);
+ moulding(b,2.245,.812,-.052,.012,.086,.046,.005,steel);
+ moulding(b,2.253,.812,-.052,.009,.055,.029,.004,black);
+ b.box(2.258,.819,-.052,.005,.034,.025,0x79766d);
+ post(b,2.116,1.039,-.762,.036,.038,steel);
+ post(b,2.116,1.037,-.762,.004,.028,glow);
+}
+
+function foreLocker(b){
+ // Recess the extinguisher into the top of the hanging locker. The
+ // open door leaf swings along its inboard face.
+ moulding(b,2.228,.518,1.003,.539,1.201,.768,.026,teak);
+ moulding(b,2.225,1.122,1.002,.545,.046,.774,.012,light);
+ b.box(2.462,1.501,1.046,.063,.799,.328,teak);
+ b.box(2.201,1.502,1.205,.46,.792,.056,teak);
+ extinguisher(b,2.34,1.144,.709);
+ b.box(2.34,1.298,.94,.084,.04,.464,black);
+ const doorZ=.574;
+ moulding(b,2.233,.817,doorZ,.55,1.772,.032,.014,teak);
+ moulding(b,2.233,.826,doorZ-.018,.429,1.597,.014,.006,trim);
+ moulding(b,2.233,.826,doorZ-.025,.418,1.586,.01,.005,light);
+ for(const y of [.253,.89,1.502])post(b,1.987,y,.594,.063,.01);
+ b.rod([2.442,.816,.562],[2.442,.816,.489],.021,steel,.016,20);
+ b.rod([2.442,.816,.491],[2.334,.816,.478],.012,steel,.009,16);
+ b.ball(2.334,.816,.478,.009,.009,.009,steel);
+ moulding(b,2.994,-.074,.174,.842,.015,.396,.007,0x3c6d5ce);
+}
+
 function foreCabin(b){
  bulkhead(b,3.917,.025,.553,1.08,1.69,1.08,.09);
  for(const s of sides){
@@ -217,14 +327,12 @@ function foreCabin(b){
  }
  b.ball(3,1.29,-1.052,.022,.022,.022,light);
  port(b,2.61,1.562,-1.041,.473);
- b.box(2.229,.844,.999,.539,1.882,.767,teak);
- moulding(b,2.24,.914,.609,.468,1.569,.033,.015,light);
- b.ball(2.109,.825,.58,.018,.018,.019,steel);
+ foreLocker(b);
  b.box(2.996,.896,.934,1.021,1.98,.155,teak);
- basin(b,2.982,.681,.92);
+ basin(b,2.982,.681,.92,true);
  b.box(3.593,.768,.712,.308,1.71,.427,light);
  towel(b,3.567,1.256,.457,blue);
- extinguisher(b,2.062,-.0815,-.012);
+
  berth(b,false);foreHead(b);
 }
 function aftCabin(b){
@@ -247,6 +355,34 @@ function aftCabin(b){
  b.box(-3.051,1.57,1.335,.269,.553,.092,milk);
  b.box(-2.84,1.648,-1.34,.68,.347,.089,teak);
  berth(b,true);
+ // The reading lights, shore-power panel and canvas pockets sit in
+ // the clear space between the sides of the berth and the headliner.
+ for(const s of sides){
+   const z=1.292*s;
+   b.rod([-3.234,1.21,z+.028*s],[-3.234,1.21,z-.035*s],.028,steel,.019,16);
+   b.rod([-3.234,1.21,z-.031*s],[-3.279,1.141,z-.091*s],.018,steel,.031,20);
+   b.rod([-3.279,1.141,z-.091*s],[-3.281,1.138,z-.094*s],.026,glow,.026,20);
+ }
+ // A lowered edge keeps small items clear of the bedding.
+ moulding(b,-3.93,.524,-1.23,1.644,.061,.126,.012,teak);
+ moulding(b,-3.93,.568,-1.178,1.638,.037,.022,.01,light);
+ moulding(b,-4.779,1.004,-1.019,.041,.179,.111,.012,milk);
+ for(const z of [-1.043,-.995]){
+   b.rod([-4.763,.96,z],[-4.751,.96,z],.02,black,.019,16);
+   b.box(-4.752,1.042,z,.017,.041,.023,black);
+ }
+ const canvas=0x32b3542;
+ moulding(b,-4.084,.944,-1.282,.585,.721,.022,.008,canvas);
+ for(const x of [-4.356,-3.812])b.rod([x,1.282,-1.301],[x,1.282,-1.258],.01,steel);
+ for(let j=0;j<3;j++)for(const x of [-4.226,-3.942]){
+   const pocket=(u,v)=>[x+.28*(u-.5),.61+.214*j+v*(.199-.036*sin(PI*u)),
+     -1.268+(.031+.059*v)*sin(PI*u)];
+   b.skin(pocket,14,5,canvas);
+   b.tube(t=>pocket(t,1),14,.006,0x345515d,6);
+ }
+ moulding(b,-3.351,.931,-1.299,.554,.749,.037,.014,trim);
+ moulding(b,-3.351,.931,-1.28,.539,.732,.022,.01,teak);
+ b.ball(-3.539,.935,-1.255,.019,.019,.016,steel);
  // Net hammock on the after bulkhead. Cross two families of cords
  // through the same sagging surface, so the diamonds narrow at the ends.
  const net=(u,v)=>[-4.763+.126*v*sin(PI*u),1.092-(.123+.181*v)*sin(PI*u),-.668+1.263*u];
@@ -293,13 +429,23 @@ function aftCabin(b){
  b.ball(-2.758,1.451,-.954,.019,.019,.019,steel);
  b.skin((u,v)=>[-2.743-.018*sin(u*19+v),1.449-v*.47+.018*v*cos(4*u),
    -.954+(.014+.224*sin(2.42*v))*(u-.5)],22,13,0x3b8c6c4);
- b.box(-2.639,1.005,.105,.055,.189,.095,milk);
- for(const z of [.084,.124])b.box(-2.669,1.039,z,.015,.055,.031,0xb4ac97);
- for(const z of [.089,.121])b.box(-2.667,.958,z,.009,.017,.005,black);
+ for(const y of [.961,1.091])moulding(b,-2.645,y,.063,.034,.126,.094,.006,milk);
+ for(const z of [.044,.082])b.box(-2.666,1.091,z,.014,.055,.03,0xb4ac97);
+ for(const y of [.936,.986]){
+   for(const z of [.054,.072])b.box(-2.663,y,z,.005,.013,.004,black);
+   b.rod([-2.662,y-.014,.063],[-2.665,y-.014,.063],.003,black);
+ }
  b.box(-2.649,1.586,-.439,.071,.096,.688,steel);
  for(const z of [-.69,-.44,-.19]){
    b.rod([-2.66,1.61,z],[-2.788,1.61,z],.021,steel);
-   post(b,-2.788,1.511,z,.092,.062,glow,.033,20);
+   post(b,-2.788,1.513,z,.085,.062,glow,.034,32);
+   for(let j=0;j<22;j++){
+     const a=j*PI/11;
+     const at=(r,h)=>[-2.788+r*cos(a),h,z+r*sin(a)];
+     b.rod(at(.062,1.513),at(.034,1.598),.0018,milk,.0013,5);
+   }
+   post(b,-2.788,1.595,z,.029,.026);
+
  }
 }
 export function sleepingCabins(b){

@@ -104,6 +104,9 @@ function chartTable(b){
  }
  b.box(-.157,.286,1.093,.141,.735,.842,teak);
  moulding(b,-1.032,.096,1.135,.292,.351,.776,.021,teak);
+ moulding(b,-1.032,.104,.746,.23,.273,.016,.008,trim);
+ moulding(b,-1.032,.104,.738,.22,.263,.012,.006,light);
+ b.ball(-1.032,.191,.722,.016,.016,.017,steel);
  for(let i=0;i<5;i++)moulding(b,-1.032,.282,.83+i*.151,.296,.034,.143,.015,light);
  b.box(-.476,.735,1.063,.554,.007,.632,0xf6e6c6);
  face(b,(u,v)=>[-.215-.517*u,.74,1.364-.601*v],.5,.5);
@@ -148,6 +151,12 @@ function chartTable(b){
  b.rod([-.13,.944,1.326],[-.13,.944,1.281],.012,black);
  b.tube(t=>[-.334+.204*t,.975-.031*t-.173*sin(t*PI)+.009*sin(t*PI*56),
    1.29+.009*cos(t*PI*56)],210,.004,black,6);
+ // A curved teak partition with a padded back on the settee side.
+ // The two reliefs let it fit between the uprights and the lamp.
+ b.skin((u,v)=>[-.112,.741+v*(.104+.051*sin(PI*u)),.762+.434*u],20,1,teak);
+ b.tube(u=>[-.112,.845+.051*sin(PI*u),.762+.434*u],24,.009,light,9);
+ moulding(b,-.078,.803,.979,.056,.138,.394,.027,0x3e0d2ab);
+ for(const z of [.918,.978,1.038])moulding(b,-.049,.802,z,.007,.109,.022,.003,0x3d6c69b);
  // Rolled edge and stainless handhold separating the desk from the settee.
  for(const s of sides){
    const z=.979+.256*s;
@@ -221,6 +230,9 @@ function galley(b){
  }
  b.tube(screenEdge,64,.0045,steel,12);
  // Microwave, towels and gimballed range with a turquoise kettle.
+ // Timber surround and upper storage above the recessed microwave.
+ for(const x of [-2.542,-2.005])moulding(b,x,1.079,-1.294,.027,.329,.251,.009,teak);
+ for(const h of [.926,1.232])moulding(b,-2.274,h,-1.294,.524,.025,.254,.01,light);
  moulding(b,-2.274,1.076,-1.29,.512,.279,.202,.017,black);
  b.box(-2.314,1.077,-1.182,.361,.205,.021,0x26313a);
  for(let j=0;j<4;j++)b.box(-2.087,1.081-.029*j,-1.18,.061,.013,.009,0x939695);
@@ -232,12 +244,18 @@ function galley(b){
  for(const x of [-1.827,-1.53])for(const z of [-1.294,-1.064]){
    post(b,x,.837,z,.009,.085,brushed,.085,28);
    post(b,x,.846,z,.01,.058,black,.058,28);
-   for(const a of sides)for(const d of sides){
-     const foot=[x+.078*a,.863,z+.068*d];
-     b.rod([foot[0],.835,foot[2]],foot,.006,brushed,.006,10);
-     b.rod(foot,[x+.029*a,.863,z+.025*d],.006,brushed,.006,12);
-   }
  }
+ // A single stainless grate spans the range, supported on all four
+ // corners and carrying the kettle above the burner caps.
+ for(const x of [-1.974,-1.396]){
+   b.rod([x,.864,-1.37],[x,.864,-.977],.005,steel);
+   for(const z of [-1.37,-.977])post(b,x,.832,z,.032,.005);
+ }
+ for(let j=0;j<8;j++){
+   const z=-1.37+.393*j/7;
+   b.rod([-1.974,.864,z],[-1.396,.864,z],.005,steel);
+ }
+ for(const x of [-1.827,-1.685,-1.53])b.rod([x,.861,-1.37],[x,.861,-.977],.004,steel);
  for(const x of [-1.988,-1.382])b.rod([x,.827,-.92],[x,.911,-.87],.011,steel,.011,16);
  b.rod([-1.999,.911,-.87],[-1.371,.911,-.87],.012,steel,.012,16);
  moulding(b,-1.686,.432,-.921,.632,.663,.061,.011,black);
