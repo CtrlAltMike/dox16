@@ -3,8 +3,9 @@ import {cabinCanvas} from './tinuviel.js';
 import {fitCabin} from './cabin-detail.js';
 import {sleepingCabins} from './staterooms.js';
 import {cushion,moulding,pillow} from './yacht-upholstery.js';
+import {outlet} from './cabin-electrics.js';
 import {marineBatch} from './lake-models.js';
-import {teak,light,trim,steel,milk,navy,linen,glow,black,sides,post,counter,rectangle,bulkhead,extinguisher} from './cabin-joinery.js';
+import {teak,light,trim,steel,brushed,milk,navy,linen,glow,black,sides,post,counter,rectangle,bulkhead,extinguisher} from './cabin-joinery.js';
 
 const {PI,sin,cos}=Math;
 // The teak and holly planks run all the way through both open doorways.
@@ -80,14 +81,15 @@ function overhead(b){
  for(const [l,r] of [[-1.94,-.989],[-.301,.534],[1.222,1.94]])b.box((l+r)/2,1.995,0,r-l,.08,.77,milk);
  for(const x of [-.645,.878]){
    for(const s of sides){
-     moulding(b,x+.342*s,1.956,0,.055,.077,.762,.016,steel);
-     moulding(b,x,1.956,.37*s,.716,.077,.055,.016,steel);
+     moulding(b,x+.342*s,1.956,0,.055,.077,.762,.016,milk);
+     moulding(b,x,1.956,.37*s,.716,.077,.055,.016,milk);
      b.rod([x+.099*s,1.916,.313],[x+.099*s,1.93,.36],.018,black);
      b.rod([x+.099*s,1.916,.313],[x+.099*s,1.916,.237],.011,black);
    }
  }
 }
 const lockerX=i=>-2.351+i*.446;
+export const stemware=[.753,.857,.961,1.065];
 export const cupboards=[lockerX(3),lockerX(4)],glassZ=-1.421;
 function chinaLocker(b,x){
  // Recessed shelves with a full depth behind the four glazed lights.
@@ -124,14 +126,31 @@ function shelf(b,s){
      continue;
    }
    b.box(x,1.078,z,.445,.309,.23-inset,trim);
-   moulding(b,x,1.079,(1.299+inset)*s,.44,.302,.033,.013,teak);
+   // The socket beside the glass doors is on a fixed strip of teak.
+   const stile=i===5?.108:0;
+   if(stile){
+     moulding(b,x-.167,1.079,-1.399,stile,.302,.033,.005,teak);
+     outlet(b,x-.167,1.044,-1.3825,0,1,true);
+   }
+   const width=.44-stile,centre=x+stile/2;
+   moulding(b,centre,1.079,(1.299+inset)*s,width,.302,.033,.013,teak);
    if(!i)continue; // microwave recess
-   const handle=x+(i%2?-.172:.172);
+   const handle=centre+(i%2&&i!==9?1:-1)*(width/2-.048);
    b.rod([handle,1.07,rail+.01*s],[handle,1.07,rail-.009*s],.012,steel,.015,16);
    b.ball(handle,1.07,rail-.01*s,.015,.015,.009,steel);
  }
  post(b,s<0?1.176:.967,.925,z,.325,.008);
  if(s>0){
+   // Short return beside the navigation station, with the socket
+   // facing the books and the dark controls facing the settee.
+   moulding(b,.05,1.084,1.422,.184,.30,.257,.009,teak);
+   outlet(b,.142,1.054,1.416,1,0);
+   moulding(b,.076,1.023,1.291,.08,.066,.013,.004,black);
+   for(const t of sides){
+     b.box(.076+t*.017,1.03,1.283,.024,.012,.006,milk);
+     b.box(.076+t*.017,1.011,1.282,.014,.012,.01,0x555b5d);
+   }
+   moulding(b,-.005,1.015,1.287,.051,.057,.018,.005,milk);
    // Cruising guides in the open bay above the starboard settee.
    const colors=[0x265b6d,0xede1c2,0x15253c,0xb94f38,0x3c7095,0xe0daca,0x29324a];
    for(let i=0;i<19;i++){
@@ -140,12 +159,13 @@ function shelf(b,s){
      for(const t of [.034,.046,h-.028])b.box(x,.935+t,1.333,.032,.005,.003,0xefd695);
    }
  }else{
+   outlet(b,.63,1.045,-1.546,0,1);
    b.box(.909,1.228,-1.453,.442,.026,.165,trim);
-   for(let j=0;j<4;j++){
-     const x=.753+.104*j;
-     post(b,x,1.203,-1.435,.013,.042,steel);
-     post(b,x,1.141,-1.435,.067,.004);
-     b.ball(x,1.108,-1.435,.039,.052,.039,0x29fadaa);
+   // Pairs of narrow lips support the clear stems by their feet.
+   for(const x of stemware)for(const t of sides){
+     const rail=x+.026*t;
+     b.box(rail,1.202,-1.443,.022,.006,.127,brushed);
+     post(b,rail,1.204,-1.499,.016,.004);
    }
  }
 }

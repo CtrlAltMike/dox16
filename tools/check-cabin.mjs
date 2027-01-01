@@ -83,12 +83,13 @@ const {cabinGeometry}=await import('../output/check-cabin.mjs');
 const cabin=new T.Mesh(cabinGeometry(),new T.MeshBasicMaterial({side:T.DoubleSide}));
 // From the pillow, check that the port recess is open all the way to
 // the saloon bulkhead and that the locker has a curved, solid underside.
-const trace=(origin,direction)=>{
+const firstHit=(origin,direction)=>{
   const ray=new T.Raycaster(new T.Vector3(...origin),new T.Vector3(...direction),0,2);
   const [hit]=ray.intersectObject(cabin);
-  assert.ok(hit,'Open berth joinery at '+origin);
-  return hit.point;
+  assert.ok(hit,'Open cabin surface at '+origin);
+  return hit;
 };
+const trace=(origin,direction)=>firstHit(origin,direction).point;
 for(const z of [-.907,-.5855,-.246]){
   near(trace([2.65,.808,z],[-1,0,0]).x,1.9595);
   near(trace([2.65,1.21,z],[-1,0,0]).x,2.243);
@@ -96,6 +97,28 @@ for(const z of [-.907,-.5855,-.246]){
 near(trace([2.1,.81,-.5855],[0,1,0]).y,1.071);
 assert.ok(trace([2.1,.81,-.907],[0,1,0]).y<1.05);
 console.log('Verified port berth recess depth and curved locker opening.');
+
+// Sample the first visible face so a buried plate or a dark rocker on
+// a pale surround cannot pass just because the palette is correct.
+function checkFinish(label,origin,direction,light){
+  const {face}=firstHit(origin,direction);
+  const rgb=new T.Color().fromBufferAttribute(cabin.geometry.attributes.color,face.a).toArray();
+  assert.ok(light?Math.min(...rgb)>.75:Math.max(...rgb)<.33,label+' '+rgb);
+}
+checkFinish('Forward berth rocker',[2.44,.819,-.052],[-1,0,0],true);
+for(const z of [.044,.082])checkFinish('Vanity rocker',[-2.92,1.093,z],[1,0,0],true);
+checkFinish('Vanity outlet',[-2.92,.968,.092],[1,0,0],true);
+checkFinish('Fan switch surround',[-4.53,1.03,1.144],[-1,0,0],false);
+checkFinish('Aft control plate',[-4.53,1.004,-1.065],[-1,0,0],true);
+checkFinish('Aft control',[-4.53,1.018,-1.043],[-1,0,0],false);
+checkFinish('Covered outlet',[-1.6,.64,1.62],[-1,0,0],true);
+checkFinish('Chart station outlet',[.36,1.054,1.444],[-1,0,0],true);
+for(const [x,y] of [[-.288,1.044],[.63,1.045]]){
+  checkFinish('Port outlet plate',[x+.028,y,-1.27],[0,0,-1],true);
+  checkFinish('Port outlet slot',[x-.0064,y+(x<0?.028:.023),-1.27],[0,0,-1],false);
+}
+console.log('Verified ivory switches and outlets, dark slots and contrasting aft controls.');
+
 const a=.595,c=Math.cos(a),s=Math.sin(a);
 const sample=(u,v,up=false)=>{
   const p=new T.Vector3(-.945+s*u+c*v,.82,-.974+c*u-s*v);

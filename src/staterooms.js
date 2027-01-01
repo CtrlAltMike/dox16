@@ -1,6 +1,7 @@
 import {SphereGeometry,Shape,ExtrudeGeometry} from 'three';
 import {moulding,cushion} from './yacht-upholstery.js';
-import {teak,light,trim,black,steel,stone,milk,linen,navy,glow,post,counter,rectangle,tap,bulkhead,extinguisher,sides} from './cabin-joinery.js';
+import {teak,light,trim,black,steel,brushed,stone,milk,linen,navy,glow,post,counter,rectangle,tap,bulkhead,extinguisher,sides} from './cabin-joinery.js';
+import {lightSwitch,outlet,vanityControls,berthControls} from './cabin-electrics.js';
 
 const {PI,cos,sin}=Math;
 const blue=0x359859b;
@@ -50,10 +51,10 @@ function shower(b,fore){
  },38,.008,steel,10);
  const face=(d,u=0,w=0)=>at(.048+u,1.345-.77*d+.638*w,.208+.638*d+.77*w);
  b.rod(face(-.018),face(.024),.028,milk,.04,28);
- b.rod(face(.023),face(.026),.035,0x667077,.035,28);
+ b.rod(face(.023),face(.026),.035,0xc2c6bf,.035,28);
  for(const n of [6,12])for(let i=0;i<n;i++){
    const r=n*.00235,t=i*2*PI/n;
-   b.ball(...face(.026,r*cos(t),r*sin(t)),.0023,.0023,.0023,milk);
+   b.ball(...face(.026,r*cos(t),r*sin(t)),.0023,.0023,.0023,0x484d4f);
  }
 }
 function showerStall(b){
@@ -64,17 +65,17 @@ function showerStall(b){
  b.box(-2.648,.868,1.016,.627,1.821,.046,milk);
  for(const z of [1.044,1.822]){
    moulding(b,-2.357,.881,z,.045,1.79,.041,.013,trim);
-   b.box(-2.331,.896,z,.013,1.75,.028,steel);
+   b.box(-2.331,.896,z,.013,1.75,.028,brushed);
  }
  for(const y of [.081,1.75]){
-   b.box(-2.346,y,1.437,.057,.044,.809,steel);
+   b.box(-2.346,y,1.437,.057,.044,.809,brushed);
    b.box(-2.345,y+.023,1.437,.027,.004,.731,black);
  }
  b.box(-2.351,.025,1.431,.076,.075,.799,milk);
  for(let j=0;j<4;j++){
    const z=1.797-.041*j;
    moulding(b,-2.439,.915,z,.194,1.622,.027,.009,steel);
-   b.box(-2.439,.915,z,.166,1.573,.03,0x9a3afaf);
+   b.box(-2.439,.915,z,.166,1.573,.03,0x9bebfb6);
    for(const s of sides)b.box(-2.439+.084*s,.915,z,.005,1.582,.031,black);
    if(j<3)for(const h of [.371,1.381]){
      const x=j%2?-2.351:-2.527;
@@ -106,7 +107,7 @@ function basin(b,x,z,w,fore=false){
    moulding(b,x-.033,.296,z-.197,.31,.543,.014,.007,0x9e9179);
    moulding(b,x-.033,.296,z-.205,.30,.533,.01,.005,milk);
    b.ball(x+.065,.452,z-.221,.015,.016,.02,steel);
-   moulding(b,x+.232,.552,z-.136,.019,.075,.068,.009,black);
+   vanityControls(b,x+w/2-.026,.64,z);
  }
  tap(b,bowl,.768,z+.113);
  // The forward medicine cabinet has two sliding mirror panels.
@@ -122,7 +123,7 @@ function basin(b,x,z,w,fore=false){
    b.rod([x+.028,1.07,z+.079],[x+.028,1.07,z+.059],.01,steel);
    moulding(b,x,1.34,z+.102,w-.021,.035,.154,.012,light);
  }else{
-   post(b,x-.198,.768,z+.04,.113,.033,0x8729a8c);
+   post(b,x-.198,.768,z+.04,.113,.033,0x86c824d);
    post(b,x-.198,.881,z+.04,.032,.014,black);
    b.box(x-.188,.911,z+.04,.043,.009,.01,black);
    b.rod([x+.17,1.309,z+.072],[x+.127,1.243,z+.007],.024,steel,.032,22);
@@ -281,9 +282,7 @@ function foreCubby(b){
  // A narrow cheek closes the end of the recess alongside the doorway.
  b.box(2.099,.927,-.048,.288,2.004,.144,teak);
  b.box(2.101,1.475,-1.044,.286,.926,.021,teak);
- moulding(b,2.245,.812,-.052,.012,.086,.046,.005,milk);
- moulding(b,2.253,.812,-.052,.009,.055,.029,.004,0xbcb8aa);
- b.box(2.258,.819,-.052,.005,.034,.025,0xfffcf2);
+ lightSwitch(b,face,.812,-.052,1);
  post(b,2.116,1.039,-.762,.036,.038,steel);
  post(b,2.116,1.037,-.762,.004,.028,glow);
 }
@@ -366,11 +365,7 @@ function aftCabin(b){
  // A lowered edge keeps small items clear of the bedding.
  moulding(b,-3.93,.524,-1.23,1.644,.061,.126,.012,teak);
  moulding(b,-3.93,.568,-1.178,1.638,.037,.022,.01,light);
- moulding(b,-4.779,1.004,-1.019,.041,.179,.111,.012,milk);
- for(const z of [-1.043,-.995]){
-   b.rod([-4.763,.96,z],[-4.751,.96,z],.02,black,.019,16);
-   b.box(-4.752,1.042,z,.017,.041,.023,black);
- }
+ berthControls(b);
  const canvas=0x32b3542;
  moulding(b,-4.084,.944,-1.282,.585,.721,.022,.008,canvas);
  for(const x of [-4.356,-3.812])b.rod([x,1.282,-1.301],[x,1.282,-1.258],.01,steel);
@@ -398,13 +393,14 @@ function aftCabin(b){
  for(const f of [0,1])b.tube(t=>net(t,f),28,.006,linen);
  b.box(-4.772,.712,-.902,.056,.237,.238,black);
  for(let i=0;i<11;i++)b.box(-4.739,.622+.018*i,-.902,.014,.006,.21,0x455056);
- b.rod([-4.823,1.006,.864],[-4.66,1.006,.864],.042,steel);
- b.rod([-4.675,1.006,.864],[-4.625,1.006,.864],.022,steel,.027,16);
- for(const r of [.124,.098,.062])b.tube(t=>[-4.636,1.006+r*cos(PI*2*t),.864+r*sin(PI*2*t)],32,.004,steel);
+ // A white cage and hub surround the pale grey fan blades.
+ b.rod([-4.823,1.006,.864],[-4.66,1.006,.864],.042,0xb6aea0);
+ b.rod([-4.675,1.006,.864],[-4.625,1.006,.864],.022,milk,.027,16);
+ for(const r of [.124,.098,.062])b.tube(t=>[-4.636,1.006+r*cos(PI*2*t),.864+r*sin(PI*2*t)],32,.004,milk);
  for(let j=0;j<10;j++){
    const a=j*PI/5;
-   b.rod([-4.63,1.006,.864],[-4.64,1.006+.124*cos(a),.864+.124*sin(a)],.0027,steel);
-   if(j%2)b.rod([-4.671,1.006,.864],[-4.671,1.006+.086*cos(a),.864+.086*sin(a)],.015,0x879190,.03);
+   b.rod([-4.63,1.006,.864],[-4.64,1.006+.124*cos(a),.864+.124*sin(a)],.0027,milk);
+   if(j%2)b.rod([-4.671,1.006,.864],[-4.671,1.006+.086*cos(a),.864+.086*sin(a)],.015,0x9b0b3ab,.03);
  }
  // The vanity and its three shaded lamps face the berth.
  moulding(b,-2.802,.301,-.461,.347,.764,1.14,.054,teak);
@@ -429,13 +425,9 @@ function aftCabin(b){
  b.ball(-2.758,1.451,-.954,.019,.019,.019,steel);
  b.skin((u,v)=>[-2.743-.018*sin(u*19+v),1.449-v*.47+.018*v*cos(4*u),
    -.954+(.014+.224*sin(2.42*v))*(u-.5)],22,13,0x3b8c6c4);
- for(const y of [.961,1.091])moulding(b,-2.645,y,.063,.034,.126,.094,.006,milk);
- for(const z of [.044,.082])b.box(-2.666,1.091,z,.014,.055,.03,0xb4ac97);
- for(const y of [.936,.986]){
-   for(const z of [.054,.072])b.box(-2.663,y,z,.005,.013,.004,black);
-   b.rod([-2.662,y-.014,.063],[-2.665,y-.014,.063],.003,black);
- }
- b.box(-2.649,1.586,-.439,.071,.096,.688,steel);
+ lightSwitch(b,-2.6155,1.091,.063,-1,2);
+ outlet(b,-2.6155,.968,.063,-1,0);
+ b.box(-2.649,1.586,-.439,.071,.096,.688,brushed);
  for(const z of [-.69,-.44,-.19]){
    b.rod([-2.66,1.61,z],[-2.788,1.61,z],.021,steel);
    post(b,-2.788,1.513,z,.085,.062,glow,.034,32);

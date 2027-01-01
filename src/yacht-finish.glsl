@@ -1,4 +1,5 @@
 uniform highp sampler3D probes;
+uniform mat4 modelMatrix;
 uniform vec3 gridLow,gridSpan;
 uniform sampler2D woodGrain,fabric;
 varying vec3 boatNormal;
@@ -80,11 +81,21 @@ vec3 finishYacht(vec3 c,vec3 normal,vec3 r,float rim,float sun,float sparkle){
      vec3 linen=c*vec3(.84,.77,.66)+.068*(1.-smoothstep(.0,.087,abs(lace+.025)));
      c*=1.-(.26*groove+.51*hole)*detail;
      c=mix(c,linen,stitch*detail);
+   }else if(abs(id-15.)<.25){
+     // Diffuse light reflected from the cockpit liner softens the
+     // blue sky cast on the instrument housings under the dodger.
+     vec3 bounce=paint*vec3(.91,.895,.86)*(.94+.12*normal.y);
+     c=mix(c,bounce,.63*(1.-sun));
    }else if(abs(id-3.)<.25){
      // Steel reflects the shadow of the dodger as well as sky and water.
      float under=1.-smoothstep(.0,.42,max(abs(local.x+4.)-1.,abs(local.z)-1.19));
      float shade=under*smoothstep(.14,.52,r.y)*(1.-smoothstep(2.72,3.07,local.y));
      c*=.92-.56*shade;
+     // Polished uprights catch the two light openings under the navy
+     // canopy even where the rail itself is in direct shade.
+     float window=1.-smoothstep(.08,.18+spread*.3,abs(abs(dot(r,modelMatrix[0].xyz))-.72));
+     float rail=under*(1.-smoothstep(2.65,3.04,local.y))*(1.-smoothstep(.32,.68,abs(n.y)));
+     c+=rail*vec3(.95,.93,.90)*(.092+.54*window*(1.-spread));
      c+=vec3(.41,.43,.41)*exp(-23.*abs(r.y+.032))+.11*rim;
      c=mix(c,vec3(.48,.53,.56)*(.82+.18*sun),.58*spread);
    }else if(abs(id-2.)<.25){

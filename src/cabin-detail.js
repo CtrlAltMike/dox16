@@ -1,4 +1,5 @@
 import {moulding} from './yacht-upholstery.js';
+import {galleyControls} from './cabin-electrics.js';
 import {brass,steel,brushed,black,teak,trim,light,milk,linen,sides,post,counter,surround,galleyCounter} from './cabin-joinery.js';
 
 const {PI,sin,cos}=Math;
@@ -35,10 +36,10 @@ export function artwork(g){
  for(const [half,title,circuits] of [[0,'12 VDC',['CABIN','FWD LTS','RUNNING','ANCHOR','STEAMING','DECK','WATER','SUMP','REFRIG','BILGE','VHF','RADIO']],
    [1,'120V · 60 HZ',['MAIN','GALLEY','OUTLETS','CHARGER','BOILER','SPARE','MAIN','AIR FWD','AIR AFT','PUMP','HEAT','SPARE']]]){
    g.save();g.translate(half*256,512);g.scale(.5,1);
-   g.fillStyle='#151b22';g.fillRect(0,0,512,512);
+   g.fillStyle='#202124';g.fillRect(0,0,512,512);
    g.fillStyle='#eee4d0';g.font='bold 18px Arial';g.fillText(title,256,36);
    for(const x of [34,349])g.fillRect(x,35,129,3);
-   g.fillStyle='#e1d8b9';g.fillRect(58,77,142,83);
+   g.fillStyle='#e7e1d6';g.fillRect(58,77,142,83);
    g.strokeStyle='#5a5344';g.lineWidth=2;g.beginPath();g.arc(129,166,71,-2.42,-.72);g.stroke();
    for(let i=-5;i<=5;i++){
      g.save();g.translate(129,166);g.rotate(i*.161);g.fillStyle='#483f37';g.fillRect(-1,-72,2,9);g.restore();
@@ -86,12 +87,16 @@ function instruments(b){
  post(b,1.77,1.131,-.52,.078,.007,linen);
  b.ball(1.77,1.134,-.52,.014,.018,.014,brass);
  moulding(b,1.858,1.33,.984,.082,.417,.676,.021,black);
- b.box(1.815,1.335,.984,.006,.369,.633,0x182632);
- b.box(1.81,1.141,.984,.005,.018,.624,steel);
+ b.box(1.815,1.351,.984,.006,.343,.633,0x11141b);
+ b.box(1.814,1.154,.984,.008,.052,.64,0x8d3d8df);
  moulding(b,1.868,.988,.981,.096,.114,.398,.011,light);
- b.box(1.816,.988,.981,.017,.078,.338,black);
- b.box(1.804,.988,1,.009,.04,.215,0x385156);
- b.rod([1.81,.988,.859],[1.79,.988,.859],.029,steel,.029,20);
+ // The stereo has a silver face with a dark bezel, knob and display.
+ moulding(b,1.816,.988,.981,.017,.078,.338,.004,0x8e1e4e6);
+ b.box(1.806,.995,1.009,.006,.043,.249,black);
+ b.box(1.801,.995,1.009,.005,.032,.225,0x38484c);
+ b.rod([1.809,.988,.851],[1.8,.988,.851],.029,steel,.029,20);
+ b.rod([1.8,.988,.851],[1.788,.988,.851],.023,black,.021,20);
+ for(let i=0;i<7;i++)b.box(1.804,.962,.899+i*.036,.009,.01,.03,black);
 }
 function chartTable(b){
  moulding(b,-.49,.692,1.101,.806,.078,.965,.035,light);
@@ -135,15 +140,15 @@ function chartTable(b){
    b.rod([x+w*.245,1.072,1.342],[x+w*.245+.024,1.113,1.342],.002,black);
    for(let j=0;j<6;j++)for(const s of sides){
      const a=x+(s*.223+.154)*w,h=1.023-.036*j;
-     b.box(a,h,1.341,.031,.02,.023,0x030608);
-     b.box(a,h+.004,1.329,.019,.006,.004,0x505559);
+     b.box(a,h,1.341,.031,.02,.023,0x0b0d0f);
+     b.box(a,h+.004,1.329,.019,.006,.004,0x666566);
      if((s+j)%3)b.box(a-.023,h,1.345,.006,.006,.006,x>-.7?0x4f3bd39:0x4d14c31);
    }
  }
  moulding(b,-.218,1.021,1.357,.242,.244,.081,.011,black);
  for(let j=0;j<3;j++)for(let k=0;k<5;k++)
-   b.box(-.214+(k-2)*.034,1.012-j*.032,1.313,.026,.02,.017,k===4&&j===2?0x96232d:0x82949a);
- b.box(-.223,1.076,1.308,.141,.066,.012,0x638488);
+   b.box(-.214+(k-2)*.034,1.012-j*.032,1.313,.026,.02,.017,k===4&&j===2?0x96232d:0x98a0a4);
+ b.box(-.223,1.076,1.308,.141,.066,.012,0x89969c);
  for(const s of sides)b.rod([-.221+.093*s,1.08,1.322],[-.221+.093*s,1.08,1.279],.016,steel);
  moulding(b,-.334,1.026,1.282,.064,.115,.047,.019,black);
  for(let i=0;i<6;i++)b.box(-.334,1.066-.008*i,1.258,.043,.002,.003,0x778085);
@@ -224,6 +229,7 @@ export function screenEdge(t){
 }
 function galley(b){
  joinery(b);
+ galleyControls(b);
  for(const z of [-1.22,-.144]){
    moulding(b,-.457,.845,z,.028,.061,.038,.008,brushed);
    b.rod([-.475,.852,z],[-.47,.852,z],.006,steel,.006,12);
@@ -235,8 +241,13 @@ function galley(b){
  for(const h of [.926,1.232])moulding(b,-2.274,h,-1.294,.524,.025,.254,.01,light);
  moulding(b,-2.274,1.076,-1.29,.512,.279,.202,.017,black);
  b.box(-2.314,1.077,-1.182,.361,.205,.021,0x26313a);
- for(let j=0;j<4;j++)b.box(-2.087,1.081-.029*j,-1.18,.061,.013,.009,0x939695);
- b.box(-2.087,1.157,-1.18,.065,.029,.009,0x48656b);
+ b.box(-2.087,1.16,-1.186,.064,.031,.009,0x212924);
+ for(let j=0;j<3;j++)for(let i=-1;i<=1;i++)
+   b.box(-2.087+i*.018,1.126-.016*j,-1.186,.012,.008,.011,0xccccbe);
+ b.rod([-2.087,1.061,-1.19],[-2.087,1.061,-1.176],.024,brushed,.022,24);
+ b.box(-2.087,1.074,-1.175,.003,.011,.003,black);
+ for(const s of sides)
+   b.box(-2.087,.999+.014*s,-1.186,.062,.025,.012,s>0?0x9d9c91:0xc1bcab);
  post(b,-2.471,.818,-1.055,.256,.058,linen);
  post(b,-2.471,1.073,-1.055,.013,.015,light);
  moulding(b,-1.685,.819,-1.184,.636,.032,.494,.012,brushed);

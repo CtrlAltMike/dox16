@@ -97,7 +97,9 @@ function drinkTray(b){
 
 // The two stainless legs turn into one handhold over the central plotter.
 export function binnacle(b){
- const x=-3.76;
+ // Satin instrument housings under the canvas. The covers are
+ // light grey on either side of a charcoal autopilot.
+ const x=-3.76,shell=0xff5f3ea;
  for(const s of sides){
    const z=s*.193;
    b.rod([x,1.44,z],[-3.51,2.702,z],.018,chrome,.018,14);
@@ -109,7 +111,7 @@ export function binnacle(b){
    b.tube(t=>[-3.51+.038*sin(t*pi/2),2.702+.167*sin(t*pi/2),z*cos(t*pi/2)],24,.018,chrome,12);
    for(const y of [2.52,2.766])b.rod([-3.54,y,z],[-3.467,y,z],.025,chrome,.025,12);
  }
- moulding(b,-3.52,2.65,0,.112,.32,.484,.039,white);
+ moulding(b,-3.52,2.65,0,.112,.32,.484,.039,shell);
  moulding(b,-3.581,2.65,0,.019,.273,.449,.009,black);
  b.box(-3.59,2.65,-.019,.002,.232,.37,0x28475a);
  for(let i=0;i<4;i++)b.box(-3.596,2.735-.038*i,.192,.01,.026,.035,metal);
@@ -126,18 +128,18 @@ export function binnacle(b){
  pod.quadraticCurveTo(-3.525,.347,-3.525,.295);
  pod.closePath();
  b.solid(new ExtrudeGeometry(pod,{depth:.046,bevelSize:.012,bevelThickness:.018,
-   bevelSegments:5,curveSegments:26}).rotateX(pi/2).translate(0,2.26,0),white);
- b.rod([x,2.203,0],[x,2.275,0],.154,white,.14,44);
+   bevelSegments:5,curveSegments:26}).rotateX(pi/2).translate(0,2.26,0),shell);
+ b.rod([x,2.203,0],[x,2.275,0],.154,shell,.14,44);
  for(const s of sides){
    const z=.236*s;
-   moulding(b,-3.711,2.29,z,.161,.037,.159,.017,0xb7b9b6);
-   for(const j of [-1,1])b.tube(t=>[-3.711+.046*j+.009*sin(t*pi),2.308,z+.13*(t-.5)],12,.0015,0xaaaead);
+   moulding(b,-3.711,2.29,z,.161,.037,.159,.017,0xfb7b7b2);
+   for(const j of [-1,1])b.tube(t=>[-3.711+.046*j+.009*sin(t*pi),2.308,z+.13*(t-.5)],12,.0015,0xfabaca7);
  }
- moulding(b,-3.538,2.31,0,.16,.084,.317,.03,white);
- moulding(b,-3.536,2.358,0,.141,.035,.147,.016,black);
+ moulding(b,-3.538,2.31,0,.16,.084,.317,.03,shell);
+ moulding(b,-3.536,2.358,0,.141,.035,.147,.016,0xf303131);
  for(let j=-3;j<=3;j++)b.tube(t=>[-3.547+.01*j+.014*sin(pi*(t-.5)),
-   2.375,.126*(t-.5)],14,.0017,0x313637,6);
- for(const [y,rad,c] of [[2.267,.142,white],[2.284,.131,white],[2.299,.122,chrome],[2.302,.119,white],[2.313,.1,black]])
+   2.375,.126*(t-.5)],14,.0017,0xf232629,6);
+ for(const [y,rad,c] of [[2.267,.142,shell],[2.284,.131,shell],[2.299,.122,chrome],[2.302,.119,shell],[2.313,.1,black]])
    b.rod([x,y,0],[x,y+.017,0],rad,c,rad-.004,44);
  for(let j=0;j<6;j++)fastener(b,x+.108*cos(pi*j/3),2.319,.108*sin(pi*j/3),.005);
  // The raised compass hood is open aft so the dial can be read
@@ -146,17 +148,17 @@ export function binnacle(b){
    const a=(t-.5)*1.36*pi;
    return [x+r*cos(a),2.317+h*(.68+.32*cos(a)),r*sin(a)];
  };
- for(const r of [.098,.116])b.skin((u,v)=>guard(u,r,.042*v),52,1,white);
- b.skin((u,v)=>guard(u,.098+.018*v,.042),52,1,white);
- for(const u of [0,1])b.skin((v,t)=>guard(u,.098+.018*v,t*.042),1,1,white);
+ for(const r of [.098,.116])b.skin((u,v)=>guard(u,r,.042*v),52,1,shell);
+ b.skin((u,v)=>guard(u,.098+.018*v,.042),52,1,shell);
+ for(const u of [0,1])b.skin((v,t)=>guard(u,.098+.018*v,t*.042),1,1,shell);
  b.ball(x,2.327,0,.095,.065,.095,black);
  b.rod([x+.099,2.331,0],[x+.07,2.385,0],.002,0xfbd145);
  b.rod([x-.099,2.331,0],[x-.07,2.385,0],.002,0xfbd145);
  // Starboard switch block holds the ignition and its hanging key.
  b.rod([x,2.205,.276],[x,2.205,.565],.02,chrome,.02,14);
- moulding(b,-3.745,2.229,.565,.057,.145,.176,.022,white);
+ moulding(b,-3.745,2.229,.565,.057,.145,.176,.022,shell);
  moulding(b,x+.109,1.79,0,.028,.298,.144,.012,0xc6c7bc);
- moulding(b,x+.125,1.79,0,.008,.272,.128,.003,white);
+ moulding(b,x+.125,1.79,0,.008,.272,.128,.003,shell);
  // Recessed drink holders and the centreline brace down to the sole.
  drinkTray(b);
  for(const s of sides){
