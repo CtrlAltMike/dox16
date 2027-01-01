@@ -546,6 +546,9 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
  font-weight:500;justify-content:center;border-radius:10px}
 #board{left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;pointer-events:none}
 #board:focus-visible{opacity:1}
+#boardingHint:not(:empty){position:absolute;top:calc(50% + 36px);left:50%;transform:translateX(-50%);
+ width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;padding:10px 16px;
+ background:#123c4a;color:#fffaf1;font-size:14px;text-align:center;border-radius:10px}
 #castOff:enabled:hover{background:#205869}
 #castOff:disabled{background:#e0dfd9;color:#536065;cursor:default}
 #navigation:has(#board:not([hidden])) #hint{display:none}
@@ -583,6 +586,7 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 <div id="loading"><div class="panel"><h1>Dox #16</h1><div id="status" role="status">Opening the houseboat…</div><a id="fallback" href="assets/views/lakefront.jpg" hidden>Open the lakefront view</a></div></div>
 <main id="navigation" hidden>
 <button id="board" aria-label="Board Tinuviel" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M11 3 3 15h8zm2-2v14h8zM1 17h22l-4 4H5z"/></svg></button>
+<div id="boardingHint" role="status"></div>
 <section id="passage" hidden aria-label="Aboard Tinuviel">
   <div id="vesselBar">
     <div><h2>Tinuviel</h2><div id="shipLog">At the dock</div></div>
@@ -802,6 +806,6 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 </dialog>
 
 <script src="scene.js"></script>
-<script src="tour.js?v=5f2f34dc19e4"></script>
+<script src="tour.js?v=e06928f1aa89"></script>
 </body>
 </html>

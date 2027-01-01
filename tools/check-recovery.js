@@ -38,51 +38,69 @@ async page=>{
   }finally{
     for(const [i,file] of files.entries())await page.unroute(file,handlers[i]);
   }
-  // Board before finding the key. Stepping ashore for it must leave the
-  // boat in place and protect the deck pass until the first departure.
+  // The piano brings Tinuviel alongside, but only taking the key unlocks boarding.
   await page.selectOption('#view','Piano');
   await page.click('#playPiano');
   await page.keyboard.type('fg'.repeat(6)+'dg'.repeat(6));
-  const board=async()=>{
-    await page.locator('#board:not([hidden])').waitFor({state:'attached'});
-    await page.press('#board','Enter');
-    await page.locator('#passage').waitFor({state:'visible'});
+  const board=page.locator('#board');
+  const passage=page.locator('#passage');
+  const tryBoarding=async()=>{
+    await board.waitFor({state:'visible'});
+    await board.press('Enter');
   };
-  await board();
-  if(await page.isEnabled('#castOff')||await page.locator('option[value=Tinuviel]').count())
-    throw Error('Departure was available without the key');
-  // Check every deck and cabin station before leaving for the key. Reset in front of
-  // the vanity to exercise both its reflected view and the sun shadow.
+  const checkLocked=async()=>{
+    if(await board.isEnabled()||await passage.isVisible()||await page.isEnabled('#castOff')||
+       !await page.isVisible('#boardingHint')||await page.locator('option[value=Tinuviel]').count())
+      throw Error('Expected a key reminder and no access to Tinuviel');
+  };
+  await board.waitFor({state:'visible'});
+  const scene=page.locator('#scene');
+  const {width,height}=await scene.boundingBox();
+  // Aim through the middle window at the cabin side.
+  await scene.click({position:{x:width/2-.07*height,y:height/2}});
+  await checkLocked();
+  await page.selectOption('#view','Window sofa');
+  const scale=Math.max(height,width*.647);
+  const inspect=async (action,dx,dy,dismiss=false)=>{
+    if(await page.isVisible('#pickup'))throw Error('Unexpected sofa pickup hint');
+    await scene.click({position:{x:width/2+dx*scale,y:height/2+dy*scale}});
+    await page.locator('#inspect').waitFor({state:'visible'});
+    if(await page.textContent('#return')!==action)throw Error('Expected '+action);
+    if(dismiss)await page.keyboard.press('Escape');
+    else await page.click('#return');
+    await page.locator('#inspect').waitFor({state:'hidden'});
+  };
+  await inspect('Put back',-.054,.143);
+  // Revealing the key under the hat and examining it must leave it on the sofa.
+  await inspect('Take key',.046,.149,true);
+  await tryBoarding();
+  await checkLocked();
+  await inspect('Take key',.046,.149);
+  await tryBoarding();
+  await passage.waitFor({state:'visible'});
+  if(!await page.isEnabled('#castOff')||await page.textContent('#castOff')!=='Start engine'||
+     await page.isVisible('#boardingHint'))throw Error('Taking the key did not unlock boarding and the engine');
+  // Reset in front of the vanity to exercise its reflected view and sun shadow.
   for(const view of ['Helm','Compass','Cockpit','Port deck','Bow','Starboard','Stern',
         'Alongside','Sliding hatch','Saloon','Companionway','Top of steps','Galley','Dinette',
         'Chart table','Forward cabin','Forward head','Looking aft','Aft cabin','Aft vanity','Aft head']){
     await page.selectOption('#aboardView',view,{timeout:4000});
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
-    if(await page.isVisible('#error')||await page.isEnabled('#castOff'))throw Error('Lost boarding state in '+view);
+    if(await page.isVisible('#error')||!await page.isEnabled('#castOff'))throw Error('Lost boarding state in '+view);
     const good=await page.evaluate(()=>{
       const gl=document.querySelector('#scene').getContext('webgl2');
       return gl&&!gl.isContextLost()&&gl.getError()===gl.NO_ERROR;
     });
     if(!good)throw Error('Graphics error in '+view);
   }
-  await reset('Piano');
+  await reset('Window sofa');
   if(await page.inputValue('#aboardView')!=='Aft head'||!await page.isVisible('#passage'))
     throw Error('Lost the cabin view during recovery');
   await page.selectOption('#aboardView','Helm');
   await page.click('#stepOff');
-  await page.selectOption('#view','Window sofa');
-  const scene=page.locator('#scene');
-  const {width,height}=await scene.boundingBox();
-  const scale=Math.max(height,width*.647);
-  for(const [action,dx,dy] of [['Put back',-.054,.143],['Take key',.046,.149]]){
-    if(await page.isVisible('#pickup'))throw Error('Unexpected sofa pickup hint');
-    await scene.click({position:{x:width/2+dx*scale,y:height/2+dy*scale}});
-    await page.locator('#inspect').waitFor({state:'visible'});
-    if(await page.textContent('#return')!==action)throw Error('Expected '+action);
-    await page.click('#return');
-    await page.locator('#inspect').waitFor({state:'hidden'});
-  }
-  await board();
+  if(await page.locator('option[value=Tinuviel]').count())throw Error('Lake pass unlocked before departure');
+  await tryBoarding();
+  await passage.waitFor({state:'visible'});
   await page.click('#castOff');
   await page.waitForFunction(()=>document.getElementById('shipLog').textContent.includes('kn'));
   await page.click('#castOff');
@@ -97,5 +115,5 @@ async page=>{
   if(!await page.isVisible('#inspect'))throw Error('The dish was put back during recovery');
   await page.keyboard.press('Escape');
   await page.locator('#inspect').waitFor({state:'hidden'});
-  return 'Verified asset retries, boarding before finding the key, all deck and cabin views, departure and three graphics resets.';
+  return 'Verified asset retries, key required for boarding, all deck and cabin views, reboarding, departure and three graphics resets.';
 }

@@ -100,6 +100,20 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
  let hatch=hatchRest,hatchGoal=hatch;
  const gaze=new T.Quaternion();
  const castOff=$('castOff');
+ const boardingHint=$('boardingHint');
+ let hintTimer;
+ function clearHint(){
+   clearTimeout(hintTimer);
+   hintTimer=null;
+   boardingHint.textContent='';
+ }
+ function showBoard(visible){
+   board.hidden=!visible;
+   if(!visible&&hintTimer)clearHint();
+   // Keep the hull focusable so keyboard users can also ask why it's locked.
+   const disabled=String(!keyring.carried);
+   if(visible&&board.getAttribute('aria-disabled')!==disabled)board.setAttribute('aria-disabled',disabled);
+ }
  function controls(){
    castOff.disabled=!keyring.carried;
    castOff.textContent=atSea?'Dock':keyring.carried?'Start engine':'Key needed';
@@ -134,17 +148,23 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
    fade();queue();
  }
  function boardBoat(){
-   if(!boat||ashore)return;
+   if(!boat||ashore||board.hidden)return;
+   if(!keyring.carried){
+     clearTimeout(hintTimer);
+     boardingHint.textContent='You need the key to board Tinuviel.';
+     hintTimer=setTimeout(clearHint,3200);
+     return;
+   }
    holdView();
    turn=null;
    ashore=camera.clone();
-   board.hidden=true;
+   showBoard(false);
    rail.hidden=false;
    document.body.classList.add('aboard');
-   switchPanel.fob.visible=keyring.carried;
+   switchPanel.fob.visible=true;
    controls();
    change(2);
-   (keyring.carried?castOff:$('nextView')).focus({preventScroll:true});
+   castOff.focus({preventScroll:true});
  }
  function trip(on){
    if(on&&(!keyring.carried||!boat||!ashore))return;
@@ -168,7 +188,7 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
  function reset(){
    leave();
    turn=null;
-   board.hidden=true;
+   showBoard(false);
  }
  function release(){
    reset();
@@ -267,7 +287,7 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
    const {x,y,z}=camera.position;
    const near=x> -10&&x<.4&&z> -4.12&&z<1.4;
    const facing=camera.getWorldDirection(point).z>.42;
-   board.hidden=!!ashore||!canBoard||turn!=null||!near||!facing;
+   showBoard(!ashore&&canBoard&&turn==null&&near&&facing);
  }
  function locate(full){
    mount.visible=full&&!!boat;
