@@ -15,7 +15,8 @@ float sunlit(vec3 n){
   vec2 slope=clamp(-plane.xy*sign(plane.z)/max(1e-12,abs(plane.z)),vec2(-2.),vec2(2.));
   q+=.0025*(sunView*vec4(n,0.)).xyz;
   q.z-=.00015;
-  vec2 d=vec2(.39,.68)/1536.;
+  if(any(greaterThan(abs(q.xy-.5),vec2(.499))))return 0.;
+  vec2 d=vec2(.39,.68)/vec2(textureSize(sunDepth,0));
   float sum=0.;
   for(int i=0;i<8;i++){
     sum+=texture(sunDepth,q+vec3(d,dot(d,slope)));
@@ -68,7 +69,6 @@ void main(){
        uv+=vec2(.71,.31)*sign(p.x);
        if(abs(p.x)>2.39&&abs(p.x)<2.59){
          uv+=vec2(.328,.211)*floor(p.z+.5);
-         if(p.x<0.&&abs(p.z)<.35)uv=uv.yx+.256*floor((p.y-1.424)/.174);
        }
      }
      float board=floor((p.z+.057)/.114);

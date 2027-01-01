@@ -1,3 +1,4 @@
+import {slider} from './companionway.js';
 import * as T from 'three';
 import {tinuviel,tinuvielMaps} from './tinuviel.js';
 import {lightField} from './yacht-probes.js';
@@ -467,6 +468,9 @@ export function fleet(batch,renderer,skyMap,clock,ripples,finishes,queue){
    };
    m.invalidateShadow=()=>{rt.dispose();dirty=true};
    if(hunter){
+     m.geometry.userData.hatch=rig.hatch;
+     const slide=slider(m.geometry,rig.hatch);
+     m.slideHatch=value=>{if(slide(value))dirty=true};
      // Sheet the sails to leeward without swapping the hull lettering
      // or asymmetric cockpit fittings. Recast shadows once per tack.
      m.setTack=direction=>{

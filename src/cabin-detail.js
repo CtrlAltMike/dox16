@@ -1,5 +1,5 @@
 import {moulding} from './yacht-upholstery.js';
-import {brass,steel,brushed,black,teak,trim,light,milk,linen,sides,post,counter,surround,tap} from './cabin-joinery.js';
+import {brass,steel,brushed,black,teak,trim,light,milk,linen,sides,post,counter,surround,galleyCounter} from './cabin-joinery.js';
 
 const {PI,sin,cos}=Math;
 
@@ -188,9 +188,8 @@ function latch(b,x,y,z,nx,nz){
 function joinery(b){
  counter(b,outline(.06),.016,.105,trim);
  surround(b,outline(.038),outline(.065),.765,.767,teak);
- counter(b,outline(0),.816,.052,undefined,[[-1.011,-1.153,.373,.321,-.39],[-.848,-.829,.373,.293,-.39]]);
+ galleyCounter(b,outline(0),.816);
  surround(b,outline(-.012),outline(.012),.838,.073,light);
- tap(b,-.727,.816,-1.128,-.261,.056,.137,.092);
 
  icebox(b,-2.254,-.944,.474,false);
  icebox(b,-.933,-.392,.215,true);

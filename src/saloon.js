@@ -1,3 +1,5 @@
+import {companion,companionSteps} from './companionway.js';
+import {cabinCanvas} from './tinuviel.js';
 import {fitCabin} from './cabin-detail.js';
 import {sleepingCabins} from './staterooms.js';
 import {cushion,moulding,pillow} from './yacht-upholstery.js';
@@ -67,7 +69,7 @@ function overhead(b){
      for(const z of [.772,.934])post(b,x,1.948,z*s,.01,.048,0xe4decd);
    }
  }
- for(const [l,r] of [[-2.62,-.989],[-.301,.534],[1.222,1.94]])b.box((l+r)/2,1.995,0,r-l,.08,.77,milk);
+ for(const [l,r] of [[-1.94,-.989],[-.301,.534],[1.222,1.94]])b.box((l+r)/2,1.995,0,r-l,.08,.77,milk);
  for(const x of [-.645,.878]){
    for(const s of sides){
      moulding(b,x+.342*s,1.956,0,.055,.077,.762,.016,steel);
@@ -182,19 +184,9 @@ function dinette(b){
  for(const y of [-.081,1.924])post(b,-.334,y,.094,.032,.057);
 }
 function companionway(b){
- bulkhead(b,-2.585,.636,.518,1.72,1.818,.923);
- for(let j=0;j<3;j++)moulding(b,-2.54,1.51+.174*j,0,.031,.169,.641,.009,light);
- for(let i=0;i<6;i++){
-   const x=-1.816-i*.127,y=.063+i*.24;
-   moulding(b,x,y,0,.236,.059,.662,.013,light);
-   b.box(x-.088,y-.117,0,.047,.221,.664,teak);
-   for(let j=-2;j<=2;j++)b.box(x+.037*j,y+.03,0,.008,.002,.574,trim);
- }
- for(const s of sides){
-   b.rod([-1.744,.07,.332*s],[-2.504,1.51,.332*s],.056,teak,.056,10);
-   b.rod([-1.761,.52,.343*s],[-2.553,1.925,.343*s],.021,steel);
-   b.rod([-1.761,.52,.343*s],[-1.761,.06,.33*s],.019,steel);
- }
+ bulkhead(b,-2.585,.636,.518,1.72,1.818,.923,.034,true);
+ cabinCanvas(b);
+ companionSteps(b,true);
  moulding(b,-2.541,.855,-.701,.05,1.794,.533,.018,trim);
  moulding(b,-2.517,.855,-.701,.034,1.752,.5,.014,light);
  b.ball(-2.491,.838,-.524,.019,.019,.019,steel);
@@ -208,5 +200,8 @@ export function cabinGeometry(){
  companionway(b);
  for(const s of sides)shelf(b,s);
  dinette(b);fitCabin(b);sleepingCabins(b);
- return b.geometry();
+ const hatch=companion(b,true);
+ const geometry=b.geometry();
+ geometry.userData.hatch=hatch;
+ return geometry;
 }

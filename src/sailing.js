@@ -1,3 +1,4 @@
+import {onHatch,hatchRest} from './companionway.js';
 import * as T from 'three';
 import {passage,slip} from './passage.mjs';
 import {yachtMotion,yachtAttitude} from './float-motion.mjs';
@@ -18,8 +19,10 @@ const stations=[
   ['Starboard',1.29,2.98,1.52,151,-18,79],
   ['Stern',-4.766,2.54,-.34,159,-38,81],
   ['Compass',-3.944,2.874,0,0,-65,54],
+  ['Sliding hatch',-3.32,2.562,-.125,9,-39,72],
   ['Saloon',-1.604,1.42,.194,-7,-14,74],
-  ['Companionway',-2.331,1.824,.092,-17,-29,73],
+  ['Companionway',-1.443,1.364,.056,183,14,79],
+  ['Top of steps',-2.331,1.824,.092,-17,-29,73],
   ['Galley',-1.63,1.596,.367,-80,-32,78],
   ['Dinette',.83,1.445,1.021,-94,-26,72],
   ['Chart table',-.946,1.281,.266,67,-21,69],
@@ -94,6 +97,7 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
  for(const [name] of stations)select.append(new Option(name,name));
  let boat,gear,instruments,cabin,station=0,yaw,pitch,ashore,turn,atSea=false,clock=0,reach=0;
  let switchPanel,rocking=false;
+ let hatch=hatchRest,hatchGoal=hatch;
  const gaze=new T.Quaternion();
  const castOff=$('castOff');
  function controls(){
@@ -171,6 +175,8 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
    if(!boat)return;
    gear.removeFromParent();instruments.mesh.removeFromParent();switchPanel.lock.removeFromParent();
    if(cabin)cabin.visible=false;
+   boat.slideHatch(hatchRest);
+   hatch=hatchGoal=hatchRest;
    traffic.visit(null);boat=null;rocking=false;
  }
  function look(dx,dy){
@@ -227,13 +233,24 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
    boat.setOutfit(true,spread);
    boat.position.set(position.x,level+waves.heave+lift,position.z);
    yachtAttitude(boat,course,route.heel,waves,gaze);
+   if(hatch!==hatchGoal){
+     const step=reduce.matches?1:dt*1.46;
+     hatch+=clamp(hatchGoal-hatch,-step,step);
+     queue();
+   }
+   // The hatch stays where it was left when crossing the threshold.
+   const open=smoothstep(hatch,0,1);
    boat.visible=!below();
    if(below()){
      if(!cabin){cabin=saloon(env.isNight,renderer,traffic.finishes,queue);mount.add(cabin)}
+     cabin.slideHatch(open);
      cabin.visible=true;
      cabin.position.copy(boat.position);
      cabin.quaternion.copy(boat.quaternion);
-   }else if(cabin)cabin.visible=false;
+   }else{
+     boat.slideHatch(open);
+     if(cabin)cabin.visible=false;
+   }
    boat.foam.visible=speed>.05;
    boat.foam.material.uniforms.drive.value=.21*speed;
    gear.visible=!atSea;
@@ -284,20 +301,28 @@ export function sailing({renderer,camera,scene,meshes,traffic,env,floats,level,r
  }
  function tap(event){
    if(station===outside)return change(0);
+   aim(event,floats.roomView);
+   const model=below()?cabin:boat;
+   if(!model)return;
+   const hit=ray.intersectObject(model,false)[0];
+   if(onHatch(hit,model.geometry.userData.hatch)){
+     hatchGoal=hatchGoal===1?0:1;
+     queue();return;
+   }
    if(below()){
      // Keep tap-to-tour available inside, including a way back on deck.
      return change(station+1===outside?1:station+1);
    }
    if(station===compassView)return change(0);
    if(atIgnition(event))return trip(true);
-   aim(event,floats.roomView);
-   const hit=ray.intersectObject(boat,false)[0];
    if(!hit)return;
    const v=boat.worldToLocal(hit.point);
    if(station===0&&Math.abs(v.z)<.343&&v.y>2.22&&v.x> -3.87&&v.x< -3.4)
      return change(compassView);
+   // A tap through the open hatch can hit a tread well forward of the doors.
+   const steps=v.x> -2.87&&v.x< -1.62&&Math.abs(v.z)<.41&&v.y<2.08;
    const next=v.x>1.9?3:v.x< -4.9?5:v.x< -3.66?0:
-     Math.abs(v.x+2.67)<.2&&Math.abs(v.z)<.45&&v.y<2.08?saloonView:v.x< -2.55?1:v.z<0?2:4;
+     steps?saloonView:v.x< -2.55?1:v.z<0?2:4;
    if(next!==station)change(next);
  }
  function key(e){

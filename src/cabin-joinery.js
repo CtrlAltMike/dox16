@@ -42,25 +42,29 @@ export function surround(b,outer,inner,y,h,c){
  slab(b,panel,y,h,c);
 }
 
-function bowl(b,hole,x,y,z){
- // Use the same vertices as the cutting tool, including at the corners.
- // The rolled lip clears the slab's 8 mm bevel before descending.
- const rim=hole.getPoints(12);
- const profile=[[1.075,-.001],[1.07,.002],[1.055,.004],[1.01,.005],[.967,.005],
+// The vanity bowls roll out over the counter. The galley walls curve
+// down from a common stainless sheet under the stone.
+const rolled=[[1.075,-.001],[1.07,.002],[1.055,.004],[1.01,.005],[.967,.005],
    [.938,.004],[.911,.001],[.894,-.005],[.888,-.012],[.861,-.098],
    [.849,-.108],[.827,-.118],[.791,-.127],[.74,-.133],[.68,-.136],[.62,-.137],[.58,-.137]];
+const pressed=[[1,0],[.982,-.0006],[.97,-.002],[.961,-.005],[.956,-.011],
+   [.924,-.114],[.914,-.126],[.895,-.135],[.868,-.142],[.829,-.148],
+   [.779,-.152],[.727,-.154],[.672,-.155],[.62,-.155]];
+function bowl(b,hole,x,y,z,profile=rolled,finish=brushed){
+ // Use the same vertices as the cutting tool, including at the corners.
+ const rim=hole.getPoints(12);
  b.skin((u,v)=>{
    const t=u*(rim.length-1),i=Math.min(rim.length-2,Math.floor(t));
    const k=v*(profile.length-1),j=Math.min(profile.length-2,Math.floor(k));
    const [a,h]=profile[j],[e,l]=profile[j+1],f=a+(k-j)*(e-a);
    const pt=rim[i].clone().lerp(rim[i+1],t-i);
    return [x+f*(pt.x-x),y+h+(k-j)*(l-h),z+f*(pt.y-z)];
- },rim.length-1,profile.length-1,brushed);
+ },rim.length-1,profile.length-1,finish);
  // A level floor has one normal across the whole pressing. A triangle fan
  // pinched down to the drain splits the reflection into wedges.
  const [scale,depth]=profile.at(-1);
  const floor=new Shape(rim.map(pt=>pt.clone().sub({x,y:z}).multiplyScalar(scale)));
- b.solid(new ShapeGeometry(floor).rotateX(PI/2).translate(x,y+depth,z),brushed);
+ b.solid(new ShapeGeometry(floor).rotateX(PI/2).translate(x,y+depth,z),finish);
  const base=y+depth;
  post(b,x,base-.001,z,.004,.036,steel,.033,32);
  post(b,x,base+.003,z,.001,.026,black,.026,32);
@@ -85,23 +89,96 @@ export function counter(b,points,y,thick,c=stone,basins=[],r=.045){
  slab(b,panel,y,thick,c);
 }
 
-export function tap(b,x,y,z,dx,dz,height=.066,lift=0){
+// The double sink is set across the clipped corner. Work in the sink's
+// frame, with positive u toward the small bowl and v toward the faucet.
+export function galleyCounter(b,points,y){
+ const a=.595,c=cos(a),s=sin(a),thick=.026;
+ const at=(u,v)=>[-.945+s*u+c*v,-.974+c*u-s*v];
+ const cut=(path,u,w,d,r)=>contour(path,rectangle(u,0,w,d).map(([x,z])=>at(x,z)),r);
+ const top=contour(new Shape(),points,.045);
+ top.holes.push(cut(new Path(),0,.62,.312,.039));
+ slab(b,top,y,thick,stone);
+
+ // The lip hides the flange. Eight millimetres of sheet remain between
+ // the two radiused pressings, so the divider stays below the worktop.
+ const sheet=cut(new Shape(),0,.664,.356,.049);
+ const stainless=0x2aeb7bd;
+ for(const [u,w] of [[-.134,.36],[.184,.26]]){
+   const hole=cut(new Path(),u,w,.32,.038),[x,z]=at(u,0);
+   sheet.holes.push(hole);
+   bowl(b,hole,x,y-thick,z,pressed,stainless);
+ }
+ b.solid(new ShapeGeometry(sheet,12).rotateX(PI/2).translate(0,y-thick,0),stainless);
+ const [x,z]=at(.018,.231);
+ galleyMixer(b,x,y,z,a-.54);
+}
+
+// The pull-out head sits in an inclined chrome socket. The single curved
+// lever above the barrel is separate from the spout.
+function galleyMixer(b,x,y,z,angle){
+ const pos=(reach,h)=>[x-reach*cos(angle),y+h,z+reach*sin(angle)];
+ const collar=(h,H,r,R,c=steel)=>post(b,x,y+h,z,H-h,r,c,R,28);
+ collar(0,.004,.035,.035,black);
+ collar(.004,.013,.035,.028);
+ collar(.013,.08,.028,.026);
+ collar(.08,.083,.025,.025,black);
+ collar(.083,.099,.026,.024);
+ // A ring perpendicular to the bend keeps the polished highlight
+ // continuous around the handle and the elbow of the spray head.
+ const ring=(u,d,h,r,slope)=>{
+   const side=r*sin(2*PI*u),rise=r*cos(2*PI*u);
+   const p=pos(d-rise*sin(slope),h+rise*cos(slope));
+   return [p[0]+side*sin(angle),p[1],p[2]+side*cos(angle)];
+ };
+ b.skin((u,v)=>{
+   const t=v*PI/2;
+   return ring(u,.09*(1-cos(t)),.099+.065*sin(t),.009+.015*(1-v)**2,PI/2-t);
+ },24,16,steel);
+ b.ball(...pos(.09,.164),.01,.009,.009,steel);
+
+ const slope=Math.atan(.596),start=.097,bend=.18,radius=.032;
+ const height=d=>.037+.596*d;
+ const seat=(d,D,r,R,c)=>b.rod(pos(d,height(d)),pos(D,height(D)),r,c,R,28);
+ seat(.012,.093,.021,.018,steel);
+ seat(.093,start,.017,.017,black);
+ const face=-1.19,dx=bend+radius*sin(slope),dy=height(bend)-radius*cos(slope);
+ b.skin((u,v)=>{
+   const t=2*v-1;
+   if(t<0){
+     const d=bend+(bend-start)*t;
+     return ring(u,d,height(d),.022+.004*t,slope);
+   }
+   const a=slope+(face-slope)*t;
+   return ring(u,dx-radius*sin(a),dy+radius*cos(a),.022+.002*t,a);
+ },28,28,steel);
+ b.ball(...pos(dx,dy+radius+.022),.012,.004,.009,black);
+ const nozzle=d=>pos(dx-radius*sin(face)+d*cos(face),dy+radius*cos(face)+d*sin(face));
+ b.rod(nozzle(0),nozzle(.003),.024,black,.023,28);
+ b.rod(nozzle(.003),nozzle(.008),.023,steel,.022,28);
+ b.rod(nozzle(.008),nozzle(.009),.018,brushed,.018,28);
+}
+
+export function tap(b,x,y,z,dx,dz,height=.066){
  const pos=(t,h)=>[x+t*dx,y+h,z+t*dz];
  post(b,x,y,z,.009,.037,steel,.036,24);
  post(b,x,y+.009,z,.045,.029,steel,.026,24);
- if(lift)post(b,x,y+.054,z,lift,.016,steel,.016,24);
- b.tube(t=>pos(.5-.5*cos(t*PI),.054+lift+height*sin(t*PI)),32,.015,steel,16);
- post(b,x+dx,y+.022+lift,z+dz,.036,.019,steel,.018,24);
- post(b,x+dx,y+.019+lift,z+dz,.004,.016,brushed);
- b.rod(pos(0,.039),lift?pos(-.46,.083):[x-.064,y+.074,z-.005],.009,steel,.013,16);
+ b.tube(t=>pos(.5-.5*cos(t*PI),.054+height*sin(t*PI)),32,.015,steel,16);
+ post(b,x+dx,y+.022,z+dz,.036,.019,steel,.018,24);
+ post(b,x+dx,y+.019,z+dz,.004,.016,brushed);
+ b.rod(pos(0,.039),[x-.064,y+.074,z-.005],.009,steel,.013,16);
 }
 
 // Arched teak door casing with a raised, curved sill. Keep the opening
 // unobstructed so the passage can be seen from either end of the boat.
-export function bulkhead(b,x,z,width,span,top=1.87,starboard=span,sill=.034){
+export function bulkhead(b,x,z,width,span,top=1.87,starboard=span,sill=.034,stairs=false){
  for(const s of sides){
    const edge=z+s*width/2,w=(s>0?starboard:span)-s*edge;
-   b.box(x,.95,edge+s*w/2,.061,2.14,w,teak);
+   if(stairs&&s<0){
+     b.box(x,.66,edge-w/2,.061,1.46,w,teak);
+     b.box(x,1.424,0,.061,.068,.675,teak);
+     b.box(x,1.705,-(span+.343)/2,.061,.63,span-.343,teak);
+     b.box(x,1.705,(edge+.343)/2,.061,.63,edge-.343,teak);
+   }else b.box(x,.95,edge+s*w/2,.061,2.14,w,teak);
    moulding(b,x,top/2-.062,edge+s*.021,.099,top-.005,.061,.022,trim);
    for(const h of [.25,.96,1.55])post(b,x-.049,h,edge+.015*s,.064,.009);
  }

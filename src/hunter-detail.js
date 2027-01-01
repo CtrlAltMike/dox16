@@ -3,7 +3,7 @@ import {moulding,cushion} from './yacht-upholstery.js';
 
 const pi=Math.PI,{sin,cos}=Math;
 const chrome=0x3c8d0d3,metal=0xaeb6bd,white=0x4eeeee7,black=0x0c1116,navy=0xb283952,
-   salt=0xbede6d6,teak=0x5ab7545,maroon=0xb913931;
+   salt=0xbede6d6,maroon=0xb913931;
 const sides=[-1,1];
 function fastener(b,x,y,z,r=.009){
  b.rod([x,y,z],[x,y+.003,z],r,chrome,r*.86,10);
@@ -194,9 +194,4 @@ export function seats(b){
    b.rod([x,1.866,1.163],[x+.021,1.888,1.163],.002,0xe6ded2);
  }
  b.box(-3.802,1.866,1.165,.043,.064,.018,0x9e3022);
- // Hatch boards slide into black channels on either side of the steps.
- for(let i=0;i<3;i++)moulding(b,-2.698,1.526+i*.179,0,.026,.174,.66,.009,teak);
- for(const s of sides)b.rod([-2.716,1.439,.341*s],[-2.716,2.01,.341*s],.016,chrome);
- b.rod([-2.74,1.927,-.128],[-2.74,1.927,.128],.011,chrome);
- for(const s of sides)b.rod([-2.74,1.927,s*.123],[-2.697,1.927,s*.123],.011,chrome);
 }

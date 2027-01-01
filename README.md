@@ -38,6 +38,12 @@ The boats travel east of the buoy line. Their wakes follow the hulls at a 19.5°
 
 The float home and dock rock gently as a breeze crosses the slips or a boat or seaplane wake arrives. The dock responds faster. From the front door, watch the house move against the fixed piles. On the upper deck, look across the water as the rail rises and falls. Turn on **Reduce Motion** in your system settings for a steady view. Run `node tools/check-float-motion.mjs` to check timing, movement and camera alignment.
 
+Choose **Companionway** below or **Sliding hatch** in the cockpit. Tap the smoked panel or its handle to slide it along the rails. Tap again to close it. The two louvered teak doors stay shut. **Top of steps** looks down into the saloon.
+
+From **Dinette**, watch the sunlight coming through the starboard ports move across the cushions as the boat rolls. In **Aft head**, the rectangular mirror looks back through the doorway toward the steps and stove. The small round mirror faces the nearby wall.
+
+In **Galley**, the Hunter 41’s two stainless bowls share one opening under the counter. The larger bowl sits beside the stove, under the spray head. Run `node tools/check-cabin.mjs` to check the sink, lighting and mirror projections.
+
 Tinuviel rides those same gusts and wakes, even tied up with the engine off. Try **Port deck** to watch the gap between the rail and the house change, or **Saloon** to see the cabin tilt around you. Your position moves with the boat while your gaze compensates for part of the roll and pitch. **Reduce Motion** turns off wave motion at the dock and under sail. Run `node tools/check-yacht-motion.mjs` to check wake arrivals, heading changes and camera balance.
 
 Under sail, watch the horizon and the knot reading from **Helm**. A gust heels Tinuviel to leeward first. She builds speed more slowly and carries it as the breeze eases. The sails lose drive as she turns through the wind. The shore view uses the same response. Run `node tools/check-sail-wind.mjs` to check the timing on both tacks.

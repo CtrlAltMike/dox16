@@ -54,7 +54,7 @@ async page=>{
   // Check every deck and cabin station before leaving for the key. Reset in front of
   // the vanity to exercise both its reflected view and the sun shadow.
   for(const view of ['Helm','Compass','Cockpit','Port deck','Bow','Starboard','Stern',
-        'Alongside','Saloon','Companionway','Galley','Dinette',
+        'Alongside','Sliding hatch','Saloon','Companionway','Top of steps','Galley','Dinette',
         'Chart table','Forward cabin','Forward head','Looking aft','Aft cabin','Aft vanity','Aft head']){
     await page.selectOption('#aboardView',view,{timeout:4000});
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));

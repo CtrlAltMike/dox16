@@ -238,7 +238,11 @@ function aftCabin(b){
  moulding(b,-4.322,1.293,.017,.984,.117,.471,.055,milk);
  post(b,-4.507,1.213,0,.024,.074,steel);
  post(b,-4.507,1.209,0,.012,.06,glow);
- b.box(-2.872,1.869,0,.652,.137,2.921,milk);
+ // Stop the liner behind the companionway doors, above the vanity.
+ b.box(-2.93,1.869,0,.536,.137,2.921,milk);
+ // Close the back of the cabinet above the mirror. The cockpit side
+ // of the louvres must not be visible through the lamp mounting plate.
+ b.box(-2.65,1.624,0,.02,.47,.82,teak);
  b.box(-3.155,1.602,0,.071,.433,2.792,milk);
  b.box(-3.051,1.57,1.335,.269,.553,.092,milk);
  b.box(-2.84,1.648,-1.34,.68,.347,.089,teak);
