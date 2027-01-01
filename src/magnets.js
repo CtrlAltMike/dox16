@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {postIt,noteFace,reading} from './fridge-note.js';
 
 export function fridgeView(){
   const eye=new T.Vector3(-6.45,1.366,-7.025);
@@ -177,12 +178,12 @@ const prints={
 };
 
 const doorZ=-8.15232;
-function photograph(env,atlas,{name,tile,x,y,angle}){
-  const [u,v,tw,th]=tile;
-  // The paper is 4 × 6 inches including its margins. Fit the complete
-  // image inside it, keeping the edges of the New Year collage intact.
-  const [width,height]=tw>th?[152.4,101.6]:[101.6,152.4];
-  const scale=Math.min((width-5)/tw,(height-5)/th);
+function paperItem(env,atlas,{name,tile,x,y,angle,side}){
+  const [u,v,tw,th]=tile??[0,0,atlas.image.width,atlas.image.height];
+  // Photos fit inside a 4 × 6 inch sheet including the margins.
+  // The square Post-it fills the entire sheet.
+  const [width,height]=side?[side,side]:tw>th?[152.4,101.6]:[101.6,152.4];
+  const scale=side?side/tw:Math.min((width-5)/tw,(height-5)/th);
   const paper=new T.PlaneGeometry(width/1000,height/1000,14,18);
   const {position,uv}=paper.attributes;
   for(let i=0;i<position.count;i++){
@@ -195,7 +196,8 @@ function photograph(env,atlas,{name,tile,x,y,angle}){
   const material=new T.ShaderMaterial({
     side:T.DoubleSide,
     uniforms:{photos:{value:atlas},lift,isNight:env.isNight,secondary:env.secondary,bathPlane:env.bathPlane,
-      region:{value:new T.Vector4(u,v,tw,th)},size:{value:new T.Vector2(tw*scale,th*scale)}},
+      region:{value:new T.Vector4(u,v,tw,th)},size:{value:new T.Vector2(tw*scale,th*scale)},
+      stock:{value:side?new T.Vector3(1,.95,.64):new T.Vector3(.982,.974,.946)}},
     vertexShader:`
       varying vec3 wp,axis;
       varying vec2 mm;
@@ -207,6 +209,7 @@ function photograph(env,atlas,{name,tile,x,y,angle}){
       }`,
     fragmentShader:`
       uniform sampler2D photos;
+      uniform vec3 stock;
       uniform vec4 region;
       uniform vec2 size,bathPlane;
       uniform float isNight,secondary,lift;
@@ -219,7 +222,6 @@ function photograph(env,atlas,{name,tile,x,y,angle}){
         vec2 st=(region.xy+region.zw*(.5+mm/size))/vec2(textureSize(photos,0));
         vec3 ink=texture2D(photos,st).rgb;
         float aa=max(.05,fwidth(edge)*.52);
-        vec3 stock=vec3(.982,.974,.946);
         vec3 paper=gl_FrontFacing?mix(ink,stock,smoothstep(-aa,aa,edge)):stock;
         // Matte stock has a fine tooth and diffuse shading on both sides.
         vec3 grain=fract(floor(mm.xyx*5.)*vec3(.1031,.1030,.0973));
@@ -236,27 +238,48 @@ function photograph(env,atlas,{name,tile,x,y,angle}){
       }`
   });
   const figure=new T.Mesh(paper,material);
-  figure.name='Kitchen | '+name+' print';
+  figure.name='Kitchen | '+name+(side?'':' print');
   figure.position.set(x*.001,y*.001,doorZ+.00055);
   figure.rotation.z=T.MathUtils.degToRad(angle);
   const outline=new T.Shape([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>new T.Vector2(a*width/2,b*height/2)));
-  const contact=shadow(outline,figure.rotation.z,3.2,192);
+  const contact=shadow(outline,figure.rotation.z,side?1.8:3.2,side?80:192);
   contact.position.set(x*.001,y*.001,doorZ+.00015);
   contact.rotation.z=0;
   contact.scale.setScalar(.001);
   figure.userData.group=contact.userData.group=8;
   const distance=.42,focal=distance*1000/height;
-  return {figure,contact,title:name,label:'photograph',size:'4 × 6 in matte print',printAspect:width/height,
+  return {figure,contact,title:name,label:side?'Post-it':'photograph',size:side?'4 cm square':'4 × 6 in matte print',printAspect:width/height,
     anchor:figure.position.clone(),homeRotation:figure.quaternion.clone(),
     inspection:[distance,0,0,focal,focal],points:position,stride:1,
     pose(k){lift.value=k}};
+}
+
+function fridgeNote(env){
+  const texture=readable=>{
+    const map=new T.CanvasTexture(noteFace(readable));
+    map.flipY=false;
+    return map;
+  };
+  const marks=texture(false),note=paperItem(env,marks,postIt);
+  const {photos,region}=note.figure.material.uniforms;
+  const pose=note.pose;
+  let writing;
+  note.description=reading;
+  note.pose=k=>{
+    pose(k);
+    if(k>0)writing??=texture(true);
+    photos.value=k>0?writing:marks;
+    const {width,height}=photos.value.image;
+    region.value.set(0,0,width,height);
+  };
+  return note;
 }
 
 export function fridgeMagnets(env,texture,photos){
   const material=finish(env,texture);
   const pieces=[],targets=new Map();
   function place(print,name,{shape,project},depth,relief,glaze){
-    const picture=photograph(env,photos,print);
+    const picture=paperItem(env,photos,print);
     const [dx,dy,tilt]=print.pin;
     const bevel=glaze?1.55:.43;
     const body=new T.ExtrudeGeometry(shape,{depth:depth-2*bevel,curveSegments:9,
@@ -290,15 +313,21 @@ export function fridgeMagnets(env,texture,photos){
   place(prints.family,'Red heart',{shape:heart()},6,null,new T.Vector3(.89,.105,.144));
   place(prints.sailing,'Spotted turtle',turtle(),5.5,shell());
   place(prints.tennis,'Sea turtle photograph',plaque(85,59,1,[1025,60],[1880,25],[1928,619],[1060,663]),3.3);
+  const note=fridgeNote(env);
+  pieces.push(note.figure,note.contact);
+  targets.set(note.figure,note);
   // Select the paper through its magnet too. Both the magnet and its
   // own contact shadow stay on the door while the print is in hand.
   const faces=[...targets.keys()];
-  return {pieces,
+  return {pieces,note,
     nearby({x,y,z}){
       return y<2.7&&x>=-8.4&&x<=-4.45&&z>doorZ&&z< -1.48;
     },
-    hit(ray,room){
-      const target=ray.intersectObjects(faces,false)[0];
+    hit(ray,room,touch){
+      let target=ray.intersectObjects(faces,false)[0];
+      // Pad a fingertip hit in empty space only. A photo always wins a direct tap.
+      if(!target&&touch&&ray.ray.distanceToPoint(note.anchor)<.047)
+        target={object:note.figure,distance:ray.ray.origin.distanceTo(note.anchor)};
       if(!target)return;
       // The prints are visible from across the breakfast bar as well.
       // Only allow the pick when the line of sight is clear.

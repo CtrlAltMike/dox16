@@ -90,7 +90,7 @@ function outline(doll){
  return new T.Float32BufferAttribute(points,3);
 }
 
-export async function welcome({scene,camera,renderer,night,reduce,data,canvas,repaint,freeze,stopMoving,meshes,fridge}){
+export async function welcome({scene,camera,renderer,night,reduce,data,canvas,repaint,freeze,stopMoving,meshes,fridge,wakeTree}){
  const loader=new T.TextureLoader();
  const texture=path=>loadAsset(path,url=>loader.loadAsync(url));
  const [g,grain,form,artPaint,birdShape,birdWood,dishShape,dishWood]=await Promise.all([sculpture(data),texture(data.map),
@@ -229,7 +229,7 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     if(held||(!visible&&!birdNearby&&!dishNearby&&!sofaNearby&&!dollNearby&&!fridgeNearby))return false;
     ray.setFromCamera({x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight},camera);
     if(fridgeNearby){
-       const print=fridge.hit(ray,room);
+       const print=fridge.hit(ray,room,e.pointerType==='touch');
        if(print){
           if(select){current=print;visible=true;}
           return true;
@@ -314,10 +314,11 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
  }
  function open(){
     if(held||!allowed||!visible)return;
+    if(current===doll)wakeTree();
     const {figure,contact,title,label,size}=current;
     $('statueName').textContent=title;
     $('objectHint').textContent='Drag to turn  ·  '+size;
-    turn.setAttribute('aria-label','Rotate the '+label);
+    turn.setAttribute('aria-label',current.description||'Rotate the '+label);
     stopMoving();
     panel.classList.toggle('wide',current===bird||current===dish||current===cap);
     $('overhead').hidden=$('underside').hidden=current!==dish&&current!==cap;
@@ -342,6 +343,7 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
     if(!held)return;
     const {figure,contact,anchor,homeRotation}=current;
     current.pose?.(0);
+    if(current.description)turn.removeAttribute('aria-label');
     held=false;closing=false;drag=null;
     picked.value=0;figure.position.copy(anchor);figure.quaternion.copy(homeRotation);
     scene.add(figure);figure.visible=contact.visible=allowed;
@@ -536,6 +538,10 @@ export async function welcome({scene,camera,renderer,night,reduce,data,canvas,re
  };
  turn.onpointercancel=turn.onlostpointercapture=()=>{drag=null};
  return {locate,hit,placement,open,restore,paint,
+   openPostIt(){
+     if(!fridgeNearby||held)return;
+     current=fridge.note;visible=true;open();
+   },
    keyring:{ignition:key.ignition,get carried(){return pocketed}},
    release:()=>back.dispose(),resize(){if(held)capture=true},get held(){return held}};
 }

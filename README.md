@@ -54,7 +54,9 @@ After the first tap or keystroke, water laps against the floats while you’re o
 
 ## Upstairs iMac
 
-Choose **iMac desk** (`#imac-desk`) and tap the computer screen. The simulated Guest User login uses the Seattle wallpaper and local time. Try a made-up password and press **Return** or the arrow. Every guess fails and clears. The tour keeps only dots in the input and never saves or sends guesses. **Back to tour** or **Esc** returns to the desk.
+Choose **iMac desk** (`#imac-desk`) and tap the screen. Look downstairs for a small handwritten clue. Pick it up to read it, then enter the game password exactly as written and press **Return** or the arrow.
+
+The iMac opens Mail with a single Christmas Eve reply from Santa and the original message from ctrl_alt_mike. The conversation is read-only. **Back to tour**, the red close button or **Esc** returns to the desk and locks the iMac again. The puzzle runs locally and never saves or sends guesses.
 
 ## New Year’s Eve
 
@@ -99,6 +101,8 @@ The sculpture is 8 inches tall including the base. Four photographs supply the p
 ## The Grinch
 
 Look for the green plush doll on the dark leather couch in the living room, or choose **Grinch** in the view menu (`#grinch`). Tap the doll or choose **Pick up the Grinch**. His legs unfold as you lift him. Drag or use the arrow keys to turn him. **Put back** or **Esc** returns him to his spot between the pillows.
+
+Picking him up wakes the googly eyes on the Christmas tree for the rest of the 3D tour. Look through the dining room windows or visit **Deck tree** and **Christmas tree**. The eyes follow your position and blink occasionally. With **Reduce Motion** on, the eyes follow without easing or blinking. Reloading the tour resets them.
 
 The 3D model uses the family photos as references and measures about 21 inches from the crown tuft to the tips of the feet. Its fabric, fur and little lock are built locally. The lock has decorative dial markings.
 

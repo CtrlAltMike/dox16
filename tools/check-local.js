@@ -66,6 +66,42 @@ async page=>{
     await page.click('#more');
     await page.click('#mode');
     await verify('Candy dish');
+    const checkHidden=async()=>{
+      if(await page.locator('[aria-label*="Grinch123"],[aria-description*="Grinch123"],[alt*="Grinch123"]').count())
+        throw Error('Password exposed before selecting the Post-it');
+    };
+    await page.selectOption('#view','Homework note');
+    await checkHidden();
+    await page.selectOption('#view','Refrigerator magnets');
+    await checkHidden();
+    // The small square between the sailing and tennis photos on the lower door.
+    const scene=page.locator('#scene');
+    const {width,height}=await scene.boundingBox();
+    const notePosition=h=>({x:width/2+.0755*h,y:height/2+.25*h});
+    await scene.click({position:notePosition(Math.min(height,width/.74))});
+    await inspect.waitFor({state:'visible',timeout:4000});
+    if(await page.textContent('#statueName')!=='Post-it'||
+       !(await page.getAttribute('#turn','aria-label'))?.includes('Grinch123'))
+      throw Error('Missing refrigerator clue');
+    await putBack();
+    await checkHidden();
+    await page.press('#postItKey','Enter');
+    await inspect.waitFor({state:'visible',timeout:4000});
+    await page.keyboard.press('Escape');
+    await inspect.waitFor({state:'hidden'});
+    await page.click('#more');
+    await page.click('#mode');
+    const photo=page.locator('#photo');
+    await photo.evaluate(image=>image.decode());
+    await checkHidden();
+    await photo.click({position:notePosition(Math.min(height,width*1540/1200))});
+    await page.locator('#savedPostIt canvas[aria-label*="Grinch123"]').waitFor({state:'visible',timeout:4000});
+    await page.click('#savedPostIt button');
+    await page.locator('#savedPostIt canvas').waitFor({state:'detached'});
+    await checkHidden();
+    await page.click('#more');
+    await page.click('#mode');
+    await verify('Refrigerator magnets');
     await page.selectOption('#view','iMac desk');
     await page.click('#useMac');
     const input=page.locator('#macGuess');
@@ -73,14 +109,33 @@ async page=>{
     if(await input.inputValue()!=='•••••')throw Error('Guess was not masked');
     for(const action of ['Enter','arrow']){
       if(action==='Enter')await page.keyboard.press(action);
-      else{await page.keyboard.type('dock');await page.click('#macTry')}
+      else{await page.keyboard.type('grinch123');await page.click('#macTry')}
       if(await input.inputValue()||!await page.isVisible('#mac')||
-         !await page.locator('#macResult').textContent())throw Error('Expected a clean retry');
+         await page.isVisible('#macMail')||!await page.locator('#macResult').textContent())
+        throw Error('Expected a clean retry');
     }
+    await page.keyboard.type('Grinch12x');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('3');
+    await page.keyboard.press('Enter');
+    const message=page.locator('#macMail article');
+    await message.waitFor({state:'visible',timeout:3000});
+    if(await message.count()!==1||await input.inputValue()||await input.isVisible()||
+       !await message.getByText('Santa Claus',{exact:true}).isVisible()||
+       !await message.locator('blockquote').getByText('ctrl_alt_mike',{exact:true}).isVisible()||
+       await message.locator('a,button,input,textarea,[contenteditable]').count())
+      throw Error('Expected one read-only Santa exchange');
     await page.keyboard.press('Escape');
     await page.locator('#mac').waitFor({state:'hidden'});
+    await page.click('#useMac');
+    if(!await input.isVisible()||await page.isVisible('#macMail'))throw Error('iMac did not lock on exit');
+    await page.keyboard.insertText('Grinch123');
+    await page.click('#macTry');
+    await message.waitFor({state:'visible',timeout:3000});
+    await page.click('#mailClose');
+    await page.locator('#mac').waitFor({state:'hidden'});
     await verify('iMac desk');
-    return 'Verified local 3D, cap and key before the piano, saved views and simulated iMac retries without network requests.';
+    return 'Verified local 3D, cap and key, saved views, kitchen clue, iMac retries, Santa mail and relocking without network requests.';
   }finally{
     page.off('pageerror',onError);
     page.off('requestfailed',onFailure);

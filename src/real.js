@@ -5,6 +5,7 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {note} from './note.js';
 import {bellView,shipsBell,chime,savedBellHit} from './bell.js';
 import {fridgeMagnets,fridgeView} from './magnets.js';
+import {savedPostItHit,readSavedPostIt} from './fridge-note.js';
 import {homeworkMessage,homeworkView,labelHomework} from './homework.js';
 import {newYear,showPosition,showFraming} from './new-year.js';
 import midnight from './midnight.glsl';
@@ -18,6 +19,7 @@ import {iMac} from './imac.js';
 import {dockSound} from './dock-sound.js';
 import {sailing} from './sailing.js';
 import {grinchView} from './grinch.js';
+import {treeEyes} from './tree-eyes.mjs';
 import {dishView} from './hawaii.js';
 import {belizeView} from './belize.js';
 import {schoolProjectView} from './school-project.js';
@@ -135,11 +137,12 @@ let elevatorStart=performance.now();
 const isEntrance=()=>active==='Front door';
 
 const kitchenViews=['Kitchen','Kitchen passage'];
+const fridgeViews=['Refrigerator magnets','Kitchen'];
 const bedroomViews=['Upstairs','Primary bedroom','Bedroom windows'];
 const viewLabel=name=>name==='Office'?'Downstairs bedroom':name==='Main bath'?'Downstairs bathroom':name==='Office bedroom'?'Upstairs office / bedroom':name==='Terrace'?'Upper deck':name;
 const viewHash=name=>'#'+name.toLowerCase().replaceAll(' ','-').replace('’','');
 const initialView=()=>!location.hash||location.hash==='#home-tour'?'Dock approach':['#small-bedroom','#downstairs-bedroom'].includes(location.hash)?'Office':location.hash==='#hall-walk'?'Kitchen passage':location.hash==='#dressing-room'?'Office bedroom':location.hash==='#upper-deck'?'Terrace':spots.find(name=>location.hash===viewHash(name))||'Family room';
-let textures={},meshes=[],fridge,keys=new Set();
+let textures={},meshes=[],fridge,eyes,keys=new Set();
 const env={blueHour:{value:0},
  houseToLake:{value:floats.houseToLake},dockToLake:{value:floats.dockToLake},
  hatScale:{value:hatScale},
@@ -426,6 +429,7 @@ function build({ps,normals,uv,st,colors,ids},swell,transfer,daylight){
  }
 
  const trees=crowns.finish();
+ eyes=treeEyes(meshes,env.isNight);
  const homes=hillside(env);
  scene.add(homes);meshes.push(homes);
  for(const part of unionHarbor(env)){scene.add(part);meshes.push(part);}
@@ -632,6 +636,7 @@ function draw(){
  if(outing.aboard)env.interior.value=Number(outing.below);
  camera.updateMatrixWorld();
  floats.views(camera,orbit||outing.aboard,instrument?.active);
+ if(layer==='full')eyes.look(roomView,reduce.matches);
  outing.locate(layer==='full');
  locateHome();
  const onDock=atDock()||(onApproach()&&x>0);
@@ -832,6 +837,7 @@ function labels(){
  $('ringBell').hidden=active!==bellName;
  $('playPiano').hidden=gallery||!['Piano','Family room'].includes(active);
  $('useMac').hidden=active!=='iMac desk';
+ $('postItKey').hidden=active!=='Refrigerator magnets'||study;
  $('lakeSounds').hidden=!ready||gallery;
  const aerial=isMoorage(),dock=atDock();
  $('newYear').hidden=!ready||gallery||showing;
@@ -889,7 +895,7 @@ function labels(){
  else if(!gallery&&active===terminalName)$('hint').textContent='Kenmore Air · Lake Union terminal';
  else if(!gallery&&active===lakeName)$('hint').textContent=traffic.following||manualLens?
     'Press Esc for the wide view':night||showing?'Lake Union':'Tap a boat to follow it · Yellow flashes signal a seaplane';
- else if(!gallery&&active==='Refrigerator magnets')$('hint').textContent='Tap a photo to pick it up · Drag to look around';
+ else if(!gallery&&active==='Refrigerator magnets')$('hint').textContent='Tap an item to pick it up · Drag to look around';
  else if(active==='Stamp albums')$('hint').textContent=gallery?'Select Stamp albums to browse the collection':'Tap a book, pen or notepad · Drag to look around';
  else if(!gallery&&active==='School project')$('hint').textContent='Tap the sculpture to pick it up · Drag to look around';
  else if(active==='iMac desk')$('hint').textContent='Tap the screen to use the iMac';
@@ -906,13 +912,14 @@ function labels(){
     $('hint').textContent='Click the Space Needle to zoom in · Drag to look';
  if(gallery){
    const file=study?studies[active]:portrait?studies['Tree portrait']:frames[active];
-   const version=study||portrait?'':savedExteriors.has(active)?'?v=exterior1':savedRooms.has(active)?'?v=home4':'';
+   const version=study||portrait?'':fridgeViews.includes(active)?'?v=fridge2':
+     savedExteriors.has(active)?'?v=exterior1':savedRooms.has(active)?'?v=home4':'';
    $('photo').src=window.tourFiles?.[file]||file+version;
    $('photo').alt=active===bellName?'A brass ship’s bell above the green notes. Tap to ring it.':
      active==='Office bedroom'?'A framed watercolor and round interior window above the upstairs daybed.':
      active==='Living room overlook'?'The living room sofa and coffee table seen through the round window above the daybed.':
      active==='Stair landing'?'The oak handrail meets the painted post at the top of the stairs.':
-     active==='Refrigerator magnets'?'Seven family pictures pinned to the doors by the Science and Geeks signs, owl, two turtles, star and heart magnets.':
+     active==='Refrigerator magnets'?'Seven family pictures held by magnets and a small yellow Post-it on the lower door.':
      active==='Kitchen'&&!study?'Kitchen with family photos on the refrigerator at the end of the galley.':
      active==='Homework note'?homeworkMessage:(study?'Original photograph of ':isLandmark()?'View from the deck of ':'Blender render of ')+active;
  }
@@ -1502,9 +1509,13 @@ function hook(){
  $('exitTour').onclick=()=>stopTour();
  $('ringBell').onclick=ringBell;
  const savedMacAt=e=>active==='iMac desk'&&computer.photoHit(e);
- $('photo').onpointermove=e=>{$('photo').style.cursor=photoBellAt(e)||savedMacAt(e)?'pointer':'';};
+ const savedNoteAt=e=>!study&&fridgeViews.includes(active)&&savedPostItHit(e,$('photo'),compact.cams[active]);
+ $('postItKey').onclick=()=>mode==='gallery'?readSavedPostIt():inspection?.openPostIt();
+ $('savedPostIt').onkeydown=e=>e.stopPropagation();
+ $('photo').onpointermove=e=>{$('photo').style.cursor=photoBellAt(e)||savedMacAt(e)||savedNoteAt(e)?'pointer':'';};
  $('photo').onclick=e=>{
    if(savedMacAt(e))return computer.open();
+   if(savedNoteAt(e))return readSavedPostIt();
    if(photoBellAt(e))return ringBell();
    if(!document.body.classList.contains('wide'))return;
    const large=document.body.classList.toggle('enlarged');
@@ -1841,6 +1852,7 @@ function animate(t){
     }
     moveLeaf(dt);
     if(bell.update(t))queue();
+    if(layer==='full'&&!document.hidden&&eyes.update(dt))needFrame=true;
  }
  if(!document.hidden)outing.update(Math.min(.25,elapsed),mode==='3d'&&layer==='full'&&!orbit&&!previousView&&
     !instrument.active&&!collection?.active&&!inspection?.held&&!letter?.active&&!isLandmark()&&(!inWalk()||(tour||journey).paused),lakeTime);
@@ -2019,6 +2031,7 @@ async function init(){
  };
  letter=note({camera:roomView,renderer,meshes,stop:holdView,freeze,queue,reduce,night:env.isNight});
  inspection=await welcome({scene,meshes,fridge,camera:roomView,renderer,night:env.isNight,reduce,data:compact.carving,canvas,
+    wakeTree:eyes.wake,
     repaint:queue,
     stopMoving:holdView,
     freeze

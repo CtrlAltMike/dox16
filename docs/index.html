@@ -246,7 +246,7 @@ button{font-weight:500}
 #mac:after{content:"";position:absolute;inset:0;background:linear-gradient(#1a23385c,transparent 37%,transparent 54%,#0c192fb8 100%)}
 #macView{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;height:100%;
  padding:clamp(65px,10vh,128px) 12px max(6vh,env(safe-area-inset-bottom));text-shadow:0 1px 4px #08182d70,0 2px 14px #08182d61}
-#macBack{position:absolute;top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));
+#macBack{position:absolute;z-index:3;top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));
  display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500;border-radius:30px;
  background:#141b2857;border:1px solid #ffffff40;backdrop-filter:blur(14px);padding:10px 16px 10px 12px}
 #macBack:hover{background:#0b172790}
@@ -264,12 +264,72 @@ button{font-weight:500}
 #macTry{display:grid;place-items:center;flex:none;width:42px;height:42px;padding:0;border-radius:50%}
 #macTry:hover{background:#ffffff26}
 #macResult{margin:15px 0 0;min-height:36px;font-size:14px;font-weight:500}
-#macView.compact{padding:8px 12px 14px;justify-content:center;overflow:auto}
+#macView.compact{padding:60px 12px 14px;justify-content:safe center;overflow:auto}
 #macView.compact :is(#macDay,#macTime){display:none}
 #macView.compact #macAvatar{margin-top:0;width:58px}
 #macView.compact #macUser{margin:6px 0 12px;font-size:17px}
 #macView.compact #macResult{margin-top:10px;min-height:25px}
 @media(max-width:480px){#macBack{padding:9px 11px 9px 6px;font-size:13px}}
+/* One read-only conversation, with the message open in the reading pane. */
+#macMail{position:absolute;z-index:2;inset:0;display:grid;place-items:center;grid-template:100% / 100%;
+ padding:max(76px,calc(env(safe-area-inset-top) + 58px)) 4vw max(4vh,env(safe-area-inset-bottom));
+ background:#18324d38;backdrop-filter:blur(9px);color:#202126;text-align:left}
+#mailWindow{width:min(100%,1030px);height:min(100%,735px);display:grid;grid-template:49px minmax(0,1fr) / 28% minmax(0,1fr);
+ border:1px solid #fff9;border-radius:16px;overflow:hidden;background:#ffffffec;
+ box-shadow:0 0 0 1px #0003,0 22px 66px #081c35a8}
+.mailToolbar{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:7px;
+ position:relative;font-weight:600;font-size:15px;letter-spacing:-.3px;
+ background:linear-gradient(#ffffff99,#e8e9ee90);border-bottom:1px solid #0002}
+.mailLights{position:absolute;display:flex;align-items:center;left:8px;top:50%;transform:translateY(-50%)}
+.mailLights i,.mailLights span{display:block;width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 1px #0001}
+.mailLights i{background:#ffbd44;pointer-events:none}
+.mailLights i+i{margin-left:8px;background:#27c93f}
+#mailClose{padding:12px 8px;background:transparent}
+#mailClose span{background:#ff5f57}
+#mailClose:hover span:after{content:'×';display:block;font:bold 12px/12px sans-serif;color:#811d17}
+#mailInbox{border-right:1px solid #0002;overflow:hidden;padding:0 10px;background:#f3f5f84d}
+.inboxTitle{display:flex;align-items:center;gap:7px;margin:20px 8px 15px;font-size:19px;letter-spacing:-.45px;font-weight:650}
+.inboxTitle span{font-size:13px;letter-spacing:0;color:#656974;font-weight:400;margin-left:auto}
+.mailPreview{padding:13px 14px 15px;background:#0869dc;color:white;border-radius:10px;font-size:13px}
+.mailPreview div{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+.mailPreview strong{font-size:15px;letter-spacing:-.2px}
+.mailPreview b{display:block;margin:6px 0 3px;font-weight:600}
+.mailPreview p{margin:0;color:#fffffff0;line-height:1.42}
+#santaMessage{min-height:0;background:white;overflow:auto;overscroll-behavior:contain;
+ padding:clamp(18px,3.4vh,32px) clamp(22px,3.4vw,46px) 34px;font-size:16px;line-height:1.5;
+ user-select:text;outline-offset:-3px}
+#santaMessage:focus{outline:none}
+.mailSender{display:flex;align-items:center;gap:13px;font-size:14px;line-height:1.5;
+ padding-bottom:17px;border-bottom:1px solid #e5e6e9}
+.mailSender strong{font-size:17px;letter-spacing:-.2px}
+.mailSender span,.mailSender time{color:#656974}
+.mailSender time{font-size:13px;margin-left:auto;align-self:flex-start;padding-top:4px}
+#mailSubject{margin:20px 0 16px;font-size:clamp(20px,2vw,24px);line-height:1.22;letter-spacing:-.6px}
+#santaMessage p{margin:0 0 .85em}
+#santaMessage .santaSignature{display:block;width:116px;margin:-6px 0 21px}
+#santaMessage blockquote{margin:0;border-left:3px solid #7596d7;padding-left:16px;
+ color:#41557c;font-size:15px;line-height:1.46}
+#santaMessage blockquote div{margin-bottom:11px;font-size:13px}
+#santaMessage blockquote p:last-child{margin-bottom:0}
+@media(max-width:860px){
+ #macMail{padding: max(68px,calc(env(safe-area-inset-top) + 54px)) 12px max(12px,env(safe-area-inset-bottom))}
+ #mailWindow{grid-template:42px 36px minmax(0,1fr)/100%;max-width:660px}
+ #mailInbox{border:0;border-bottom:1px solid #0002}
+ .inboxTitle{font-size:15px;margin:6px 10px;line-height:22px}
+ .inboxTitle svg{width:18px}
+ .mailPreview{display:none}
+ #santaMessage{padding:17px clamp(16px,4vw,30px) 26px}
+ .mailSender{gap:9px;line-height:1.4;font-size:13px}
+ .mailSender svg{width:42px;height:42px}
+ .mailSender strong{font-size:15px}
+ .mailSender time{font-size:12px;max-width:44%;text-align:right}
+}
+@media(max-height:460px){
+ #macMail{padding:6px max(6px,env(safe-area-inset-left))}
+ #mailWindow{grid-template:46px minmax(0,1fr)/100%;max-width:none}
+ #mailInbox,.mailLights{display:none}
+ #mac:has(#macMail:not([hidden])) #macBack{top:11px;left:max(14px,env(safe-area-inset-left));color:#0659ac;border:0;background:transparent}
+}
 </style>
 <style>#pickup{position:fixed;z-index:1;color:#fffaf1;border:1px solid #ffffff77;background:#123947ed;box-shadow:0 2px 14px #0f181e55;border-radius:30px;transform:translate(-50%,-100%);padding:9px 14px;font-size:13px;letter-spacing:.01em}
 #pickup:hover,#pickup:focus-visible{background:#1e5566}
@@ -281,14 +341,20 @@ button{font-weight:500}
 .photos #pickup,.holding #navigation,.playing #pickup{display:none}
 #inspect{position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;border:none;padding:0;margin:0;color:#fffaf2;background:transparent;overflow:hidden;user-select:none}
 #inspect::backdrop{background:transparent}
+#postItKey{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#123c4a;color:white;opacity:0;pointer-events:none}
+#postItKey:focus-visible{opacity:1}
+#savedPostIt{padding:0;border:0;background:transparent;text-align:center;color:#193645}
+#savedPostIt::backdrop{background:#0b192aba;backdrop-filter:blur(8px)}
+#savedPostIt canvas{position:static;display:block;width:min(86vw,70dvh,550px);height:auto;margin:14px auto 24px;cursor:default}
+#savedPostIt form{width:max-content;margin:0 auto 10px}
 #caption,#objectActions{position:absolute;left:50%;transform:translateX(-50%);opacity:var(--held,0)}
 #caption{top:max(3vh,env(safe-area-inset-top));text-align:center;width:100%;pointer-events:none;text-shadow:0px 2px 12px #0b171baa}
 #statueName{font:normal clamp(21px,3.3vh,32px)/1.2 Georgia,serif;letter-spacing:-.02em;margin:0 0 6px}
 #objectHint{font:400 13px/1.3 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;letter-spacing:.025em;color:#f9f7f2}
 #objectActions{bottom:max(3vh,env(safe-area-inset-bottom));color:#17323e;gap:4px}
 #spin{min-width:101px}#spin[aria-pressed=true]{color:#143e4a;background:transparent}#spin[aria-pressed=true]:hover{background:#e6edee}
-#return{color:white;background:#143e4a}
-#return:hover{background:#245566}
+#return,#savedPostIt button{color:white;background:#143e4a}
+#return:hover,#savedPostIt button:hover{background:#245566}
 #inscription[aria-pressed=true]{background:#d9e7e6;color:#143e4a}
 #inspect.reading #caption{visibility:hidden}
 @media(max-width:465px){
@@ -585,6 +651,7 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 <div id="photoWrap"><img id="photo" alt="Rendered view of Dox #16"></div><div id="veil"></div>
 <div id="loading"><div class="panel"><h1>Dox #16</h1><div id="status" role="status">Opening the houseboat…</div><a id="fallback" href="assets/views/lakefront.jpg" hidden>Open the lakefront view</a></div></div>
 <main id="navigation" hidden>
+<button id="postItKey" aria-haspopup="dialog" hidden>Pick up Post-it</button>
 <button id="board" aria-label="Board Tinuviel" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M11 3 3 15h8zm2-2v14h8zM1 17h22l-4 4H5z"/></svg></button>
 <div id="boardingHint" role="status"></div>
 <section id="passage" hidden aria-label="Aboard Tinuviel">
@@ -718,8 +785,8 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 </dialog>
 <dialog id="mac" aria-label="Dox 16 iMac · Simulated login">
   <div id="macWallpaper"></div>
+  <button id="macBack"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20"><path d="M13 3 6 10l7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Back to tour</button>
   <div id="macView">
-    <button id="macBack"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20"><path d="M13 3 6 10l7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Back to tour</button>
     <div id="macDay"></div><div id="macTime"></div>
     <svg id="macAvatar" viewBox="0 0 96 96" aria-hidden="true">
       <defs><linearGradient id="macSky" x2="0" y2="1"><stop stop-color="#528ea9"/><stop offset=".62" stop-color="#ffcf93"/><stop offset="1" stop-color="#e87653"/></linearGradient></defs>
@@ -732,13 +799,89 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
       <path d="M44 14v46L17 65z" fill="#fff5cc"/><path d="M48 8v51l28-4z" fill="#fffef1"/>
       <path d="m14 67 66-5-8 9-49 1z" fill="#101d34"/><path d="M26 66h35l-7-4H36z" fill="#f2e7d1"/>
     </svg>
-    <h2 id="macUser">Guest User</h2>
+    <h2 id="macUser">ctrl_alt_mike</h2>
     <div id="macEntry">
       <input id="macGuess" autofocus type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="64" enterkeyhint="go" placeholder="Enter Password" aria-label="Password" aria-describedby="macResult">
       <button id="macTry" aria-label="Try password"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="10"/><path d="M7 12h10m-5-5 5 5-5 5"/></svg></button>
     </div>
     <div id="macResult" role="status"></div>
   </div>
+  <section id="macMail" hidden aria-label="Mail">
+    <div id="mailWindow">
+      <div class="mailToolbar">
+        <div class="mailLights">
+          <button id="mailClose" aria-label="Close Mail and return to tour" title="Close Mail"><span></span></button>
+          <i aria-hidden="true"></i><i aria-hidden="true"></i>
+        </div>
+        <svg aria-hidden="true" viewBox="0 0 32 32" width="24" height="24">
+          <defs><linearGradient id="mailBlue" x2="0" y2="1"><stop stop-color="#2076ef"/><stop offset="1" stop-color="#52c7fc"/></linearGradient></defs>
+          <rect x="1" y="1" width="30" height="30" rx="7" fill="url(#mailBlue)"/>
+          <rect x="5" y="8" width="22" height="16" rx="2" fill="white"/>
+          <path d="m5 10 9.7 7a2.2 2.2 0 0 0 2.6 0L27 10M5 23l8-7m6 0 8 7" stroke="#399ff7" stroke-width="1.2" fill="none"/>
+        </svg>
+        Mail
+      </div>
+      <div id="mailInbox">
+        <div class="inboxTitle">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" stroke="#0879eb" stroke-width="1.8" stroke-linejoin="round" fill="none">
+            <path d="M2 13l3.6-8h12.8l3.6 8v6H2zM2 13h6l1.5 2.5h5L16 13h6"/>
+          </svg>
+          Inbox <span>1 message</span>
+        </div>
+        <div class="mailPreview" aria-hidden="true">
+          <div><strong>Santa Claus</strong><span>Dec 24</span></div>
+          <b>Re: Christmas Eve at Dox 16</b>
+          <p>Hi Mike, Tell the girls I’ll come in low over Lake Union and tie up…</p>
+        </div>
+      </div>
+      <article id="santaMessage" tabindex="0" aria-labelledby="mailSubject">
+        <div class="mailSender">
+          <svg viewBox="0 0 64 64" width="52" height="52" aria-hidden="true">
+            <defs>
+              <clipPath id="santaCircle"><circle cx="32" cy="32" r="32"/></clipPath>
+              <linearGradient id="santaSky" x2="0" y2="1"><stop stop-color="#165075"/><stop offset="1" stop-color="#8ecddd"/></linearGradient>
+            </defs>
+            <g clip-path="url(#santaCircle)">
+              <rect width="64" height="64" fill="url(#santaSky)"/>
+              <g fill="#fff"><circle cx="11" cy="13" r="1.5"/><circle cx="39" cy="5" r="1"/><circle cx="6" cy="36" r="1.2"/><circle cx="54" cy="15" r="1.4"/></g>
+              <path d="M2 68Q6 50 28 49T63 68" fill="#b4242f"/>
+              <path d="M12 26Q20-3 45 13Q53 18 54 30L40 22Z" fill="#db3437"/>
+              <circle cx="54" cy="30" r="5.5" fill="#fff"/>
+              <path d="M12 28Q6 34 12 42Q8 55 30 63Q50 56 49 45Q54 41 48 27Z" fill="#f8f9fa"/>
+              <ellipse cx="30" cy="34" rx="17" ry="14" fill="#f7bd91"/>
+              <path d="M13 27Q28 18 47 25" fill="none" stroke="white" stroke-width="8" stroke-linecap="round"/>
+              <path d="M18 31q3-3 7-2m9 0q4-1 7 2" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+              <path d="M20 35q2-3 5 0m10 0q2-3 5 0" stroke="#582e26" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+              <circle cx="30" cy="42" r="6" fill="#842825"/>
+              <path d="M30 39Q26 34 12 44Q22 51 30 42Q38 51 48 44Q36 34 30 39Z" fill="#fff"/>
+              <ellipse cx="30" cy="38" rx="4.4" ry="3.3" fill="#e78767"/>
+            </g>
+          </svg>
+          <div><strong>Santa Claus</strong><div><span>To</span> ctrl_alt_mike</div></div>
+          <time>Dec 24, 4:16 PM</time>
+        </div>
+        <h2 id="mailSubject">Re: Christmas Eve at Dox 16</h2>
+        <p>Hi Mike,</p>
+        <p>Tell the girls I’ll come in low over Lake Union and tie up next to Tinuviel. Rudolph knows which house is yours. He looks for the Christmas tree in the window and its twin, upside down in the water.</p>
+        <p>I checked the nice list twice. The girls are on it. As for the cookie, I’d be grateful if whoever took that bite could leave me the half with the most chocolate chips.</p>
+        <p>Merry Christmas to all of you,</p>
+        <svg class="santaSignature" viewBox="0 0 156 54" role="img" aria-label="Santa">
+          <g fill="none" stroke="#b52e32" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M42 16C56 -2 16 6 15 17C14 25 48 25 37 36C24 49 -2 39 8 33Q11 30 17 31"/>
+            <path d="M57 25C51 17 37 43 47 39Q53 37 59 24C56 32 52 46 69 28L66 38Q87 13 81 30Q74 47 95 25"/>
+            <path d="M105 6C95 20 82 56 112 25M87 21L114 17M125 24C119 14 102 46 116 35Q123 29 127 21C121 35 124 40 146 21"/>
+            <path d="M18 50Q70 36 145 41" stroke-width="1.6"/>
+          </g>
+        </svg>
+        <blockquote>
+          <div><strong>ctrl_alt_mike</strong> to Santa Claus · Dec 23, 8:16 PM</div>
+          <p>Hi Santa,</p>
+          <p>The girls want to know where you park the sleigh at a floating house. Also, if one of your cookies already has a bite out of it, does that affect the nice list?</p>
+          <p>Mike</p>
+        </blockquote>
+      </article>
+    </div>
+  </section>
 </dialog>
 <button id="pickup" data-place="above" hidden aria-haspopup="dialog">Pick up Buddha</button>
 <dialog id="note" aria-label="Handwritten note" aria-describedby="noteText">
@@ -789,6 +932,9 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
     <button id="leavePiano" title="Leave the piano (Esc)">Done</button>
   </div>
 </dialog>
+<dialog id="savedPostIt" aria-label="Post-it">
+  <form method="dialog" class="pill"><button>Put back</button></form>
+</dialog>
 <dialog id="inspect" aria-labelledby="statueName" aria-describedby="objectHint">
   <div id="turn" aria-label="Rotate the Buddha" role="img"></div>
   <div id="caption"><h2 id="statueName">Laughing Buddha</h2>
@@ -806,6 +952,6 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 </dialog>
 
 <script src="scene.js"></script>
-<script src="tour.js?v=e06928f1aa89"></script>
+<script src="tour.js?v=5a1647b7b3f7"></script>
 </body>
 </html>

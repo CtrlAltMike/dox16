@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {macCode} from './fridge-note.js';
 
 const $=id=>document.getElementById(id);
 const seattle={timeZone:'America/Los_Angeles'};
@@ -30,7 +31,8 @@ export function iMac(camera,meshes,holdView,queue,reduce){
    return u>.397&&u<.55&&v>.32&&v<.45;
  }
 
- let timer,shake;
+ const mail=$('macMail');
+ let timer,shake,attempt='';
  function clock(){
    const now=new Date();
    $('macDay').textContent=day.format(now);
@@ -42,11 +44,13 @@ export function iMac(camera,meshes,holdView,queue,reduce){
    view.classList.toggle('compact',h<530);
  }
  function clear(){
-   guess.value='';result.textContent='';shake?.cancel();
+   attempt='';guess.value='';result.textContent='';shake?.cancel();
  }
  function open(){
    if(panel.open)return;
    holdView();clear();
+   mail.hidden=true;view.hidden=false;
+   panel.setAttribute('aria-label','Dox 16 iMac · Simulated login');
    // Show the desk texture immediately while the full-screen photo loads.
    const layers=['assets/imac-wallpaper.jpg','assets/textures/176.jpg'];
    $('macWallpaper').style.backgroundImage=layers.map(file=>'url("'+(window.tourFiles?.[file]||file)+'")').join(',');
@@ -56,34 +60,40 @@ export function iMac(camera,meshes,holdView,queue,reduce){
  }
  panel.onclose=()=>{
    clearInterval(timer);window.visualViewport?.removeEventListener('resize',fit);
-   clear();queue();
+   clear();mail.hidden=true;queue();
  };
- // A prop, with no form, identity or credential check. Insert only dots,
- // including when a phone keyboard commits a whole word in one event.
- guess.onbeforeinput=e=>{
-   if(!e.inputType?.startsWith('insert')||!e.cancelable)return;
-   e.preventDefault();
-   const room=64-guess.value.length+guess.selectionEnd-guess.selectionStart;
-   guess.setRangeText('•'.repeat(Math.min(room,e.data?.length||1)),guess.selectionStart,guess.selectionEnd,'end');
-   result.textContent='';
- };
+ // The field only retains dots. Splice a keyboard edit between the untouched
+ // dots on each side, discarding anything outside the puzzle alphabet.
  guess.oninput=()=>{
-   if(/[^•]/.test(guess.value))guess.value='•'.repeat(Math.min(64,guess.value.length));
+   const value=guess.value,end=guess.selectionStart;
+   const start=value.slice(0,end).match(/^•*/)[0].length;
+   const edit=value.slice(start,end).split('').map(c=>macCode.includes(c)?c:'?').join('');
+   attempt=attempt.slice(0,start)+edit+attempt.slice(attempt.length-(value.length-end));
+   guess.value='•'.repeat(attempt.length);
+   guess.setSelectionRange(end,end);
    result.textContent='';
  };
- guess.onpaste=guess.ondrop=e=>e.preventDefault();
- function reject(){
+ function unlock(){
+   if(attempt===macCode){
+     clear();clearInterval(timer);
+     view.hidden=true;mail.hidden=false;
+     panel.setAttribute('aria-label','Mail · Inbox · 1 message');
+     $('santaMessage').scrollTop=0;
+     $('santaMessage').focus({preventScroll:true});
+     return;
+   }
    clear();guess.focus({preventScroll:true});
-   result.textContent='Incorrect password. Try again.';
+   result.textContent='Try again. Look for a handwritten clue downstairs.';
    if(!reduce.matches)shake=$('macEntry').animate(
      [0,-14,13,-10,8,-5,3,0].map(x=>({transform:'translateX('+x+'px)'})),{duration:360});
  }
  guess.onkeydown=e=>{
-   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(!e.repeat)reject()}
+   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(!e.repeat)unlock()}
  };
  panel.onkeydown=panel.onkeyup=e=>e.stopPropagation();
  $('macBack').onclick=()=>panel.close();
- $('macTry').onclick=reject;
+ $('mailClose').onclick=()=>panel.close();
+ $('macTry').onclick=unlock;
  $('useMac').onclick=open;
  return {open,hit,photoHit,close:()=>panel.close(),get active(){return panel.open}};
 }
