@@ -281,9 +281,9 @@ function foreCubby(b){
  // A narrow cheek closes the end of the recess alongside the doorway.
  b.box(2.099,.927,-.048,.288,2.004,.144,teak);
  b.box(2.101,1.475,-1.044,.286,.926,.021,teak);
- moulding(b,2.245,.812,-.052,.012,.086,.046,.005,steel);
- moulding(b,2.253,.812,-.052,.009,.055,.029,.004,black);
- b.box(2.258,.819,-.052,.005,.034,.025,0x79766d);
+ moulding(b,2.245,.812,-.052,.012,.086,.046,.005,milk);
+ moulding(b,2.253,.812,-.052,.009,.055,.029,.004,0xbcb8aa);
+ b.box(2.258,.819,-.052,.005,.034,.025,0xfffcf2);
  post(b,2.116,1.039,-.762,.036,.038,steel);
  post(b,2.116,1.037,-.762,.004,.028,glow);
 }
