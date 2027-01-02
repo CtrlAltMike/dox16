@@ -133,6 +133,29 @@ async page=>{
     await page.click('#mode');
     await verify('Refrigerator magnets');
     await page.selectOption('#view','iMac desk');
+    // Pick up the standing card between the desk lamp and the sculpture.
+    const deskScale=Math.min(height,Math.max(height*.57,width/1.39));
+    const card={x:width/2-.237*deskScale,y:height/2-.011*deskScale};
+    await scene.hover({position:card});
+    if(!await scene.evaluate(el=>el.style.cursor==='pointer'))throw Error('Card is not selectable');
+    await scene.click({position:card});
+    const fold=page.locator('#foldCard'),detail=page.locator('#cardDetail');
+    await page.getByRole('button',{name:'Fold',exact:true}).waitFor({state:'visible',timeout:5000});
+    if(await page.isVisible('#writeAgain')||!(await page.textContent('#noteText')).includes('Celebrate YOU'))
+      throw Error('Wrong paper picked up');
+    await detail.click();
+    if(await detail.getAttribute('aria-pressed')!=='true')throw Error('Missing signature close-up');
+    await fold.click();
+    if(await detail.getAttribute('aria-pressed')!=='false'||await fold.textContent()!=='Open')
+      throw Error('Folding the card did not leave the close-up');
+    await fold.click();
+    await page.keyboard.press('Escape');
+    await page.locator('#note').waitFor({state:'hidden'});
+    await scene.click({position:card});
+    await page.click('#putNoteBack');
+    await page.locator('#note').waitFor({state:'hidden'});
+    if(await page.textContent('#noteText'))throw Error('The card did not return to the desk');
+    await verify('iMac desk');
     await page.click('#useMac');
     const input=page.locator('#macGuess');
     await page.keyboard.type('waves');
@@ -165,7 +188,7 @@ async page=>{
     await page.click('#mailClose');
     await page.locator('#mac').waitFor({state:'hidden'});
     await verify('iMac desk');
-    return 'Verified local 3D, cap and key, hidden pillow letter, saved views, kitchen clue, iMac retries, Santa mail and relocking without network requests.';
+    return 'Verified local 3D, cap and key, hidden pillow letter, saved views, kitchen clue, pop-up card, iMac retries, Santa mail and relocking without network requests.';
   }finally{
     page.off('pageerror',onError);
     page.off('requestfailed',onFailure);

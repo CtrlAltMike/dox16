@@ -507,8 +507,12 @@ button{font-weight:500}
 .writing #navigation,.writing #pickup{display:none}
 #note{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100dvh;max-width:none;max-height:none;background:transparent;overflow:hidden;color:#17323e}
 #note::backdrop{background:transparent}
-#noteActions{position:absolute;bottom:max(3vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);gap:4px;margin:0}
+#noteActions{position:absolute;bottom:max(3vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);gap:4px;margin:0;cursor:auto}
 #noteActions button{min-height:42px}
+#noteActions:has(#foldCard:not([hidden])){white-space:nowrap;width:max-content}
+#note.card{touch-action:none;cursor:grab}
+#note.card:active{cursor:grabbing}
+@media(max-width:430px){#noteActions button{padding:8px 10px;font-size:14px}}
 #noteActions button:focus-visible{outline:2px solid #c58f54;outline-offset:0}
 #writeAgain:disabled{opacity:.45;cursor:default;background:transparent}
 #putNoteBack{background:#143e4a;color:white}
@@ -743,6 +747,7 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
       <button id="ringBell" hidden>Ring bell</button>
       <button id="playPiano" hidden aria-haspopup="dialog">Play piano</button>
       <button id="useMac" hidden aria-haspopup="dialog">Use iMac</button>
+      <button id="pickCard" hidden aria-haspopup="dialog">Open card</button>
       <button id="zoomOut" hidden>Zoom out</button>
       <button id="sailTinuviel" hidden>Watch Tinuviel</button>
       <button id="watchPatrol" hidden>Harbor Patrol</button>
@@ -888,6 +893,8 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
   <span id="noteText" role="status"></span>
   <div class="pill" id="noteActions">
     <button id="writeAgain">Write again</button>
+    <button id="foldCard" hidden>Fold</button>
+    <button id="cardDetail" hidden>Signatures</button>
     <button id="putNoteBack">Put back</button>
   </div>
 </dialog>
@@ -952,6 +959,6 @@ body:has(#tools[open]) :is(#navigation,#pickup){opacity:0}
 </dialog>
 
 <script src="scene.js"></script>
-<script src="tour.js?v=add2ba0de825"></script>
+<script src="tour.js?v=b6adab4c4762"></script>
 </body>
 </html>

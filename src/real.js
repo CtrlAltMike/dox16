@@ -853,6 +853,7 @@ function labels(){
  $('ringBell').hidden=active!==bellName;
  $('playPiano').hidden=gallery||!['Piano','Family room'].includes(active);
  $('useMac').hidden=active!=='iMac desk';
+ $('pickCard').hidden=gallery||active!=='iMac desk';
  $('postItKey').hidden=active!=='Refrigerator magnets'||study;
  $('lakeSounds').hidden=!ready||gallery;
  const aerial=isMoorage(),dock=atDock();
@@ -914,7 +915,7 @@ function labels(){
  else if(!gallery&&active==='Refrigerator magnets')$('hint').textContent='Tap an item to pick it up · Drag to look around';
  else if(active==='Stamp albums')$('hint').textContent=gallery?'Select Stamp albums to browse the collection':'Tap a book, pen or notepad · Drag to look around';
  else if(!gallery&&active==='School project')$('hint').textContent='Tap the sculpture to pick it up · Drag to look around';
- else if(active==='iMac desk')$('hint').textContent='Tap the screen to use the iMac';
+ else if(active==='iMac desk')$('hint').textContent=gallery?'Tap the screen to use the iMac':'Tap the card or the iMac screen';
  else if(!gallery&&active==='Grinch')$('hint').textContent='Tap the Grinch to pick him up · Drag to look around';
  else if(!gallery&&active==='Candy dish')$('hint').textContent='Tap the dish to pick it up · Drag to look around';
  else if(!gallery&&active==='Belize keepsake')$('hint').textContent='Tap the bird to pick it up · Drag to look around';
@@ -1376,6 +1377,7 @@ function doorAt(e){
 }
 function readingAt(e){
  if(!ready||orbit||mode!=='3d'||atDock()||previousView)return null;
+ if(letter.cardAt(e))return 'card';
  return letter.pillowAt(e)?'pillow':tableHit(e,letter.sheet);
 }
 function bellAt(e){
@@ -2024,6 +2026,9 @@ async function init(){
     magnetFaces:'assets/textures/magnets.jpg',
     fridgePrints:'assets/textures/fridge-prints.jpg',
     watercolor:'assets/textures/watercolor.jpg',
+    cover:'assets/textures/card-cover.jpg',
+    stock:'assets/textures/card-stock.webp',
+    pop:'assets/textures/card-pop.webp',
     park:'assets/textures/gas-works.jpg',
     kenmore:'assets/textures/kenmore.jpg',
     west:'assets/textures/westlake.jpg',
@@ -2050,7 +2055,7 @@ async function init(){
    draw();renderer.setRenderTarget(target);
    renderer.render(water,lakeView);renderer.setRenderTarget(null);
  };
- letter=note({camera:roomView,renderer,meshes,stop:holdView,freeze,draw,queue,reduce,night:env.isNight});
+ letter=note({camera:roomView,renderer,meshes,textures,stop:holdView,freeze,draw,queue,reduce,night:env.isNight});
  inspection=await welcome({scene,meshes,fridge,camera:roomView,renderer,night:env.isNight,reduce,data:compact.carving,canvas,
     wakeTree:eyes.wake,
     repaint:queue,

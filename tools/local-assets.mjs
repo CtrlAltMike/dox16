@@ -8,9 +8,10 @@ export function localAssets(standalone=false){
  const files=dir=>readdirSync('docs/assets/'+dir).map(name=>'assets/'+dir+name);
  const gallery=standalone?[...files('views/'),...files('photos/')]:['assets/photos/kitchen.jpg'];
  for(const file of [...files(''),...files('textures/'),...gallery].sort()){
-   if(!/\.(png|jpg|bin|wav)$/.test(file)||file==='assets/dock.jpg')continue;
+   if(!/\.(png|jpg|webp|bin|wav)$/.test(file)||file==='assets/dock.jpg')continue;
    const data=readFileSync('docs/'+file).toString('base64');
-   const prefix=file.endsWith('.jpg')?'data:image/jpeg;base64,':file.endsWith('.png')?'data:image/png;base64,':'';
+   const ext=file.split('.').pop();
+   const prefix=['jpg','png','webp'].includes(ext)?'data:image/'+(ext==='jpg'?'jpeg':ext)+';base64,':'';
    entries.push(JSON.stringify(file)+':"'+prefix+data+'"');
  }
  return 'window.tourFiles={\n'+entries.join(',\n')+'\n};';
